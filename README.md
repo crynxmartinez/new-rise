@@ -6,6 +6,8 @@ Run `npm run build` and serve `dist/` over HTTPS. Vercel builds this directory a
 
 To copy a local farm, open **Farm journal → Export farm** in the desktop game. On the hosted site, open **Farm journal → Import farm** and choose your own `.newrise` file. Export any existing hosted farm first. Import replaces the active hosted farm and leaves the local SQLite farm alone.
 
+Run `npm run test:online` with Opera GX installed on Windows to check a fresh farm, a seed purchase, autosave checkpoints and a file round trip. Set `NEW_RISE_ONLINE_URL` to test a deployed copy instead of the local build. This test uses an isolated browser profile.
+
 ## Local game
 
 Use Node.js 24 and run `npm start` in this folder. Open [New Rise](http://127.0.0.1:5230/) in Opera GX. Keep the server running while playing.
