@@ -1,0 +1,897 @@
+import { orderJobs } from "./jobs.js";
+import {
+  fitsMove,
+  expansionPlan,
+  clearWings,
+  occupyWings,
+} from "./expansion.js";
+import { pickFruit, unload } from "./orchard.js";
+export { pickFruit } from "./orchard.js";
+import { held } from "./village.js";
+import { checkHousing, socialStep } from "./social.js";
+import { DAY } from "./seasons.js";
+import { distance, findPath, walkable } from "./navigation.js";
+import { workerInView } from "./view.js";
+import { gameNow } from "./clock.js";
+import {
+  contains,
+  zoneFor,
+  planWork,
+  scanning,
+  completeWork,
+  loadOf,
+  setHome,
+} from "./routines.js";
+import {
+  MAX_ORDERS,
+  levelOf,
+  capacityOf,
+  workerType,
+  professions,
+  candidate,
+  COTTAGE,
+} from "./catalog.js";
+import {
+  setPlot,
+  construct,
+  penStats,
+  settleHome,
+  crops,
+  owned,
+  reserved,
+  remaining,
+  tend,
+  startClearing,
+  clearingPlan,
+  center,
+  index,
+} from "./farm.js";
+import {
+  buildings,
+  obstacles,
+  resource,
+  watered,
+  waterChanged,
+} from "./land.js";
+import {
+  shelter,
+  invalidateYards,
+  accepts,
+  yards,
+  homeSpace,
+} from "./pastures.js";
+import { buildYard } from "./yard.js";
+import {
+  buildTime,
+  rank,
+  ready,
+  recipeFor,
+  workerNames,
+  paths,
+  products,
+} from "./catalog.js";
+import { calendar, price, sale, sights, waterAt, wildSite } from "./seasons.js";
+import { collect, feed, species, buyAnimal } from "./livestock.js";
+export const bag = (s, key) => (key === "stock" ? s.valley.stock : s[key]);
+export const batchSize = (p) => rank(p) + 1;
+export const speed = (p) =>
+  Math.round((recipeFor(p)[1] * 1000) / (1 + (rank(p) - 1) * 0.35));
+export const remainingTime = (end, now = gameNow()) =>
+  Math.max(0, Math.ceil((end - now) / 1000)) + "s";
+export function enqueue(s, i, now = gameNow()) {
+  const p = s.plots[i],
+    r = recipeFor(p);
+  if (!r || !ready(p) || p.finish || p.queue?.length >= batchSize(p))
+    return false;
+  if (r[3].some(([key, n, q]) => bag(s, key)[n] < q)) return false;
+  for (const [key, n, q] of r[3]) bag(s, key)[n] -= q;
+  p.queue ??= [];
+  p.queue.push(Math.max(p.queue.at(-1) || 0, now) + speed(p));
+  return true;
+}
+export function cancelBatch(s, i) {
+  const p = s.plots[i];
+  if (!p?.queue?.length) return false;
+  for (const [key, n, q] of recipeFor(p)[3]) bag(s, key)[n] += q;
+  p.queue.pop();
+  return true;
+}
+export function startProject(s, site, now = gameNow()) {
+  const { id, i, to = i, rotated = false, yard = false } = site;
+  let home = i;
+  if (yard) {
+    const plan = buildYard(s, id, i, to, rotated, now);
+    if (plan.error) return plan.error;
+    home = plan.home;
+  } else {
+    const error = construct(s, i, id, rotated, now);
+    if (error) return error;
+  }
+  if (buildTime(id)) {
+    const p = s.plots[home];
+    p.started = now;
+    p.until = now + buildTime(id) * 1000;
+    if (shelter(id)) {
+      for (const a of s.animals) if (a.home === home) delete a.home;
+      invalidateYards(s);
+    }
+  }
+  return "";
+}
+export function scheduleSite(s, site, sites, now = gameNow()) {
+  const quote = clearingPlan(s, sites, now);
+  if (!quote.jobs.length || !startClearing(s, sites, now)) return false;
+  if (site)
+    s.valley.pending.push({
+      ...site,
+      sites,
+      after: Math.max(...sites.map((i) => s.clearing[i])),
+    });
+  return true;
+}
+export const upgradeCost = (p) => 40 * rank(p);
+export function canUpgrade(p) {
+  return !(
+    !ready(p) ||
+    [23, 24, 25, 26, COTTAGE].includes(p.building) ||
+    !buildTime(p.building) ||
+    rank(p) >= 3 ||
+    p.finish ||
+    p.queue?.length ||
+    p.listing
+  );
+}
+export function improve(s, i, now = gameNow(), direction) {
+  const p = s.plots[i];
+  if (!canUpgrade(p)) return false;
+  const plan = expansionPlan(s, i, now, direction);
+  if (plan?.blocked || (direction !== undefined && !plan?.selected))
+    return false;
+  if (s.valley.stock[8]) s.valley.stock[8]--;
+  else if (s.coins >= upgradeCost(p)) s.coins -= upgradeCost(p);
+  else return false;
+  p.started = now;
+  p.until = now + rank(p) * 15000;
+  p.upgrading = true;
+  occupyWings(s, i, plan?.wings);
+  waterChanged(s, p);
+  invalidateYards(s);
+  return true;
+}
+export function relocate(s, i, dest) {
+  const p = s.plots[i];
+  if (
+    !p ||
+    (p.building === undefined && p.item === undefined) ||
+    p.until ||
+    !fitsMove(s, i, dest)
+  )
+    return false;
+  clearWings(s, i);
+  setPlot(s, i, null);
+  setPlot(s, dest, p);
+  occupyWings(s, dest, p.wings);
+  waterChanged(s, p);
+  for (const w of Object.values(s.valley.workers))
+    if (w.home === i) {
+      if (w.cell === i && w.note === "Sleeping") w.cell = dest;
+      w.home = dest;
+      w.queue = w.queue.filter((j) => j.action !== "Home");
+      delete w.checkAt;
+    }
+  for (const a of s.animals) if (a.home === i) a.home = dest;
+  invalidateYards(s);
+  return true;
+}
+export function sellProduct(s, n, q, now = gameNow()) {
+  if (
+    !products[n] ||
+    !Number.isSafeInteger(q) ||
+    q < 1 ||
+    q > s.valley.stock[n]
+  )
+    return false;
+  const revenue = q * price(s, products[n].price, 40 + n, now);
+  s.coins += revenue;
+  s.valley.stock[n] -= q;
+  sale(s, 40 + n, q, now, revenue);
+  return true;
+}
+export function stockStall(s, i, n, now = gameNow(), reserve = 0) {
+  const item = n >= 40 ? products[n - 40] : crops[n];
+  const inventory = n >= 40 ? s.valley.stock : s.produce,
+    slot = n >= 40 ? n - 40 : n;
+  if (!item || inventory[slot] <= reserve) return false;
+  const p = s.plots[i];
+  if (!ready(p) || p.building !== 19 || p.listing) return false;
+  const qty = Math.min(inventory[slot] - reserve, rank(p) * 3);
+  inventory[slot] -= qty;
+  p.listing = {
+    n,
+    qty,
+    each: Math.ceil(price(s, item.price, n, now) * 1.5),
+    next: now + 15000,
+  };
+  return true;
+}
+export function explore(s, i, now = gameNow()) {
+  if (waterAt(i) || sights.get(i)?.includes("pier")) {
+    if (s.level < 5) return "Fishing unlocks at barn level 5";
+    if (s.valley.cast)
+      return "Fishing · " + remainingTime(s.valley.cast.end, now);
+    s.valley.cast = { i, end: now + 8000 };
+    return "Line cast · 8s";
+  }
+  if (!wildSite(s, i)) return "Already explored";
+  if (!owned(s, i)) return "Expand the farm to reach this site";
+  if (sights.get(i).toLowerCase().includes("chest")) {
+    s.coins += 45;
+    s.materials[0] += 3;
+    s.valley.found[i] = 1;
+    return "Treasure · 45 gold and 3 timber";
+  }
+  const id = sights.get(i) === "Old orchard" ? 15 : 3;
+  if (s.level < (buildings[id].level || 1))
+    return "Requires barn level " + buildings[id].level;
+  if (s.materials[0] < 2) return "Restoration needs 2 timber";
+  s.materials[0] -= 2;
+  s.valley.found[i] = 1;
+  setPlot(s, i, { building: id, started: now, until: now + 15000 });
+  return "Restoration started · 15s";
+}
+
+export function fill(s, i, key) {
+  const p = s.plots[i],
+    food = key === "stock" ? 3 : 1;
+  if (!ready(p) || p.building !== 6 || !bag(s, key)[food]) return false;
+  const amount = food === 3 ? 3 : 1;
+  if ((p.feed || 0) + amount > rank(p) * 9) return false;
+  bag(s, key)[food]--;
+  p.feed = (p.feed || 0) + amount;
+  return true;
+}
+export function adopt(s, kind, rare, now = gameNow()) {
+  if (rare && (s.level < 8 || s.coins < species[kind].cost * 2)) return false;
+  if (!buyAnimal(s, kind, now)) return false;
+  const a = s.animals.at(-1);
+  if (rare) {
+    s.coins -= species[kind].cost;
+    a.rare = true;
+  }
+  for (const [home, zone] of yards(s).homes) {
+    if (
+      zone &&
+      homeSpace(s, home) > 0 &&
+      accepts(s.plots[home].building, kind)
+    ) {
+      const { count, space } = penStats(s, home, now);
+      if (count >= space) continue;
+      a.home = home;
+      break;
+    }
+  }
+  return true;
+}
+export function runMachines(s, now = gameNow(), machines) {
+  let changed = false;
+  const promised = Array(products.length).fill(0);
+  for (const i of machines) {
+    const p = s.plots[i],
+      r = recipeFor(p);
+    if (r) promised[r[0]] += (p.queue?.length || 0) * r[2];
+  }
+  for (const i of machines) {
+    const p = s.plots[i];
+    if (!ready(p) || !p.auto) continue;
+    const { target, reserve, product } = p.auto;
+    if (p.building === 19) {
+      if (
+        stockStall(
+          s,
+          i,
+          product,
+          now,
+          Math.max(
+            reserve,
+            held(
+              s,
+              product >= 40 ? "stock" : "produce",
+              product >= 40 ? product - 40 : product,
+            ),
+          ),
+        )
+      )
+        changed = true;
+      continue;
+    }
+    const [out, , amount, ingredients] = recipeFor(p);
+    while (
+      s.valley.stock[out] + promised[out] < target &&
+      ingredients.every(
+        ([key, n, q]) =>
+          bag(s, key)[n] >= Math.max(reserve, held(s, key, n)) + q,
+      ) &&
+      enqueue(s, i, now)
+    ) {
+      changed = true;
+      promised[out] += amount;
+    }
+  }
+  return changed;
+}
+export function updateValley(s, now = gameNow()) {
+  const machines = [];
+  const v = s.valley,
+    events = [],
+    c = calendar(s, now);
+  const notify = (i, msg) => events.push({ i, msg });
+  if (v.cast?.end <= now) {
+    v.stock[9]++;
+    notify(v.cast.i, "+1 River trout");
+    delete v.cast;
+  }
+  v.pending = v.pending.filter((site) => {
+    if (site.after > now) return true;
+    const error = startProject(s, site, site.after);
+    notify(
+      site.i,
+      error
+        ? "Build canceled · " + error
+        : "Site cleared · " + buildings[site.id].name,
+    );
+    return false;
+  });
+  for (let i = 0; i < s.plots.length; i++) {
+    const p = s.plots[i];
+    if (!p) continue;
+    if (p.id !== undefined) {
+      if (!p.watered && remaining(p, now) > 0 && (c.wet || watered(s, i))) {
+        p.watered = true;
+        v.dirty = true;
+      }
+      continue;
+    }
+    if (p.until <= now) {
+      if (p.upgrading) {
+        p.rank = rank(p) + 1;
+        delete p.upgrading;
+      } else if (p.building === 15) p.fruit = p.until + 120000;
+      delete p.started;
+      delete p.until;
+      waterChanged(s, p);
+      if (shelter(p.building)) {
+        invalidateYards(s);
+        settleHome(s, i, now);
+      }
+      notify(i, buildings[p.building].name + " ready");
+    }
+    if (p.auto || p.queue?.length) machines.push(i);
+    if (p.queue?.[0] <= now) {
+      const [n, , amount] = recipeFor(p);
+      let made = 0;
+      while (p.queue[0] <= now) {
+        made += amount;
+        p.queue.shift();
+      }
+      v.stock[n] += made;
+      notify(i, "+" + made + " " + products[n].name);
+    }
+    const l = p.listing;
+    if (l && l.next <= now) {
+      const qty = Math.min(l.qty, 1 + Math.floor((now - l.next) / 15000));
+      s.coins += qty * l.each;
+      sale(s, l.n, qty, now, qty * l.each);
+      l.next += qty * 15000;
+      l.qty -= qty;
+      if (!l.qty) delete p.listing;
+      notify(i, "Customer · +" + qty * l.each + " gold");
+    }
+  }
+  if (machines.length && runMachines(s, now, machines)) v.dirty = true;
+  return events;
+}
+
+const entrance = index(49, 51);
+export function hireRole(s, role, home) {
+  const id = candidate(s, role, home);
+  if (id === undefined || !Number.isInteger(role) || !hire(s, id, home, role))
+    return null;
+  return id;
+}
+export function hire(
+  s,
+  k,
+  home,
+  type = workerType(k, s.valley.village?.departed[k]),
+) {
+  const role = professions[type];
+  if (
+    !Number.isInteger(+k) ||
+    !workerNames[k] ||
+    !Number.isInteger(type) ||
+    !role ||
+    s.level < 4 ||
+    s.coins < role.cost ||
+    s.valley.workers[k]
+  )
+    return false;
+  const town = s.valley.village,
+    former = town?.departed[k];
+  if (home === undefined && former) return false;
+  const used = new Set(Object.values(s.valley.workers).map((w) => w.cell));
+  const base = home ?? entrance;
+  const cell =
+    [
+      base,
+      base - 1,
+      base + 1,
+      base + 100,
+      base + 99,
+      base + 101,
+      base - 100,
+      entrance,
+    ].find(
+      (i) =>
+        !used.has(i) &&
+        owned(s, i) &&
+        !reserved(i) &&
+        s.mailbox !== i &&
+        resource(s, i) < 0 &&
+        s.plots[i]?.item === undefined &&
+        (s.plots[i]?.building === undefined ||
+          paths.includes(s.plots[i].building)),
+    ) ?? entrance;
+  s.valley.workers[k] = {
+    ...former,
+    role: type,
+    cell,
+    queue: [],
+    note: "Ready",
+  };
+  if (home !== undefined && !setHome(s, k, home)) {
+    delete s.valley.workers[k];
+    return false;
+  }
+  if (home === undefined) s.valley.workers[k].due = gameNow() + 2 * DAY;
+  if (former) delete town.departed[k];
+  s.coins -= role.cost;
+  return true;
+}
+export function changeRole(s, id, type) {
+  const w = s.valley.workers[id];
+  if (
+    !w ||
+    w.leaving ||
+    w.cargo ||
+    w.queue.length ||
+    !Number.isInteger(type) ||
+    !professions[type] ||
+    type === workerType(id, w)
+  )
+    return false;
+  w.role = type;
+  w.on = false;
+  w.note = "Ready";
+  for (const key of [
+    "zone",
+    "extraZones",
+    "checkAt",
+    "blocked",
+    "retry",
+    "goal",
+    "helpOff",
+  ])
+    delete w[key];
+  return true;
+}
+export function command(s, k, action, i, choice = 0, batch = false) {
+  const w = s.valley.workers[k];
+  if (
+    !w ||
+    w.leaving ||
+    !professions[workerType(k, w)].tasks.includes(action) ||
+    !owned(s, i) ||
+    w.queue.length >= MAX_ORDERS
+  )
+    return false;
+  if (w.queue[0]?.auto && !w.queue[0].done) w.queue.shift();
+  const job = { action, i, choice };
+  if ((w.newPriority ?? 1) !== 1) {
+    job.priority = w.newPriority;
+    w.sorted = true;
+  }
+  w.queue.push(job);
+  if (w.sorted && !batch) orderJobs(w);
+  return true;
+}
+function perform(s, w, job, now) {
+  const { i, action, choice } = job;
+  if (action === "Refill") {
+    const p = s.plots[i];
+    if (!ready(p) || p.building !== 6) return { error: "Station moved" };
+    let added = 0;
+    while ((p.feed || 0) < 3) {
+      const ok =
+        (s.valley.stock[3] > held(s, "stock", 3) && fill(s, i, "stock")) ||
+        (s.produce[1] > held(s, "produce", 1) && fill(s, i, "produce"));
+      if (!ok) break;
+      added++;
+    }
+    return added
+      ? { message: "Station refilled" }
+      : { error: "Need wheat or feed" };
+  }
+  if (job.auto && action === "Plow" && s.restored?.[i])
+    return { error: "Grass restored" };
+  if (["Plant", "Plow", "Harvest"].includes(action)) {
+    if (
+      action === "Harvest" &&
+      s.plots[i]?.id !== undefined &&
+      remaining(s.plots[i], now)
+    )
+      return { wait: Math.max(s.plots[i].planted, now + 1000) };
+    if (action === "Plant" && !crops[choice]) return { error: "Pick seeds" };
+    if (action === "Harvest" && s.plots[i]?.id === undefined)
+      return { error: "Crop gone" };
+    const crop = s.plots[i]?.id,
+      before = s.produce[crop];
+    const error = tend(s, i, action.toLowerCase(), choice, now);
+    if (!error && action === "Harvest") {
+      w.cargo ??= s.produce.map(() => 0);
+      w.cargo[crop] += s.produce[crop] - before;
+      s.produce[crop] = before;
+    }
+    return { error };
+  }
+  if (action === "Home") {
+    if (w.home !== i || s.plots[i]?.building !== COTTAGE)
+      return { error: "Home changed" };
+    w.cell = i;
+    return { message: "Sleeping" };
+  }
+  if (action === "Pick")
+    return { error: pickFruit(s, i, now, w) ? "" : "Fruit not ready" };
+  if (action === "Deliver") {
+    unload(s, w);
+    return { message: "Delivered to barn" };
+  }
+  if (action === "Chop" || action === "Mine") {
+    if (
+      resource(s, i, now) !== (action === "Chop" ? 0 : 1) ||
+      !startClearing(s, [i], now)
+    )
+      return { error: "Wrong site or insufficient gold" };
+    return { working: s.clearing[i] };
+  }
+  if (action === "Feed" || action === "Collect") {
+    if (action === "Feed" && job.auto && held(s, "produce", 1) >= s.produce[1])
+      return { error: "Wheat reserved for visitors" };
+    const ok =
+      action === "Feed" ? feed(s, choice, now) : collect(s, choice, now);
+    return { error: ok ? "" : "No wheat or animal not ready" };
+  }
+  return { error: "Unknown task" };
+}
+
+// Keep pathfinding on the approach tile and step into reach for the strike.
+function workPose(a, w, job, now) {
+  a.working = true;
+  const start = center(w.cell),
+    target = center(job.i);
+  if (target.x !== start.x) a.face = Math.sign(target.x - start.x);
+  if (job.action === "Home") {
+    const progress = Math.min(
+      1,
+      Math.max(0, 1 - (job.actAt - now) / toolTime(w)),
+    );
+    a.x = start.x + (target.x - start.x) * progress;
+    a.y = start.y + (target.y - start.y) * progress;
+    a.working = false;
+    a.walking = true;
+    return;
+  }
+  if (job.action === "Pick") {
+    const reach = Math.min(
+      1,
+      Math.max(0, (toolTime(w) - (job.actAt - now)) / 220),
+    );
+    a.x = start.x + (target.x - start.x) * 0.48 * reach;
+    a.y = start.y + (target.y + 6 - start.y) * 0.65 * reach;
+    return;
+  }
+  if (!["Mine", "Chop"].includes(job.action)) return;
+  const duration = toolTime(w);
+  const reach = Math.max(
+    0,
+    Math.min(
+      1,
+      job.done ? (job.done - now) / 300 : (duration - (job.actAt - now)) / 300,
+    ),
+  );
+  const dx = 33;
+  a.x = start.x + (target.x - a.face * dx - start.x) * reach;
+  a.y = start.y + (target.y + 6 - start.y) * reach;
+  a.walking = reach < 1;
+  a.working = !a.walking;
+  if (a.working) {
+    const elapsed = now - (job.actAt ?? job.done);
+    a.swing = (((elapsed % 940) + 940) % 940) / 940;
+  }
+}
+function toolTime(w) {
+  return Math.round(
+    750 / (1 + 0.22 * (w.tools || 0) + 0.08 * (levelOf(w) - 1)),
+  );
+}
+// Save only the next step and tool deadline. Rebuild routes against the current farm.
+export function stepWorkers(
+  s,
+  actors,
+  herd,
+  dt,
+  now,
+  onFinish,
+  routines = true,
+  view,
+) {
+  // Share a soft time budget for searching only. Every worker still advances each frame.
+  const budget = { deadline: performance.now() + 1.5, starts: 0 };
+  let changed = false;
+  for (const [key, w] of Object.entries(s.valley.workers)) {
+    const a = (actors[key] ??= {
+      ...center(w.cell),
+      k: +key,
+      step: 0,
+      face: 1,
+    });
+    a.k = workerType(key, w);
+    if (view?.game?.valley.village && checkHousing(s, w, key, now, view.notice))
+      changed = true;
+    if (w.leaving) {
+      a.sleeping = false;
+      a.job = null;
+      a.working = false;
+      a.swing = null;
+      a.step += dt * 9;
+      continue;
+    }
+    // Older saves stopped on the doorstep. Let them take the final step too.
+    if (w.note === "Sleeping" && w.cell !== w.home) {
+      w.note = "Ready";
+      delete w.checkAt;
+    }
+    if (
+      w.note === "Sleeping" &&
+      (w.queue.length || (view?.sky && !view.sky.night))
+    )
+      delete w.checkAt;
+    if (s.valley.paused && !w.queue[0]?.done) {
+      a.walking = a.working = false;
+      a.swing = null;
+      a.trip = a.activity = a.cross = null;
+      a.sleeping = w.note === "Sleeping";
+      continue;
+    }
+    const assignment = routines && planWork(s, +key, w, herd, now);
+    if (assignment === true) changed = true;
+    if (
+      w.cargo &&
+      assignment !== scanning &&
+      (!w.queue.length ||
+        (loadOf(w) >= capacityOf(w) &&
+          ["Harvest", "Pick"].includes(w.queue[0].action))) &&
+      w.queue.length < MAX_ORDERS
+    )
+      w.queue.unshift({ action: "Deliver", i: entrance, choice: 0 });
+    a.sleeping = w.cell === w.home && !w.queue.length && w.note === "Sleeping";
+    if (a.sleeping) {
+      Object.assign(a, center(w.home));
+      a.job = a.cross = a.activity = a.trip = null;
+      a.walking = a.working = false;
+      continue;
+    }
+    const job = w.queue[0];
+    const animate = !view || workerInView(a, view);
+    if (animate) a.step += dt * 9;
+    a.walking = false;
+    a.working = false;
+    a.swing = null;
+    if (a.job !== job) {
+      if (
+        job &&
+        a.cross &&
+        job.next === undefined &&
+        walkable(s, a.cross.to, now)
+      ) {
+        job.next = a.cross.to;
+        job.arriveAt = a.cross.at;
+      }
+      a.trip = a.cross = a.activity = a.seat = a.object = null;
+      a.idleSince = 0;
+      a.seated = a.chat = false;
+      a.job = job;
+      a.path =
+        job?.next !== undefined && distance(w.cell, job.next) === 1
+          ? [job.next]
+          : null;
+      Object.assign(a, center(w.cell));
+    }
+    if (!job) continue;
+    const range = ["Plant", "Plow", "Harvest"].includes(job.action) ? 0 : 1;
+    const finish = (error) => {
+      w.queue.shift();
+      completeWork(w, job, error, now);
+      if (job.action !== "Home") onFinish?.(key, job, error);
+    };
+    if (job.done) {
+      if (now < job.done) {
+        if (animate) workPose(a, w, job, now);
+        else a.working = true;
+        continue;
+      }
+      finish();
+      w.note =
+        {
+          Chop: "Tree cleared",
+          Mine: "Rock cleared",
+        }[job.action] || "Ready";
+      changed = true;
+      continue;
+    }
+    if (job.wait > now) continue;
+    if (job.action === "Deliver") {
+      delete job.wait;
+      delete job.blocked;
+    }
+    if (["Feed", "Collect"].includes(job.action)) {
+      const pet = herd[job.choice];
+      const position =
+        pet?.cell >= 0 ? pet.cell : (s.animals[job.choice]?.lastCell ?? job.i);
+      if (
+        job.auto &&
+        !contains(
+          job.zoneId !== undefined
+            ? s.valley.zones?.find((z) => z.id === job.zoneId)
+            : zoneFor(s, w),
+          position,
+        )
+      ) {
+        w.note = "Animal left pasture";
+        finish(w.note);
+        changed = true;
+        continue;
+      }
+      if (position >= 0 && position !== job.i) {
+        job.i = position;
+        // Finish the tile already being crossed before turning toward the animal.
+        a.path = job.next === undefined ? null : [job.next];
+        delete job.actAt;
+      }
+      if (pet && job.next === undefined && distance(w.cell, job.i) <= 1) {
+        pet.pause = 2;
+        if (pet.next != null) {
+          delete job.actAt;
+          w.note = "Waiting for animal";
+          continue;
+        }
+      }
+    }
+    if (!a.path?.length && distance(w.cell, job.i) > range) {
+      delete job.actAt;
+      a.path = findPath(a, s, w.cell, job, range, now, budget);
+      if (a.path === undefined) {
+        w.note = "Finding route";
+        continue;
+      }
+      if (a.path)
+        w.note =
+          "Going to " +
+          ((job.i % 100) + 1) +
+          ", " +
+          (Math.floor(job.i / 100) + 1);
+      if (!a.path) {
+        if (job.action === "Deliver" && w.cargo) {
+          job.blocked = true;
+          job.wait = now + 15000;
+          w.note = "Open a path to the barn";
+          changed = true;
+          continue;
+        }
+        w.note = "No route · check fences and gates";
+        finish(w.note);
+        changed = true;
+        continue;
+      }
+    }
+    if (a.path?.length) {
+      const upcoming = a.path.at(-1);
+      if (!walkable(s, upcoming, now)) {
+        Object.assign(a, center(w.cell));
+        a.path = null;
+        delete job.next;
+        delete job.arriveAt;
+        continue;
+      }
+      a.walking = true;
+      const start = center(w.cell),
+        target = center(upcoming);
+      const dx = target.x - start.x,
+        dy = target.y - start.y;
+      const walkMs = Math.ceil(
+        (Math.hypot(dx, dy) * 10) / (1 + 0.09 * (levelOf(w) - 1)),
+      );
+      if (job.next !== upcoming) {
+        job.next = upcoming;
+        job.arriveAt = now + walkMs;
+        delete job.actAt;
+      }
+      a.face = dx < 0 ? -1 : 1;
+      const progress = Math.max(0, 1 - (job.arriveAt - now) / walkMs);
+      if (progress >= 1) {
+        w.cell = a.path.pop();
+        Object.assign(a, target);
+        delete job.next;
+        delete job.arriveAt;
+      } else {
+        a.x = start.x + dx * progress;
+        a.y = start.y + dy * progress;
+      }
+      continue;
+    }
+    delete job.next;
+    delete job.arriveAt;
+    if (distance(w.cell, job.i) > range) {
+      a.path = null;
+      continue;
+    }
+    const floor = s.valley.goldFloor || 0;
+    const cost =
+      job.action === "Plow"
+        ? 1
+        : job.action === "Mine"
+          ? obstacles[1].cost
+          : job.action === "Chop"
+            ? obstacles[0].cost
+            : 0;
+    if (floor && cost && s.coins - cost < floor) {
+      w.note = "Waiting for gold · reserve";
+      job.wait = now + 3000;
+      delete job.actAt;
+      continue;
+    }
+    w.note = job.action + " · working";
+    job.actAt ??= now + toolTime(w);
+    if (animate) workPose(a, w, job, now);
+    else a.working = true;
+    if (now < job.actAt) continue;
+    const result = perform(s, w, job, now);
+    if (job.action === "Home" && !result.error) {
+      Object.assign(a, center(w.home));
+      a.sleeping = true;
+      a.walking = a.working = false;
+      delete w.checkAt;
+    }
+    if (result.working) job.done = result.working;
+    else if (result.wait) {
+      const waiting = !!job.wait;
+      job.wait = result.wait;
+      if (waiting) {
+        w.note = "Waiting on crop";
+        continue;
+      }
+    } else {
+      finish(result.error);
+    }
+    w.note =
+      result.error ||
+      result.message ||
+      (result.wait ? "Waiting on crop" : job.action);
+    changed = true;
+  }
+  if (
+    view?.game?.valley.village &&
+    socialStep(view, now, dt, budget, view.notice)
+  )
+    changed = true;
+  return changed;
+}

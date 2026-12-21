@@ -1,0 +1,13 @@
+tests/
+plans/
+art/
+*.zip
+*.sqlite*
+*.db*
+*.newrise
+*.log
+*.ps1
+README.md
+dist/
+.env*
+node_modules/

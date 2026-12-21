@@ -1,0 +1,564 @@
+import { buildings } from "./land.js";
+import { crops, owned, canPlace } from "./farm.js";
+import { workerNames, workerType, professions } from "./catalog.js";
+import { report, setPriority, today } from "./operations.js";
+import { label, zones, pause, assignZone } from "./routines.js";
+import {
+  fieldSteps,
+  historyEdit,
+  layoutSteps,
+  selectLayout,
+  preview,
+} from "./layout.js";
+import { treeFor } from "./orchard.js";
+import { animalName, species } from "./livestock.js";
+import { marketPanel } from "./market.js";
+import { herdPanel } from "./animals.js";
+import { gameNow } from "./clock.js";
+const esc = (text) =>
+  String(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const at = (i) => (i % 100) + 1 + ", " + (Math.floor(i / 100) + 1);
+const priorities = ["Low", "Normal", "Urgent"];
+const $ = (id) => document.getElementById(id);
+export function farmDesk(state, dialog, actions) {
+  const { button: b, open, tool, refresh, say, commit, portrait } = actions;
+  const s = state.game,
+    v = s.valley,
+    market = marketPanel(state, dialog, actions),
+    animals = herdPanel(state, dialog, actions);
+  const deskViews = [
+    "overview",
+    "automation",
+    "layouts",
+    "finder",
+    "shopping",
+    "minimum",
+    "surplus",
+    "accounts",
+    "herdDesk",
+  ];
+  state.draft = [];
+  let selectedWorker = 0,
+    records = [],
+    lastTeam = "";
+  const line = (icon, name, desc, buttons = "") =>
+    '<div class="desk-line">' +
+    (icon ? portrait(icon) : "") +
+    "<div><b>" +
+    esc(name) +
+    "</b><small>" +
+    esc(desc) +
+    "</small></div>" +
+    buttons +
+    "</div>";
+  function page(view) {
+    const other = market.page(view) || animals.page(view);
+    if (other) return other;
+    let html = "",
+      title = "",
+      foot = b("Overview", "overview"),
+      tabs = [];
+    if (view === "overview") {
+      const r = report(s),
+        book = today(s),
+        now = gameNow(),
+        ready = s.animals.filter((a) => a.ready <= now).length;
+      const fields = (v.zones || []).filter(
+        (z) => z.kind === 0 || z.kind === 6,
+      );
+      const active = new Set(
+        Object.values(v.workers)
+          .filter((w) => w.on && !v.paused)
+          .flatMap((w) => [w.zone, ...(w.extraZones || [])]),
+      );
+      title = "Farm overview";
+      html =
+        '<div class="desk-note">Day ' +
+        (book.day + 1) +
+        " · " +
+        s.coins +
+        " gold" +
+        (v.paused ? " · Workers paused" : "") +
+        '</div><div class="metrics">' +
+        [
+          ["Today’s net", book.income - book.spent],
+          ["Busy hands", (v.paused ? 0 : r.working) + " / " + r.total],
+          ["Animals ready", ready + " / " + s.animals.length],
+          ["Income", book.income],
+          ["Spent", book.spent],
+          ["Can feed", s.animals.filter((a) => !a.fed && a.ready > now).length],
+          [
+            "Active fields",
+            fields.filter((z) => active.has(z.id)).length +
+              " / " +
+              fields.length,
+          ],
+          ["Producing", r.running],
+          ["Shortages", r.waiting],
+        ]
+          .map(
+            ([label, value]) =>
+              "<div><small>" + label + "</small><b>" + value + "</b></div>",
+          )
+          .join("") +
+        "</div>" +
+        "<h2>Needs attention</h2>" +
+        (r.issues
+          .map((item) => line("", item.text, "", b(item.label, item.action)))
+          .join("") || "<p>All clear. No outstanding alerts.</p>") +
+        '<h2>Farm tools</h2><div class="desk-grid">' +
+        [
+          ["Layouts", "layouts"],
+          ["Automation", "automation"],
+          ["Manage herd", "herdDesk"],
+          ["Shopping cart", "shopping"],
+          ["Sell excess", "surplus"],
+          ["Profit report", "accounts"],
+        ]
+          .map(([n, id]) => b(n, id))
+          .join("") +
+        "</div><p>O · Overview &nbsp; / · Search &nbsp; H · Hide interface &nbsp; Alt · See through buildings<br>Shift + 1–9 saves a view. Press its number to return.</p>";
+      foot =
+        b("Search", "finder", false, true) +
+        b("Workers", "crew") +
+        b("Refresh", "overview");
+    } else if (view === "layouts") {
+      title = "Farm layouts";
+      html =
+        line(
+          "building2",
+          "Move an area",
+          "Drag around finished structures and empty soil, then click the new top corner.",
+          b("Move area", "moveArea"),
+        ) +
+        line(
+          "building4",
+          "Copy a layout",
+          "Build fresh level-one copies. Plants, loose decorations and residents are not copied.",
+          b("Copy layout", "copyArea"),
+        ) +
+        "<h2>Blueprint · " +
+        state.draft.length +
+        ' marked</h2><p>Pick a design, then click tiles to add or remove markers. Change designs to combine them. Review the whole plan before spending materials.</p><div class="desk-grid">' +
+        buildings
+          .map((obj, id) =>
+            !treeFor({ building: id }) && (obj.level || 1) <= s.level
+              ? b(obj.name, "draftDesign:" + id)
+              : "",
+          )
+          .join("") +
+        "</div><p>Alt + drag with Plow or Plant for a box. Middle-click an object to reuse its design. Ctrl+Z undoes an edit and Ctrl+Y redoes it.</p>";
+      foot =
+        b("Undo", "undoEdit", !state.history?.past.length) +
+        b("Redo", "redoEdit", !state.history?.future.length) +
+        b("Clear plan", "clearDraft", !state.draft.length) +
+        b("Review", "reviewDraft", !state.draft.length, true);
+    } else if (view === "automation") {
+      title = "Worker automation";
+      html =
+        '<div class="choices">' +
+        b(
+          v.paused ? "Resume workers" : "Pause all workers",
+          "pauseHands",
+          false,
+          true,
+        ) +
+        b("Farmer help · " + (v.assist ? "On" : "Off"), "toggleHelp") +
+        b("Refill stations · " + (v.refill ? "On" : "Off"), "toggleRefill") +
+        "</div>" +
+        "<p>Pause stops new work and travel. Paid timers keep running. Idle farmers can help active field routines. Ranchers refill stations inside their pastures using feed or wheat.</p>" +
+        '<div class="desk-line"><div><b>Gold reserve</b><small>Workers and automatic purchases leave this amount untouched.</small></div><input id="goldFloor" type="number" min="0" max="999999" aria-label="Gold reserve" value="' +
+        (v.goldFloor || 0) +
+        '">' +
+        b("Set", "setFloor") +
+        "</div>" +
+        "<h2>Schedules</h2>" +
+        Object.entries(v.workers)
+          .map(([k, w]) =>
+            line(
+              "worker" + workerType(k, w),
+              workerNames[k] + " · " + professions[workerType(k, w)].name,
+              w.note + " · " + w.queue.length + " queued",
+              b("Follow", "followHand:" + k) + b("Schedule", "schedule:" + k),
+            ),
+          )
+          .join("");
+      foot += b("Seed restock", "minimum") + b("Zones", "zones", s.level < 4);
+    } else if (view === "schedule") {
+      const w = v.workers[selectedWorker];
+      if (!w) return page("automation");
+      title = workerNames[selectedWorker] + " · Schedule";
+      const ids = [w.zone, ...(w.extraZones || [])].filter(Boolean);
+      const allowed = (v.zones || []).filter(
+        (z) => zones[z.kind][2] === workerType(selectedWorker, w),
+      );
+      html =
+        '<h2>New task priority</h2><div class="choices">' +
+        priorities
+          .map((name, id) =>
+            b(name, "jobDefault:" + id, false, (w.newPriority ?? 1) === id),
+          )
+          .join("") +
+        "</div><p>Set priority before dragging a work box. You can also click a priority in the worker queue to change it.</p><h2>Routine order</h2><p>Workers check each area from the top and move on when no jobs are ready.</p>";
+      ids.forEach((id, n) => {
+        const z = allowed.find((z) => z.id === id);
+        if (z)
+          html += line(
+            "",
+            n + 1 + ". " + label(z),
+            w.on ? "Active" : "Paused",
+            b("Earlier", "earlier:" + id, !n) + b("Remove", "detach:" + id),
+          );
+      });
+      for (const z of allowed)
+        if (!ids.includes(z.id))
+          html += line(
+            "",
+            label(z),
+            "Available",
+            b("Add", "attach:" + z.id, false, true),
+          );
+      if (!allowed.length) html += "<p>Draw a matching zone first.</p>";
+      foot =
+        b("Automation", "automation") +
+        b("Zones", "zones") +
+        b("Tasks", "worker:" + selectedWorker);
+    } else if (view === "finder") {
+      title = "Find on the farm";
+      html =
+        '<input type="search" id="farmSearch" aria-label="Search farm" placeholder="Building, animal, worker or crop"><div id="foundItems"></div>';
+      records = [];
+      const add = (name, detail, cmd, icon) =>
+        records.push({ name, detail, cmd, icon });
+      add("Barn", "Level " + s.level, "goTile:4949", "barn");
+      if (s.mailbox >= 0)
+        add("Mailbox", at(s.mailbox), "goTile:" + s.mailbox, "mail");
+      for (const [k, w] of Object.entries(v.workers))
+        add(
+          workerNames[k] + " " + professions[workerType(k, w)].name,
+          w.note,
+          "followHand:" + k,
+          "worker" + workerType(k, w),
+        );
+      s.animals.forEach((a, id) =>
+        add(
+          animalName(id, s) + " · " + species[a.kind].name,
+          a.home === undefined ? "Free range" : "Home " + at(a.home),
+          "findPet:" + id,
+          "pet" + (5 + a.kind),
+        ),
+      );
+      for (const z of v.zones || [])
+        add(label(z), "Zone", "goTile:" + z.a, "plant");
+      s.plots.forEach((p, i) => {
+        if (p?.building !== undefined)
+          add(
+            buildings[p.building].name,
+            at(i),
+            "goTile:" + i,
+            treeFor(p) ? "sapling" + p.building : "building" + p.building,
+          );
+        if (p?.id !== undefined)
+          add(crops[p.id].name, at(i), "goTile:" + i, "produce" + p.id);
+      });
+    } else return;
+    return { title, html, tabs, foot };
+  }
+  function find() {
+    const text = $("farmSearch").value.toLowerCase().trim();
+    const results = records.filter((row) =>
+      (row.name + " " + row.detail).toLowerCase().includes(text),
+    );
+    $("foundItems").innerHTML =
+      "<p>" +
+      results.length +
+      " matches" +
+      (results.length > 60
+        ? " · Showing first 60. Narrow your search with a coordinate."
+        : "") +
+      "</p>" +
+      results
+        .slice(0, 60)
+        .map((r) =>
+          line(
+            "",
+            r.name,
+            r.detail,
+            b(r.cmd.startsWith("follow") ? "Follow" : "Find", r.cmd),
+          ),
+        )
+        .join("");
+  }
+  function mounted(view) {
+    if (view === "finder") {
+      $("farmSearch").oninput = find;
+      find();
+      $("farmSearch").focus();
+    }
+    if (view === "shopping" || view === "surplus" || view === "minimum")
+      market.totals();
+    if (view === "worker" || view === "crew" || view === "automation") {
+      dialog.querySelectorAll('canvas[data-icon^="worker"]').forEach((el) => {
+        const btn = el.parentElement.querySelector(
+          '[data-do^="worker:"],[data-do^="followHand:"]',
+        );
+        const k =
+          view === "worker"
+            ? state.worker
+            : btn
+              ? +btn.dataset.do.split(":")[1]
+              : null;
+        if (k === null || !v.workers[k] || el.id === "headingIcon") return;
+        el.classList.add("follow-portrait");
+        el.title = "Double-click to follow";
+        el.ondblclick = () => follow(k);
+      });
+    }
+  }
+  function follow(k) {
+    if (!v.workers[k]) return;
+    tool("");
+    state.follow = k;
+    say("Following " + workerNames[k] + " · Pan or press Esc to stop");
+  }
+  function tickDesk() {
+    if (dialog.open && dialog.dataset.view === "minimum") market.totals();
+    const r = report(s);
+    $("attention").hidden = !r.issues.length;
+    $("attention").textContent = r.issues.length;
+    if (dialog.open && dialog.dataset.view === "overview") {
+      const key = JSON.stringify([
+        r,
+        s.coins,
+        v.paused,
+        today(s).day,
+        v.book.income,
+        v.book.spent,
+        s.animals.map((a) => (a.ready <= gameNow() ? 2 : Number(a.fed))),
+      ]);
+      if (key !== lastTeam) {
+        lastTeam = key;
+        open("overview");
+      }
+    }
+  }
+  function undo(redo) {
+    const error = historyEdit(state, redo);
+    if (!error) {
+      commit();
+      refresh();
+    }
+    say(error || (redo ? "Redone" : "Undone"));
+  }
+  function showPlan(steps, title, back) {
+    const error = preview(state, steps, title, back);
+    if (error) return say(error);
+    open("review");
+  }
+  function refreshTools() {
+    $("draftTools").hidden = state.tool !== "draft";
+    $("reviewDraft").textContent = "Review · " + state.draft.length;
+    $("reviewDraft").disabled = !state.draft.length;
+  }
+  function boxAction(a, b) {
+    if (a < 0 || b < 0) return say("Select two corners on the farm");
+    if (state.tool === "resizeZone") {
+      if (!owned(s, a) || !owned(s, b)) return say("Draw within your farm");
+      const z = v.zones?.find((z) => z.id === state.zoneId);
+      if (!z) return tool("");
+      z.a = a;
+      z.b = b;
+      for (const w of Object.values(v.workers)) {
+        if (
+          w.queue[0]?.auto &&
+          !w.queue[0].done &&
+          (w.queue[0].zoneId === z.id || w.zone === z.id)
+        )
+          w.queue.shift();
+        delete w.checkAt;
+      }
+      commit();
+      tool("");
+      return open("zones");
+    }
+    if (["copyArea", "moveArea"].includes(state.tool)) {
+      const layout = selectLayout(s, a, b, state.tool === "copyArea");
+      if (layout.error) return say(layout.error);
+      state.layout = layout;
+      tool("layoutDrop");
+      return say(
+        layout.entries.length + " selected · Click the new top corner",
+      );
+    }
+    const plant = ["plant", "boxPlant"].includes(state.tool);
+    showPlan(
+      fieldSteps(s, a, b, plant ? state.seed : undefined),
+      plant ? "Plant " + crops[state.seed].name : "Plow field",
+      state.tool,
+    );
+  }
+  function mapAction(i) {
+    if (i < 0) return false;
+    if (state.tool === "draft") {
+      const old = state.draft.findIndex((p) => p.i === i);
+      if (old >= 0) state.draft.splice(old, 1);
+      else if (canPlace(s, i) && i !== s.mailbox)
+        state.draft.push({ i, id: state.design, rotated: state.rotated });
+      else say("Mark free grass");
+      refreshTools();
+      return true;
+    }
+    if (state.tool === "layoutDrop") {
+      const out = layoutSteps(s, state.layout, i);
+      if (out.error) say(out.error);
+      else
+        showPlan(
+          out.steps,
+          state.layout.copy ? "Copy layout" : "Move area",
+          "layoutDrop",
+        );
+      return true;
+    }
+    return false;
+  }
+  function sample(i) {
+    const p = s.plots[s.plots[i]?.wing ?? i];
+    if (p?.building !== undefined) {
+      state.design = p.building;
+      state.rotated = !!p.rotated;
+      state.withYard = false;
+      tool(treeFor(p) ? "sapling" : "construct");
+    } else if (p?.item !== undefined) {
+      state.item = p.item;
+      tool("place");
+    } else if (p?.id !== undefined) {
+      state.seed = p.id;
+      tool("plant");
+    } else if (p) tool("plow");
+    else say("Middle-click a building, decoration or crop");
+  }
+
+  function handle(cmd, i) {
+    const n = +i;
+    if (market.handle(cmd, i) || animals.handle(cmd, n)) return true;
+    if (deskViews.includes(cmd)) {
+      open(cmd);
+      return true;
+    }
+    let view = dialog.dataset.view;
+    switch (cmd) {
+      case "resizeZone":
+      case "moveArea":
+      case "copyArea":
+        tool(cmd);
+        return true;
+      case "undoEdit":
+      case "redoEdit":
+        tool("");
+        undo(cmd === "redoEdit");
+        return true;
+      case "clearDraft":
+        state.draft = [];
+        refreshTools();
+        open("layouts");
+        return true;
+      case "draftDesign":
+        state.design = n;
+        state.rotated = false;
+        tool("draft");
+        return true;
+      case "reviewDraft":
+        state.design = state.draft.at(-1)?.id;
+        showPlan(state.draft, "Build blueprint", "draft");
+        return true;
+      case "toggleHelp":
+        v.assist = !v.assist;
+        break;
+      case "toggleRefill":
+        v.refill = !v.refill;
+        break;
+      case "pauseHands":
+        v.paused = !v.paused;
+        break;
+      case "setFloor":
+        v.goldFloor = Math.max(
+          0,
+          Math.min(999999, Math.trunc(+$("goldFloor").value) || 0),
+        );
+        break;
+      case "priority": {
+        const w = v.workers[state.worker],
+          job = w?.queue[n];
+        if (job) setPriority(w, n, ((job.priority ?? 1) + 1) % 3);
+        break;
+      }
+      case "schedule":
+        selectedWorker = n;
+        open("schedule");
+        return true;
+      case "jobDefault":
+        if (v.workers[selectedWorker])
+          v.workers[selectedWorker].newPriority = n;
+        break;
+      case "attach":
+      case "detach":
+      case "earlier": {
+        const w = v.workers[selectedWorker];
+        if (!w) return true;
+        const ids = [w.zone, ...(w.extraZones || [])].filter(Boolean);
+        const idx = ids.indexOf(n);
+        if (cmd === "attach" && idx < 0) ids.push(n);
+        if (cmd === "detach" && idx >= 0) ids.splice(idx, 1);
+        if (cmd === "earlier" && idx > 0)
+          [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]];
+        const first = v.zones?.find((z) => z.id === ids[0]);
+        if (first) {
+          const wasPaused = w.zone !== undefined && !w.on;
+          assignZone(s, selectedWorker, first);
+          w.extraZones = ids.slice(1);
+
+          if (wasPaused) pause(w);
+        } else {
+          pause(w);
+          delete w.zone;
+          delete w.extraZones;
+        }
+        break;
+      }
+      case "goTile":
+        tool("");
+        state.locate(n);
+        return true;
+      case "followHand":
+        follow(n);
+        return true;
+      default:
+        return false;
+    }
+    if (view === "automation" || view === "schedule")
+      for (const w of Object.values(v.workers)) delete w.checkAt;
+    commit();
+    refresh();
+    open(view);
+    return true;
+  }
+  $("overview").onclick = () => open("overview");
+  $("chooseDraft").onclick = () => open("layouts");
+  $("reviewDraft").onclick = () =>
+    showPlan(state.draft, "Build blueprint", "draft");
+  return {
+    page,
+    handle,
+    refreshTools,
+    mapAction,
+    boxAction,
+    undo,
+    sample,
+    tickDesk,
+    mounted,
+  };
+}

@@ -1,0 +1,412 @@
+import { center, barn } from "./farm.js";
+import { waterAt, bridgeAt, sights, wildSite } from "./seasons.js";
+import { ground, offset } from "./world.js";
+import { model, oval, polygon } from "./models.js";
+import { person } from "./villageart.js";
+const barnWindows = [
+  offset(0, 1.3, 1.8),
+  offset(1.27, -0.44, 0.93),
+  offset(1.27, 0.46, 0.93),
+];
+const water = [],
+  bridges = [];
+for (let i = 0; i < 10000; i++) {
+  if (!waterAt(i) && !bridgeAt(i)) continue;
+  const x = i % 100,
+    y = Math.floor(i / 100);
+  const tile = {
+    i,
+    ...center(i),
+    points: [
+      ground(x, y),
+      ground(x + 1, y),
+      ground(x + 1, y + 1),
+      ground(x, y + 1),
+    ],
+  };
+  (waterAt(i) ? water : bridges).push(tile);
+}
+const visible = ({ x, y }, { w, h, camera: c }) =>
+  Math.abs(x - c.x) < w / (2 * c.z) + 100 &&
+  Math.abs(y - c.y) < h / (2 * c.z) + 100;
+export function landscape(g, state) {
+  const { game: s } = state;
+  for (const tile of water) {
+    if (!visible(tile, state) || s.plots[tile.i] || tile.i === s.mailbox)
+      continue;
+    polygon(g, tile.i % 2 ? "#5ab6c0" : "#64bdc9", tile.points, "#65c2ce", 1);
+    if (state.camera.z < 0.25) continue;
+    if (tile.i % 7 === 0) {
+      oval(g, tile.x - 12, tile.y - 6, 12, 6, "#5d9f45");
+      oval(g, tile.x - 14, tile.y - 9, 4, 3, "#ffbccc");
+    }
+  }
+  for (const tile of bridges) {
+    if (!visible(tile, state) || s.plots[tile.i]) continue;
+    const { box } = model(g);
+    g.save();
+    g.translate(tile.x, tile.y);
+    for (let j = 0; j < 5; j++)
+      box(-0.5 + j * 0.2, -0.49, 0, 0.19, 0.98, 0.08, [
+        "#e8b579",
+        "#734022",
+        "#714b32",
+      ]);
+    for (const y of [-0.47, 0.45]) {
+      box(-0.5, y, 0.28, 1, 0.05, 0.07, ["#ffdfa4", "#925835", "#64391f"]);
+      box(-0.45, y, 0, 0.08, 0.08, 0.38, ["#ffdea3", "#af7740", "#633815"]);
+    }
+    g.restore();
+  }
+}
+export function landscapeMotion(g, state, t, overview) {
+  const s = state.game;
+  if (!overview) {
+    g.beginPath();
+    for (const tile of water) {
+      if (!visible(tile, state) || s.plots[tile.i] || tile.i === s.mailbox)
+        continue;
+      const x = tile.x + 6 * Math.sin(t + tile.i);
+      g.moveTo(x + 12, tile.y);
+      g.ellipse(x, tile.y, 12, 1.4, 0, 0, 2 * Math.PI);
+    }
+    g.fillStyle = "#b9f5ef";
+    g.fill();
+  }
+  for (const [i, label] of sights) {
+    if (!wildSite(s, i) || !visible(center(i), state)) continue;
+    g.save();
+    const pos = center(i);
+    g.translate(pos.x, pos.y);
+    const { box } = model(g);
+    const pine = ["#cb8a52", "#96442b", "#663928"];
+    if (label.includes("pier")) {
+      for (let j = 0; j < 6; j++)
+        box(-0.52, -0.5 + 0.17 * j, 0, 1, 0.16, 0.16, pine);
+      box(-0.42, -0.44, 0, 0.11, 0.11, 0.95, pine);
+      box(-0.47, -0.49, 0.86, 0.53, 0.11, 0.33, [
+        "#ffe3a0",
+        "#278496",
+        "#15596a",
+      ]);
+      oval(g, 7, -55, 9, 4, "#fff1ba");
+    } else if (label.toLowerCase().includes("chest")) {
+      box(-0.33, -0.23, 0, 0.66, 0.46, 0.4, pine);
+      for (const z of [0.08, 0.37])
+        box(-0.35, -0.25, z, 0.7, 0.5, 0.06, ["#ffc348", "#f9bc44", "#dc9639"]);
+      oval(g, -8, -30 + Math.sin(3 * t) * 4, 4, 5, "#fffbd9");
+    } else {
+      box(-0.45, -0.43, 0, 0.9, 0.84, 0.65, ["#c9b19c", "#bc946f", "#876655"]);
+      for (let k = 0; k < 3; k++)
+        box(k * 0.32 - 0.47, -0.43, 0.65, 0.21, 0.25, 0.42 - k * 0.12, pine);
+      box(-0.22, 0.41, 0.01, 0.32, 0.03, 0.44, pine);
+    }
+    g.restore();
+  }
+  if (s.valley.cast) {
+    const p = center(s.valley.cast.i);
+    oval(
+      g,
+      p.x,
+      p.y + Math.sin(t * 4) * 3,
+      18 + Math.sin(t * 2) * 4,
+      5,
+      "#cffbfcaa",
+    );
+    oval(g, p.x, p.y - 4 + Math.sin(t * 4) * 3, 5, 7, "#f95b3d");
+  }
+}
+export function visitors(g, state, now, t) {
+  const a = state.visitor;
+  if (!a || a.unit.mode === "exit" || !visible(a, state)) return;
+  g.save();
+  g.translate(a.x, a.y - 63 + Math.sin(t * 3) * 2);
+  const color = state.hover === -3 ? "#ffcf65" : "#fff5ce";
+  polygon(g, color, [
+    { x: -5, y: 7 },
+    { x: 0, y: 16 },
+    { x: 6, y: 7 },
+  ]);
+  g.fillStyle = color;
+  g.strokeStyle = "#734529";
+  g.lineWidth = 1.7;
+  g.beginPath();
+  g.roundRect(-19, -12, 38, 23, 10);
+  g.fill();
+  g.stroke();
+  if (state.game.valley.village.favors.some((f) => f.id === a.guest)) {
+    g.fillStyle = "#af4051";
+    g.font = "bold 18px Georgia";
+    g.textAlign = "center";
+    g.fillText("♥", 0, 6);
+  } else for (const x of [-8, 0, 8]) oval(g, x, 0, 2.7, 2.7, "#553623");
+  g.restore();
+}
+export function campsite(g, x, y) {
+  g.save();
+  g.translate(x, y);
+  oval(g, 0, 1, 32, 11, "#39432955");
+  polygon(g, "#efb855", [
+    { x: -30, y: 0 },
+    { x: -11, y: -34 },
+    { x: 12, y: -25 },
+    { x: 29, y: 4 },
+    { x: 5, y: 10 },
+  ]);
+  polygon(g, "#ae5434", [
+    { x: -30, y: 0 },
+    { x: -11, y: -34 },
+    { x: 5, y: 10 },
+  ]);
+  polygon(g, "#493433", [
+    { x: -24, y: 1 },
+    { x: -11, y: -26 },
+    { x: -4, y: 7 },
+  ]);
+  polygon(g, "#ffe39a", [
+    { x: -11, y: -34 },
+    { x: 12, y: -25 },
+    { x: 16, y: -19 },
+    { x: -10, y: -29 },
+  ]);
+  oval(g, 17, 6, 4, 5, "#804426");
+  oval(g, 17, 5, 3, 3, "#fff5a4");
+  g.restore();
+}
+export function personAt(g, a) {
+  g.save();
+  g.translate(a.x, a.y);
+  person(g, a);
+  g.restore();
+}
+// All lamps, windows and fireflies share one soft halo.
+let halo;
+function glow(g, x, y, r) {
+  if (!halo) {
+    halo = document.createElement("canvas");
+    halo.width = halo.height = 112;
+    const ctx = halo.getContext("2d");
+    const gradient = ctx.createRadialGradient(56, 56, 2, 56, 56, 56);
+    gradient.addColorStop(0, "#fff4a6ee");
+    gradient.addColorStop(0.3, "#ffc74366");
+    gradient.addColorStop(1, "#ffb05000");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 112, 112);
+  }
+  g.drawImage(halo, x - r, y - r, r * 2, r * 2);
+}
+// Use a single tint so dawn, darkness and storms cannot compound.
+function drawSky(g, c, w, h, t, twilight, darkness, light) {
+  const fill = (color) => {
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+  };
+  const shade =
+    c.weather === "Thunder"
+      ? 0.11
+      : c.wet
+        ? 0.075
+        : c.weather === "Clouds"
+          ? 0.045
+          : 0;
+  const blue = Math.max(darkness * 0.28, shade);
+  const amber = twilight * 0.075 * (1 - darkness);
+  if (blue || amber) {
+    const mix = amber / (blue + amber);
+    const rgb = [30 + 225 * mix, 52 + 115 * mix, 101 - 25 * mix].map(
+      Math.round,
+    );
+    fill("rgba(" + rgb.join(",") + "," + Math.max(blue, amber) + ")");
+  }
+  if (c.weather === "Fog") {
+    // Keep the playfield clear, with just a soft haze along the horizon.
+    const mist = g.createLinearGradient(0, 0, 0, h * 0.24);
+    mist.addColorStop(0, "#f5fffa1f");
+    mist.addColorStop(1, "#f5fffa00");
+    g.fillStyle = mist;
+    g.fillRect(0, 0, w, h * 0.24);
+  }
+  if (c.wet) {
+    g.beginPath();
+    g.strokeStyle = "#e2fbff70";
+    g.lineWidth = 1.1;
+    for (let k = 0; k < (light ? 42 : 120); k++) {
+      const x = ((k * 199 + 12000 - ((t * 92) % (w + 100))) % (w + 100)) - 40,
+        y = ((k * 79 + t * 465) % (h + 40)) - 20;
+      g.moveTo(x, y);
+      g.lineTo(x - 4, y + 14);
+    }
+    g.stroke();
+    if (c.weather === "Thunder" && t % 11 < 0.18) fill("#fffbe910");
+  }
+  if (c.season === 3 && w > 0 && h > 0) {
+    // One screen-space path for the entire snowfall, even on a full map.
+    g.beginPath();
+    const flakes = light ? 30 : 85;
+    for (let j = 0; j < flakes; j++) {
+      const x = (j * 107 + Math.sin(t + j) * 18) % w,
+        y = (j * 213 + t * 25) % h;
+      g.moveTo(x + 2, y);
+      g.arc(x, y, 2, 0, Math.PI * 2);
+    }
+    g.fillStyle = "#fffef4cc";
+    g.fill();
+  }
+}
+export function ambience(g, state, t, now) {
+  const { sky: c, camera: cam, w, h, game: s } = state;
+  if (cam.z > 0.32 && !state.lowPower) {
+    for (let i = 0; i < 9; i++) {
+      const x = barn.x + Math.cos(t * 0.29 + i * 1.618) * 430,
+        y = barn.y + Math.sin(t * 0.47 + i * 3.4) * 255;
+      if (c.night) {
+        glow(g, x, y, 12);
+        continue;
+      }
+      if (i < 6) {
+        for (const d of [-1, 1])
+          oval(
+            g,
+            x + d * 4,
+            y,
+            2 + 2 * Math.sin(t * 13 + i),
+            4,
+            ["#f19753", "#fff1ce", "#ae91fe"][i % 3],
+            d * 0.55,
+          );
+      } else {
+        const flying = (t + i * 6) % 24,
+          landing = flying > 16;
+        const bx =
+          barn.x -
+          250 +
+          (i - 6) * 140 +
+          (landing ? 0 : Math.sin(flying * 0.3927) * 320);
+        const by =
+          barn.y + 190 - (landing ? 0 : Math.sin(flying * 0.19635) * 370);
+        oval(g, bx, by, 6, 4, "#404458");
+        oval(g, bx + 4, by - 3, 3, 3, "#684d40");
+        for (const d of [-1, 1])
+          oval(
+            g,
+            bx + d * 4,
+            by - 2,
+            landing ? 4 : 9,
+            2,
+            "#657b90",
+            landing ? 0.25 : d * Math.sin(t * 9) * 0.8,
+          );
+      }
+    }
+  }
+  const twilight = Math.max(
+    0,
+    1 - Math.min(Math.abs(c.hour - 18.6), Math.abs(c.hour - 6)) * 0.72,
+  );
+  // Finish the transition to daylight by 06:00. Darken gradually from 19:00.
+  const darkness = Math.min(1, Math.max(0, 6 - c.hour, c.hour - 19));
+  if (!s.valley.clearView) {
+    g.save();
+    g.translate(cam.x, cam.y);
+    g.scale(1 / cam.z, 1 / cam.z);
+    g.translate(-w / 2, -h / 2);
+    drawSky(g, c, w, h, t, twilight, darkness, state.lowPower);
+    g.restore();
+  }
+  if (c.night || twilight > 0.4) {
+    for (const i of state.lights) {
+      const p = center(i);
+      glow(g, p.x, p.y - 48, 55);
+    }
+    for (const { x, y } of barnWindows) glow(g, barn.x + x, barn.y + y, 38);
+  }
+  for (const fx of state.effects) {
+    const a = (now - fx.start) / 1150;
+    if (a >= 1 || a < 0 || !visible(fx, state)) continue;
+    g.save();
+    g.translate(fx.x, fx.y);
+    g.globalAlpha = Math.min(1, (1 - a) * 3);
+    for (let j = 0; j < (state.lowPower ? 3 : 9); j++)
+      oval(
+        g,
+        Math.cos(j * 5) * 32 * a,
+        -20 * a + Math.sin(j * 5) * 16 * a,
+        4 * (1 - a),
+        3 * (1 - a),
+        fx.dust ? "#c28c56" : "#ffe791",
+      );
+    if (fx.text) {
+      g.font = "bold 15px system-ui";
+      g.textAlign = "center";
+      g.lineWidth = 3;
+      g.strokeStyle = "#243c32";
+      g.fillStyle = "#fff2b5";
+      g.strokeText(fx.text, 0, -30 - 44 * a);
+      g.fillText(fx.text, 0, -30 - 44 * a);
+    }
+    g.restore();
+  }
+  state.effects = state.effects.filter((f) => now - f.start < 1150);
+}
+export function soundEngine() {
+  let ctx,
+    beat = 0,
+    next = 0,
+    enabled = false;
+  function tone(f, delay = 0.01, length = 0.24, gain = 0.04, type = "sine") {
+    if (!ctx || !enabled) return;
+    const osc = ctx.createOscillator(),
+      vol = ctx.createGain(),
+      start = ctx.currentTime + delay;
+    osc.frequency.value = f;
+    osc.type = type;
+    vol.gain.setValueAtTime(0.0001, start);
+    vol.gain.exponentialRampToValueAtTime(gain, start + 0.03);
+    vol.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    osc.connect(vol).connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + length + 0.01);
+  }
+  return {
+    enable(on) {
+      enabled = on;
+      if (!on) {
+        ctx?.suspend();
+        return;
+      }
+      ctx ??= new AudioContext();
+      ctx.resume();
+      tone(523);
+    },
+    play(type) {
+      if (type === "rooster") {
+        [520, 661, 605, 781, 640].forEach((f, i) =>
+          tone(f, i * 0.16, 0.28, 0.018, "triangle"),
+        );
+      } else if (type === "gold") {
+        tone(880);
+        tone(1318, 0.09);
+      } else if (type === "storm") tone(56, 0.05, 1, 0.1, "triangle");
+      else if (type === "dig") tone(130, 0.01, 0.18, 0.07, "triangle");
+      else {
+        tone(392);
+        tone(588, 0.08);
+      }
+    },
+    music() {
+      if (!enabled || !ctx || ctx.currentTime < next) return;
+      const chord = [
+        [196, 247, 294, 392],
+        [165, 196, 247, 330],
+        [131, 165, 196, 262],
+        [147, 185, 220, 294],
+      ][Math.floor(beat / 8) % 4];
+      const f = chord[[0, 2, 1, 3, 2, 1, 3, 1][beat % 8]];
+      tone(f, 0.02, 1.45, 0.027);
+      tone(f * 2, 0.04, 0.68, 0.008, "triangle");
+      if (beat % 4 === 0) tone(chord[0] / 2, 0.01, 2, 0.026);
+      beat++;
+      next = ctx.currentTime + 0.44;
+    },
+  };
+}

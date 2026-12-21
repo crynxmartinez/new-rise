@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>New Rise • Homestead</title>
+    <link rel="stylesheet" href="./src/map.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main hidden>
+      <canvas
+        id="world"
+        aria-label="Farm map. WASD or drag to pan, scroll to zoom, right-click to inspect."
+      ></canvas>
+      <button class="plate" id="home" title="Open storage and upgrades">
+        <canvas data-icon="barn"></canvas
+        ><span>New Rise<small id="level"></small></span>
+      </button>
+      <div id="resources" class="plate">
+        <button id="bank" title="Open market">
+          <canvas data-icon="coin"></canvas><b id="coins"></b></button
+        ><button id="storage" title="Barn storage">
+          <canvas data-icon="harvest"></canvas><b id="stock"></b>
+        </button>
+      </div>
+      <button id="barn" class="plate" aria-label="Open barn">
+        Barn <span id="badge"></span>
+      </button>
+      <button id="mail" class="plate" title="Delivery orders">
+        <canvas data-icon="mail"></canvas><span id="mailCount">Orders</span>
+      </button>
+      <button id="trader" class="plate">
+        <canvas data-icon="milo"></canvas
+        ><span><span id="guest">Milo</span><small id="visit"></small></span>
+      </button>
+      <button
+        class="plate"
+        id="social"
+        title="Farm visitors, favors and housing"
+      >
+        Visitors
+      </button>
+      <button id="animals" class="plate" title="Farm animals">
+        <canvas data-icon="pet2"></canvas
+        ><span>Animals<small id="animalCount"></small></span>
+      </button>
+      <button id="journal" class="plate" title="Farm journal and sounds">
+        <span id="sun"></span
+        ><span><b id="weather"></b><small id="hour"></small></span>
+      </button>
+      <button id="crew" class="plate" title="Workers and tasks">
+        <canvas data-icon="worker0"></canvas
+        ><span>Workers<small id="jobs"></small></span>
+      </button>
+      <button id="overview" class="plate" title="Farm overview (O)">
+        Overview <span id="attention" hidden></span>
+      </button>
+      <aside class="plate">
+        <canvas
+          id="mini"
+          width="376"
+          height="240"
+          title="Click to navigate or use WASD"
+        ></canvas
+        ><button id="map">100 × 100 World</button>
+      </aside>
+      <section class="plate" id="zoom">
+        <button id="saveFarm" title="Save now (Ctrl+S)" aria-label="Save farm">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 3h13l4 4v14H3V3z M7 3v6h9V3M7 21v-8h10v8" /></svg
+          ><span>Save</span>
+        </button>
+        <button id="plus" aria-label="Zoom in">+</button
+        ><button id="focus" title="Center on barn" aria-label="Center on barn">
+          ⌖</button
+        ><button id="minus" aria-label="Zoom out">−</button>
+      </section>
+      <nav class="plate" aria-label="Farm tools">
+        <button id="plant"><canvas data-icon="plant"></canvas>Plant</button>
+        <button id="plow"><canvas data-icon="plow"></canvas>Plow</button>
+        <button id="harvest">
+          <canvas data-icon="harvest"></canvas>Harvest
+        </button>
+        <button id="sell"><canvas data-icon="sell"></canvas>Sell</button>
+        <button id="construct">
+          <canvas data-icon="building2"></canvas>Build
+        </button>
+        <button
+          id="demolish"
+          aria-controls="demolitionTools"
+          title="Drag a box to preview what will be removed"
+        >
+          <canvas data-icon="demolish"></canvas>Dismantle
+        </button>
+        <button id="place"><canvas data-icon="place"></canvas>Place</button>
+        <div id="draftTools" class="plate" hidden>
+          <button id="chooseDraft">Design</button
+          ><button id="reviewDraft">Review</button>
+        </div>
+        <div id="toolPanel">
+          <div id="soilTools" hidden>
+            <button id="fieldBox" class="plate">Select box</button>
+            <button id="unplow" class="plate">Restore grass</button>
+          </div>
+          <div id="demolitionTools" class="plate" hidden></div>
+          <button id="mode" class="plate" title="Cancel tool" hidden></button>
+        </div>
+      </nav>
+      <div id="tip" hidden></div>
+      <div id="status" role="status" hidden></div>
+      <dialog class="plate" aria-labelledby="title">
+        <header>
+          <canvas id="headingIcon" data-icon="barn" aria-hidden="true"></canvas>
+          <h1 id="title"></h1>
+          <button id="close" aria-label="Close">×</button>
+        </header>
+        <div id="tabs"></div>
+        <div id="body"></div>
+        <footer id="foot"></footer>
+      </dialog>
+    </main>
+    <dialog class="plate" id="seedOrder" aria-labelledby="seedTitle">
+      <div class="seed-heading">
+        <canvas id="seedPicture" aria-hidden="true"></canvas>
+        <div>
+          <h2 id="seedTitle"></h2>
+          <small id="seedStock"></small>
+        </div>
+        <button id="seedClose" aria-label="Close seed order">×</button>
+      </div>
+      <div class="seed-label">
+        <label for="seedAmount">Quantity</label><span id="seedWallet"></span>
+      </div>
+      <div class="seed-step">
+        <button class="action" id="seedLess" aria-label="One fewer seed">
+          −
+        </button>
+        <input
+          type="number"
+          id="seedAmount"
+          min="1"
+          step="1"
+          inputmode="numeric"
+          aria-describedby="seedBill"
+          required
+        />
+        <button class="action" id="seedMore" aria-label="One more seed">
+          +
+        </button>
+      </div>
+      <div class="seed-presets">
+        <button class="action" data-qty="5">5</button>
+        <button class="action" data-qty="10">10</button>
+        <button class="action" data-qty="25">25</button>
+        <button class="action" data-qty="50">50</button>
+        <button class="action" data-qty="100">100</button>
+        <button class="action" data-qty="max">Max</button>
+      </div>
+      <div id="seedBill" aria-live="polite"></div>
+      <div class="seed-buttons">
+        <button class="action" id="seedDone">Done</button>
+        <button class="action primary" id="seedBuy">Buy seeds</button>
+      </div>
+    </dialog>
+    <dialog class="plate" id="recovery" aria-labelledby="recoveryTitle">
+      <h2 id="recoveryTitle">Open farm</h2>
+      <p role="status"></p>
+      <button class="action" id="retryRecovery">Retry</button>
+    </dialog>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

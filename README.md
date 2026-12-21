@@ -1,0 +1,151 @@
+# New Rise
+
+## Hosted game
+
+Run `npm run build` and serve `dist/` over HTTPS. Vercel builds this directory automatically. The game runs on the player's device. The hosted game saves in IndexedDB for this browser profile and site address. It has no shared accounts or automatic sync. Clearing site data or closing a private session can erase progress.
+
+To copy a local farm, open **Farm journal → Export farm** in the desktop game. On the hosted site, open **Farm journal → Import farm** and choose your own `.newrise` file. Export any existing hosted farm first. Import replaces the active hosted farm and leaves the local SQLite farm alone.
+
+## Local game
+
+Use Node.js 24 and run `npm start` in this folder. Open [New Rise](http://127.0.0.1:5230/) in Opera GX. Keep the server running while playing.
+
+- Use WASD or drag the land to pan. Use Shift-drag to pan with a farming tool selected. Scroll to zoom toward the pointer. Click the minimap to jump, **100 × 100 World** to see the boundary, or the crosshair to return to the barn.
+- Open the barn to check storage and upgrades. The fence starts at 20 × 20 and grows by 10 tiles per side with each upgrade, reaching 100 × 100 at level 9. The first load copies a previous 50 × 50 farm into the center and preserves its original save. A 3 × 3 footprint is reserved for the barn.
+- **Plow → Restore grass** lets you click or drag to remove empty tilled soil for free. Planted crops are skipped. Automatic routines leave the grass alone until you plow there again. Plowing a new spot costs the usual 1 gold. The same tool is in **Build → Land care**.
+- Choose **Plow** and click or drag across grass. Each new plowed tile costs 1 gold. **Plant → All seeds** lists all 23 varieties, including empty packets. Buy one seed directly or choose **Qty…** to enter an amount, use the + and − buttons, or buy the maximum you can afford. The total and remaining gold appear before you buy. Pick a seed and click or drag across plowed plots. The tool skips occupied land and stops when the selected seeds run out. Each group of four plants represents one crop.
+- Right-click to check growth. With **Harvest**, click a sparkling plot or drag through multiple ripe crops. Hold **Alt** and drag a box to harvest all ripe crops and fruit inside. Cucumber, bell pepper, chili and blueberry give three picks per seed. After the last pick the soil stays plowed. **Sell** opens the market. Its other tabs sell seeds, materials and decorations to you.
+- Use **Place** to add decorations on grass, or choose **Put away** to return them to storage. Press Escape to cancel a tool.
+- Click a tree or rock inside your fence or choose **Build → Gather**. Review the cost, time and reward, then choose **Clear**. Chopping a tree costs 3 gold and takes 10 seconds for 2 timber. Mining a rock costs 5 gold and takes 15 seconds for 2 stone.
+- Jobs run together during active play. Assigned workers swing their tools beside the target, with a countdown above their heads. Direct clearing uses a tool and timer on the tile. Materials go to your barn automatically at completion. The obstacle can return after three minutes if you leave the tile empty.
+- Plow drags skip obstacles. Fences and animal homes offer one clearing price for the obstacles under their foundations. Construction starts automatically when the last obstacle is gone. Keep the footprint open and the required materials available until then. Press Escape or click the tool hint to stop using a tool. Closing the price window before paying costs nothing.
+- Open **Build** for roads, fences, wells and mills. Press R to rotate a fence before placing it. Click a structure to manage or dismantle it for a full material refund. Wells shorten the grow time of new crops within two tiles by 25%. A mill processes three wheat in 30 seconds. Click it again to sell the flour for 90 gold.
+- Click the mailbox beside the barn or the **Orders** shortcut. Each delivery takes the requested produce from storage and pays 35% above base value, rounded up. Gain 25 extra gold every 50 XP. At 08:00 each farm day the three requests change. Unfinished orders expire without taking produce, gold or XP. Skip a request to replace it without spending anything.
+- Drag the mailbox with no tool selected, or choose **Move mailbox** from Orders or Build, then click open grass inside your fence. The mailbox location and requests survive reloads. Older saves are copied into a separate save slot.
+
+## Managing a large farm
+
+- Press **O** for the farm overview. Check today's accounts, worker activity, animal products, field assignments and production shortages. Select an alert to open the relevant controls. **/** searches for workers, zones, animals, crops and buildings. Results show the first 60 matches. Enter coordinates to narrow the list.
+- In **Plant** or **Plow**, choose **Select box** or hold **Alt** while dragging. Review the eligible tiles and total seed or gold cost before confirming. Normal dragging still works. Middle-click a crop, decoration or building to reuse its tool.
+- Open **Build → Layouts** to move a rectangle of empty soil, loose decorations and complete, finished buildings. Click the top corner of the destination. Occupied homes retain their assignments. Finish production and empty stations first. Copying builds fresh level-one structures and plows new soil at the shown cost. Crops, trees, loose decorations and occupants are excluded from copies.
+- Choose designs in **Layouts** to mark a blueprint. Click a mark to remove it. Use **R** to turn a fence. Review and confirm the whole plan to pay and build. **Ctrl+Z** and **Ctrl+Y** undo and redo supported construction, dismantling, plowing and layout edits. Undo checks costs, occupants and tile changes before it applies. Drafts and history last for the current session. History retains up to 15 edits covering at most 20,000 tiles.
+- **Workers → Automation** controls the gold reserve, idle farmer help, rancher refills and pausing. Already paid jobs finish their timers. Help and refills start off. Under **Schedule**, set priorities for new tasks and order multiple zones. A worker checks the next area when there is no available work in the first. Click a manual task's priority in the queue to change it. Use **Resize** in a zone to redraw it. Ranchers top up stations in their pastures to three portions when supplies permit.
+- **Sell → Cart** combines seeds, materials and decorations. Star favorites, enter quantities across tabs and check out once. **Restock** only spends gold after you save seed targets. Zero disables a target. Seasonal limits and your gold reserve apply. **Sell excess** leaves the specified quantities and protects goods reserved for visitors. Blank skips that product. Check the sale list before confirming.
+- **Profit** records gold in and out from the first session with this update, including refunds. It retains the current and prior recorded day. Product estimates use market and stall sales, seed prices per picking or standard recipe ingredients at base prices. Animal goods and fruit show gross sales. These estimates exclude other costs such as labor and buildings.
+- In **Animals → Manage herd**, filter or sort animals, rename them, select a group and choose a compatible fenced home. Comfortable capacity estimates walking space in the enclosure. **Inspect** temporarily highlights likely missing rails, loose ends or open gates.
+- **Shift+1** through **Shift+9** save camera views. Press the number alone to return. Double-click a worker portrait to follow them, then pan or use **Esc** to stop. Hold **Alt** to see through buildings. **H** toggles the interface.
+
+## Exploring the valley
+
+To try the full farm right away, open [the level 9 preview](http://127.0.0.1:5230/?tour). It has a separate save from the regular farm. To leave the preview, open [the regular farm](http://127.0.0.1:5230/).
+
+Open the clock at the top for the farm journal. Turn on **Clear View** to keep daylight brightness and hide fog, rain, snow and storm flashes. This preference is saved per farm. Weather still waters your crops and animals keep their daily routines. Days take 30 minutes, seasons last three days and weather changes during each day. Enable sound here for music, morning calls and action effects. In the preview you can also jump to rain, night or the next season. These controls change the calendar and prices. Construction and production use active play time.
+
+| Barn | New options |
+| --- | --- |
+| 1 | Potato, onion, beginner fields, wells, grain mill, livestock, feed stations, troughs, paths, fences, furniture and lamps |
+| 2 | Apple and lemon trees, cucumber, lettuce, corn, seasonal seeds, water tanks, channels, sprinklers and fountains |
+| 3 | Peach trees, garlic, bell pepper, bakery, dairy and feed mill |
+| 4 | Cherry trees, rice, chili, farmhands, zones, cottages, Seed Depot and fruit preserves |
+| 5 | Pear trees, blueberry, lavender, managed orchards and fishing |
+| 6 | Orange trees, cotton, sugarcane, loom, sawmill and workshop |
+| 7 | Roadside stall |
+| 8 | Greenhouse and rare livestock |
+| 9 | Entire 100 × 100 valley |
+
+- **Build → Land care → Mark land** protects a rectangle against wild tree and stone regrowth. Clear existing obstacles once. Use **Restore** to allow regrowth again.
+- **Plant → Fruit trees** lets you choose a sapling once and click each open spot to plant another. Only successful placements cost gold. Press Escape to finish, or planting stops when you cannot afford another. Watch the tree blossom and ripen, then click it to pick or move it. A move keeps the original timer. Click a decorative apple tree to convert it into a new sapling for 67 gold. Selling in the season shown on a seed or tree card pays an extra 15%.
+- **Preserves**, **Feed mill** and **Loom** have extra recipes. Switch recipes when the queue is empty. Automatic production follows the selected recipe.
+- **Workers** unlocks at barn level 4. See [Farmhands and routines](#farmhands-and-routines) for manual orders, zones and cottages.
+- **Build → My buildings** and **Animals → Buildings** open the building list. Use **Upgrades** beside a cottage, coop or pen, or **Manage** for other sites. Alt-click a structure to select it through animals.
+- Coops, livestock pens, production buildings and greenhouses grow from one tile to two at level 2 and four at level 3. Choose **Preview** and click a direction on the map or the buttons below. Green tiles are added on confirmation. A red × marks a blocked tile. The original building stays put. Move or dismantle the entire structure together. Existing upgraded buildings keep their original footprint until their next upgrade.
+- Click **Dismantle** beside **Build** and drag a box. Choose **Fences only** (including gates), **Roads only** (stone roads, dirt paths and gravel paths), or **Everything** (all eligible structures). You can change the filter in the preview before confirming the red tiles and refund. The game remembers your choice for the session. **Build → Dismantle area** opens the same tool. Yellow structures are protected. Partially selected buildings, occupied homes, busy buildings, decorations, trees and crops stay. Removing fences can release animals.
+- **Build** has Farm, Fields, Production, Garden and My buildings tabs. Buildings take 12 or 24 seconds. Paths, channels and fences are immediate. Click a finished building to move it or manage upgrades. The journal's **Edit layout** also moves decorations. Repaint structures and switch between wood, white or stone fencing.
+- **Production** uses stored ingredients when you queue a batch. Refund the last queued batch to get the ingredients back. Each building can hold two batches at first. Upgrades increase speed and capacity. Use the grain mill's **Queue** for stored flour, or its separate **Mill 3 wheat** action for direct sale. Combine flour and eggs for bread, milk for cheese, wheat and corn for feed, strawberries for jam, wool for fabric, timber for planks, and planks and stone for building supplies. One supply can replace the gold cost of an upgrade.
+- **Fields** shows water coverage during placement. Link channels to a tank and put sprinklers nearby. Rain and irrigation shorten growth time by 25%. A greenhouse also doubles the harvest within range. Harvest apples every two minutes. Stock feed stations with wheat or mixed feed and put a trough within reach of cattle and sheep. Happy or rare animals give a premium product alongside their usual one. New animals grow to full size over three minutes.
+- **Explore** locates buildings, treasure, restoration sites and fishing piers. At level 5 click water or a pier with no tool selected. A catch arrives eight seconds later. Claim land around abandoned sites to restore them.
+- **Trade** shows current crop prices and a daily inn order. Selling ten units of an item reduces its price until the next day, up to a 30 percentage point reduction. Stock a stall for a customer sale every 15 seconds. Crops, clearing, construction, production, fishing and stocked sales advance only while playing.
+
+## Village life
+
+- The first visitor arrives about 35 seconds after starting the new village clock. Look for a speech bubble or use **Visitors**. No stall or supplies are required. Choose **Accept & track** or deliver immediately. Bea also offers a free introduction.
+- Guests visit every 4–6 active minutes. They spend three minutes at the farm. **Mailbox → Favors** lets you complete up to three tracked requests, call a guest back for pickup, or release goods reserved for that favor. Accepted requests last 30 active minutes. Automatic recipes and stall sales leave protected amounts in the barn.
+- In **Build → Garden**, try a flower arch, picnic table, garden statue, box hedge or farm sign. Click an ornament, bench, lamp, flower garden or fountain to move it or store it. Use **Place** to bring it back. The original tile must be free to undo storage. Press Escape to cancel a move.
+- Idle staff take walks and visit nearby places after 15–30 seconds. Orders take precedence. A worker in mid-stride finishes the current step before turning.
+
+## Farmhands and routines
+
+- A vacant cottage shows only workers who need a bed. Choose **Hire** to recruit directly into the cottage or **Building & upgrades** to improve it. Open a field or vegetable garden to select a crop, see seed counts and choose a seed quantity and buy without leaving the field.
+
+- Each hired worker has tabs for tasks, queued orders, routine settings, and skills and housing. Choose **Workers → Hire by role** for farmers, lumberjacks, miners or ranchers. All 10 slots accept any role, including 10 farmers. Hire repeatedly here or from a vacant cottage. A zone can hire and assign a matching worker directly. Use **Tasks → Skills & home → Change job** after clearing the queue and delivering any cargo. Switching roles keeps the cottage, XP and equipment and clears former zone assignments.
+- **Direct orders** take priority over new routine jobs. Open **Workers → Tasks**, select an action and click or drag across the land. Press Escape to stop adding orders. Drag from corner to corner to queue an entire rectangle in one pass. Check the highlighted targets and count before releasing. The game shows the total gold cost for mining, chopping and plowing. Press Escape before releasing to cancel. A worker can hold up to 10,000 orders. A farmer walks onto each tile before plowing, planting or harvesting. Other workers stand beside the animal, obstacle or building. Look for the dotted route and highlighted destination. Check the worker panel for blocked paths and leave a gate in fences.
+- **One-time area orders** work for all four professions. Use Mine for rocks, Chop for trees, or select a farming task. A rancher can use **Feed in area** or **Collect in area** to select the animals currently eligible inside the box. Existing individual animal buttons still work. Orders use available resources when the worker reaches each site. Unreachable or unaffordable jobs are skipped. Dragging over the same area again skips duplicate targets. You can queue Plow, Plant and Harvest over the same field in sequence.
+- **Workers → Zones & routines** lets you draw a rectangle by dragging from corner to corner inside your land. Pick the crop or stock goal and assign a specialist. Use **Workers → Automation → Schedule** to add more areas in priority order. Pause or resume from the zone or worker panel. Zone outlines appear while managing or drawing zones. Closing the panel hides the outlines and leaves assigned workers active. Teal outlines mark ranchers’ work areas.
+- **Farmers** plow for 1 gold per tile, use stored seeds, collect ripe crops, bring them to the barn and replant. From Barn 5, open **Workers → Zones → Orchard**, draw over your trees and assign a farmer. They collect all six fruit types and apples from the original orchard building, deliver to the barn, then wait for another crop. Lumberjacks and miners spend gold to replenish timber and stone up to a stock goal. Ranchers collect animal products and use wheat for feeding inside their pasture. Construction runs automatically from **Build**. Former builders become farmers on load. Construction and upgrades already paid for continue, and unstarted builder orders, building plans and building zones are retired.
+- **Workers → Build cottage** costs 5 timber and 3 stone. Every new hire has 60 active minutes to secure a home. Go to **Workers → Housing** to assign a free bed or use **Build & assign**. Workers who leave return their cargo and keep their experience and equipment for rehiring with a vacant cottage. Previously unhoused workers on existing saves have staggered deadlines that start only when you acknowledge the housing notice. Housed workers enter their cottage at night between routine jobs. Look for the sleep indicator on the roof. Successful jobs earn XP. Every ten XP raises a worker's level, up to level 5. Buy better tools and farmer packs from the worker panel.
+- **Automatic production** uses shared barn inventory. Open a workshop, set its output target and a minimum reserve for each ingredient, then turn it on. For example, supply a mill with wheat and a bakery with flour and eggs. Set a roadside stall to sell bread above your reserve. Each building has its own switch. Turn off production before refunding a queued batch.
+
+### Graphics and performance
+
+Click the clock at the top of the farm to open **Farm journal → Graphics**. **Auto** is the default. Auto targets up to 120 FPS on high-refresh displays, subject to the browser and hardware. Choose **Limit to 60 FPS** to save power or **Allow 120 FPS** to lift that cap. Auto starts large farms at reduced detail with a 60 FPS cap and restores full detail after sustained smooth play. Choose **Use Lightweight** to keep the lighter setting for this farm. It limits rendering to about 30 frames per second, reduces weather particles, and uses smaller cached images. Under sustained heavy load the playfield can drop in resolution. The interface and farm rules stay the same.
+
+After one minute without input, or while another window has focus, the visible farm draws at up to 15 FPS. Moving the mouse over it, pressing a key or switching back wakes it up. Workers and timers continue while the game is open. Hidden tabs skip drawing entirely.
+
+The journal shows recent frames per second, longest frame time, approximate graphics cache size and JavaScript heap usage when Opera exposes it. These memory readings cover part of the game, not all browser or GPU memory. The measurements stay local.
+
+At wider zoom levels, large fields and worker markers are drawn in reusable sections. Rain and snow use a fixed number of particles per screen, independent of the number of tiles. Zoom in for animated growth and ready-to-harvest effects. If a previous launch was interrupted, **Startup protection** keeps graphics light for that session. [Safe mode](http://127.0.0.1:5230/?safe) forces the same protection without changing your saved preference.
+
+### Saving and reopening a farm
+
+The farm keeps running while you switch tabs, minimize Opera GX or use another screen. Hidden tabs skip drawing and sound updates while workers, animals, production, crops, construction, visitors and the farm clock keep going. Closing the game freezes the farm at the saved time. If the browser suspends the tab or the PC sleeps, timers advance on return, but the game skips long backlogs of movement to prevent a freeze. A discarded tab resumes from its last checkpoint. There is no offline simulation. Only one tab can play the same farm at a time.
+
+- Use **Save** above the zoom controls or **Ctrl+S** to save immediately. Hover over Save to see the time of the last successful save in this session.
+- While playing, New Rise batches changes every 15 seconds. It writes only changed records to SQLite. Hiding the tab triggers a checkpoint and background saves continue. Closing the tab triggers a final save attempt. A pending batch can be retried on reopening. Sudden power loss may lose changes since the last successful save. If the HUD says saving is unavailable, restart the local server and click **Save** while the game is still open.
+- On Windows, the server stores the database in `%LOCALAPPDATA%\New Rise\farms.sqlite`. Use the same Opera GX profile and address. Browser site data holds the farm ID, so clearing it can disconnect you from that database. The first launch imports the previous browser save without deleting it. It uses the last recorded worker timestamp, or the time of import if that timestamp is missing.
+- If a saved state fails validation, the game tries the previous save, then a checkpoint updated about every five minutes. These share the same database. To protect against disk loss, close the game and stop the server before copying the whole data folder and backing up your browser profile.
+- [Open with lighter graphics](http://127.0.0.1:5230/?safe) if startup was interrupted.
+
+## Seed buy orders
+
+- Open **Plant → Seed orders** or **Sell → Seeds → Seed orders**. Enter the number of each seed you want to keep on hand. Review the next refill cost and click **Save targets**. Zero turns off a manual target. These orders work without a building.
+- At Barn Lv. 4, open **Build → Fields** and place a **Seed Depot** for 6 timber and 4 stone. After construction, open it and choose **Seed orders → Field stock**. Choose one planting, or upgrade the depot to unlock two and then three. The highest completed depot level applies across the farm.
+- Each field or vegetable garden counts its full rectangle, including blocked tiles. Two 4×4 zones of carrots need 32 seeds per planting. The larger of the combined field target and manual target applies, up to 9,999 per crop. Changing the crop or resizing the zone changes future orders. Removing the last depot pauses field orders.
+- Orders refill only what is missing, using standard prices and available gold above the shared worker reserve. Limited funds may buy part of an order. Seasonal seeds wait for their season. Merchant-only seeds are excluded. Refills run while the farm is active, including in the background, and freeze when closed.
+
+## Traveling merchants
+
+Milo visits new farms on Day 1. After that, a cart arrives every 2–4 farm days at a randomly chosen hour from 08:00 through 15:00. Both merchants appear in each pair of return trips in random order. The portrait shows the next visit. Click it between visits to preview the offers. Reloading preserves the schedule and sold items.
+
+- The cart approaches for 12 seconds and stays for three minutes. A connected road from the farm boundary toward the barn guides the cart and visiting guests. Use **Watch arrival** to replay the approach without refilling the cart or extending the visit.
+- The first shop offers three exclusive sunflower seeds for 48 gold and a star lantern for 65 gold. Future stock rotates through seed packs, timber, stone, building supplies, animal feed and lanterns. Ivy also brings a supply chest with a rotating bonus.
+- Both merchants buy crops and pay a premium for requested animal goods. Each offer can be taken once per visit.
+
+## Farm animals
+
+- Buy repeatedly in **Animals → Add animals** or the market. The same tab stays open and the balance and quantities update after each purchase. A full herd or insufficient gold disables the relevant purchases. Merchant stock still has a per-visit limit.
+
+New and existing farms get two hens, one cow and two sheep. They walk around the barn, forage or rest on their own. **Animals** shows what each animal is doing. **Find** centers the camera on one, and **Ring bell** calls free animals toward the barn and housed animals toward their shelter. Leave grass or paths between fenced areas so they can get through.
+
+Click the product bubble to collect it, or use **Animals**. Click the animal itself to see its care and pickup options. Each animal holds one product until you collect it, even while the game is closed. One harvested wheat halves the remaining wait once per cycle. Sell goods at the market or buy more animals in **Animals → Add animals** where the herd counter shows your current limit. You start with 12 spaces. Each completed chicken coop or livestock pen adds 4 at level 1, 6 at level 2 or 8 at level 3. All buildings count together. A gate can stay open without losing spaces. Dismantling never removes animals, but you must have free capacity to buy more. Enlarge the fenced yard if there is too little room for everyone to walk.
+
+| Animal | Cost | Product | Time after collection | Sale price |
+| --- | ---: | --- | ---: | ---: |
+| Chicken | 80 | Egg | 60 s | 12 |
+| Cow | 190 | Milk | 100 s | 32 |
+| Sheep | 160 | Wool | 120 s | 40 |
+
+Prices in this table are base prices. The first products arrive sooner. The farm saves animals, feed progress and goods. Reloading restores the saved herd and its movement. Milo stays visible while tools are in use.
+
+## Coops, pens and fencing
+
+- Choose **Build → Chicken coop** for hens or **Livestock pen** for cows and sheep. Choose **5×5 yard** and click the center of the site to place a shelter, 16 panels and a closed gate. The first home of each type and the first 32 panels are free. Additional panels cost 1 timber each, coops 3 and livestock shelters 4. Dismantling returns starter pieces to the kit or refunds spent timber.
+- For a custom shape, choose **Home only**, then **Build → Rail fence**. Drag along a row for a wall or between opposite corners to outline a rectangle. Shared panels are reused. Click a rail and choose **Add people-only gate**. Workers can walk through while animals stay inside. Use **Let animals through** for free grazing. A home can be placed before or after the fence.
+- Homes take in unassigned animals of the right kind when construction finishes. Click the building for **Move in**, **Release**, gate controls and **Collect all**. New arrivals join an enclosed home with room, or you can assign them with **Move in**. Keep enough grass or paths free for every animal and leave space on both sides of gates.
+- Click an animal, choose **Pick up**, and click clear grass in a fenced area. A compatible enclosed shelter becomes its home. A simple fenced paddock also works. Escape cancels the move.
+- A complete fence keeps the animals inside. Open a gate for free grazing. Closing the last gap calls assigned animals back through the gate. Opening a shared gate joins adjacent yards. The game saves assignments, fences and gate positions.
+
+## Development
+
+The projection, camera, terrain, fence and drawing primitives are adapted from the local Rise of King project. The game draws its graphics directly on Canvas. No image assets are loaded at runtime.
+
+Run `npm ci` to restore test tools if needed. Use `npm test` for the rules and camera checks. With the server running, `npm run test:browser` launches an isolated Opera GX session on Windows and updates gameplay screenshots under tests/.
