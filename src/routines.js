@@ -3,7 +3,7 @@ import { yards } from "./pastures.js";
 import { fruitReady } from "./orchard.js";
 import { held, farmFacilities } from "./village.js";
 import { gameNow } from "./clock.js";
-import { reservations, jobTiles } from "./jobs.js";
+import { claimsFor, deferTarget, retryPending } from "./dispatch.js";
 import { distance as dist } from "./navigation.js";
 import { SIZE, owned, canPlace, remaining, crops, needsWater } from "./farm.js";
 import { resource, obstacles } from "./land.js";
@@ -196,13 +196,14 @@ function checking(w, now) {
   w.note = "Checking zone";
   return scanning;
 }
-function choose(s, k, w, z, herd, now) {
-  const others = Object.values(s.valley.workers).filter((x) => x !== w);
-  const busy = others
-    .filter((o) => o.queue.length)
-    .map((o) => jobTiles(o.queue));
-  const available = (i) =>
-    !(w.blocked === i && w.retry > now) && !busy.some((tiles) => tiles.has(i));
+function choose(s, w, z, herd, now, claims) {
+  let unreachable = false;
+  function available(i, action) {
+    if (retryPending(w, i, now) || !claims.available(i)) return false;
+    if (claims.reachable(w, i, action)) return true;
+    unreachable = true;
+    return false;
+  }
   const job = (action, i, choice = 0) => ({ action, i, choice, auto: true });
   if (z.kind === 3) {
     let blocker = "";
@@ -210,11 +211,16 @@ function choose(s, k, w, z, herd, now) {
       if (
         !contains(z, home) ||
         !s.plots[home]?.ranch?.target ||
-        !available(home)
+        !available(home, "Breed")
       )
         continue;
       const plan = ranchTask(s, home, now);
-      if (plan.action) return { ...plan, i: home, auto: true };
+      if (
+        plan.action &&
+        claims.animalFree(plan.choice) &&
+        (plan.mate === undefined || claims.animalFree(plan.mate))
+      )
+        return { ...plan, i: home, auto: true };
       blocker ||= plan.reason;
     }
     for (const type of ["Collect", "Feed"])
@@ -227,13 +233,7 @@ function choose(s, k, w, z, herd, now) {
         const here =
           herd[id]?.cell >= 0 ? herd[id].cell : (a.lastCell ?? a.home);
         const i = here >= 0 ? here : a.home;
-        if (
-          !contains(z, i) ||
-          !available(i) ||
-          others.some((other) =>
-            reservations(other.queue).actions.get(type)?.has(id),
-          )
-        )
+        if (!contains(z, i) || !available(i, type) || !claims.animalFree(id))
           continue;
         if (
           type === "Collect"
@@ -254,33 +254,26 @@ function choose(s, k, w, z, herd, now) {
           ready(p) &&
           p.building === 6 &&
           contains(z, i) &&
-          available(i) &&
+          available(i, "Refill") &&
           (p.feed || 0) < 3
         )
           return job("Refill", i);
       }
     }
-    w.note = blocker || "Waiting for animals or wheat";
+    w.note = unreachable
+      ? "No route · check fences and gates"
+      : blocker || "Waiting for animals or wheat";
     return;
   }
   const gather = z.kind === 1 || z.kind === 2;
   if (gather) {
     const n = z.kind - 1,
-      reserved = new Set(Object.keys(s.clearing ?? {}).map(Number));
-    for (const partner of others) {
-      for (const i of reservations(partner.queue).actions.get(
-        obstacles[n].action,
-      ) || [])
-        reserved.add(i);
-    }
-    const pending = [...reserved].filter(
-      (i) => resource(s, i, now) === n,
-    ).length;
+      pending = claims.pending(n);
     if (s.materials[n] + pending * obstacles[n].yield >= (w.goal ?? 10)) {
       w.note = "Stock target met";
       return;
     }
-    if (s.coins < obstacles[n].cost + (s.valley.goldFloor || 0)) {
+    if (claims.gold < obstacles[n].cost) {
       w.note = "Waiting for gold";
       return;
     }
@@ -290,17 +283,18 @@ function choose(s, k, w, z, herd, now) {
   for (const action of [
     "Chop",
     "Mine",
+    ...(!w.cargo ? ["Water"] : []),
     "Pick",
     "Harvest",
-    "Water",
     "Plant",
     "Plow",
   ]) {
     const rows = tasks.get(action);
     if (
       !rows ||
-      ((action === "Plant" || action === "Plow") && !s.seeds[z.crop]) ||
-      (action === "Plow" && s.coins <= (s.valley.goldFloor || 0))
+      ((action === "Plant" || action === "Plow") &&
+        claims.seeds[z.crop] <= 0) ||
+      (action === "Plow" && claims.gold <= 0)
     )
       continue;
     let best,
@@ -320,7 +314,7 @@ function choose(s, k, w, z, herd, now) {
           if (
             value > score ||
             (value === score && i > best) ||
-            !available(i) ||
+            !available(i, action) ||
             taskAt(s, z, i, now) !== action
           )
             continue;
@@ -332,23 +326,27 @@ function choose(s, k, w, z, herd, now) {
     if (best !== undefined)
       return job(action, best, action === "Plant" ? z.crop : 0);
   }
-  w.note = gather
-    ? "Waiting for resources"
-    : z.kind === 5
-      ? "Waiting for fruit"
-      : !s.seeds[z.crop]
-        ? "Out of " +
-          crops[z.crop].name +
-          " seeds" +
-          (crops[z.crop].regrow ? " · Still harvesting" : "")
-        : s.coins <= (s.valley.goldFloor || 0)
-          ? "Waiting for gold"
-          : "Waiting for crops or open soil";
+  w.note = unreachable
+    ? "No route · check fences and gates"
+    : gather
+      ? "Waiting for resources"
+      : z.kind === 5
+        ? "Waiting for fruit"
+        : claims.seeds[z.crop] <= 0 && s.seeds[z.crop]
+          ? "Seeds reserved"
+          : !s.seeds[z.crop]
+            ? "Out of " +
+              crops[z.crop].name +
+              " seeds" +
+              (crops[z.crop].regrow ? " · Still harvesting" : "")
+            : claims.gold <= 0
+              ? "Waiting for gold"
+              : "Waiting for crops or open soil";
 }
-export function planWork(s, k, w, herd, now) {
+export function planWork(s, k, w, herd, now, claims) {
   const help = s.valley.assist && workerType(k, w) === 0 && !w.helpOff;
   if (
-    w.queue.length ||
+    (w.queue.length && !claims) ||
     (!w.on && w.home === undefined && !help) ||
     w.checkAt > now
   )
@@ -356,7 +354,7 @@ export function planWork(s, k, w, herd, now) {
   if (w.cargo && (!w.on || loadOf(w) >= capacityOf(w, s, now))) return false;
   const night = calendar(s, now).night;
   w.checkAt = now + 10000;
-  if (w.home !== undefined && night) {
+  if (w.home !== undefined && night && !w.queue.length) {
     if (w.cargo) return false;
     if (atHome(w)) {
       w.note = "Sleeping";
@@ -390,7 +388,7 @@ export function planWork(s, k, w, herd, now) {
     }
   let next;
   for (const z of routes) {
-    next = choose(s, k, w, z, herd, now);
+    next = choose(s, w, z, herd, now, (claims ??= claimsFor(s, now)));
     if (next === scanning) return scanning;
     if (next) {
       next.zoneId = z.id;
@@ -402,7 +400,7 @@ export function planWork(s, k, w, herd, now) {
     (w.cargo && !["Pick", "Harvest", "Collect"].includes(next.action))
   )
     return false;
-  w.queue.push(next);
+  w.queue.unshift(next);
   delete w.checkAt;
   return true;
 }
@@ -410,6 +408,7 @@ export function completeWork(w, job, error, now) {
   if (job.auto && error) {
     w.blocked = job.i;
     w.retry = now + 30000;
+    deferTarget(w, job.i, w.retry);
     w.checkAt = now + 2500;
   }
   if (error || job.action === "Home" || job.action === "Deliver") return;

@@ -1,3 +1,4 @@
+import { routesChanged } from "./routes.js";
 import { validFootprint, clearWings } from "./expansion.js";
 import { trees, treeFor, fieldCrops, pickFruit } from "./orchard.js";
 import { validVillage, updateSpot } from "./village.js";
@@ -43,13 +44,14 @@ const revisions = new WeakMap();
 export const mapRevision = (game) => revisions.get(game) ?? 0;
 export function setPlot(game, i, plot) {
   const previous = game.plots[i];
-  if (
-    !!previous !== !!plot ||
+  const structureChanged =
     previous?.building !== plot?.building ||
+    previous?.wing !== plot?.wing ||
     previous?.item !== plot?.item ||
-    previous?.wing !== plot?.wing
-  )
+    previous?.gate !== plot?.gate;
+  if (!!previous !== !!plot || structureChanged)
     revisions.set(game, mapRevision(game) + 1);
+  if (structureChanged) routesChanged(game);
   game.plots[i] = plot;
   updateSpot(game, i, plot);
 }
@@ -555,6 +557,7 @@ export function tend(s, i, tool, seed, now = gameNow()) {
     if (p.id !== undefined) return "Harvest this crop first";
     setPlot(s, i, null);
     (s.restored ??= {})[i] = true;
+    routesChanged(s);
     s.regrowth[i] = Math.max(s.regrowth[i] || 0, now + REGROW);
     return "";
   }
@@ -947,7 +950,10 @@ export function maintainLand(s, a, b, protect, now = gameNow()) {
       }
       changed++;
     }
-  if (changed) revisions.set(s, mapRevision(s) + 1);
+  if (changed) {
+    revisions.set(s, mapRevision(s) + 1);
+    routesChanged(s);
+  }
   return changed;
 }
 // Both clearing and regrowth use farm time.
@@ -962,6 +968,7 @@ export function finishClearing(s, now = gameNow()) {
     rewards[id] += obstacles[id].yield;
     s.materials[id] += obstacles[id].yield;
     s.regrowth[i] = finish + REGROW;
+    routesChanged(s);
     if (s.kept?.[i]) s.kept[i] = 2;
   }
   return rewards;

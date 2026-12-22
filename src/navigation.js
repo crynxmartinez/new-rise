@@ -4,7 +4,97 @@ import { resource } from "./land.js";
 import { paths } from "./catalog.js";
 import { waterAt } from "./seasons.js";
 
+import { routeRevision, connected, deliveryPath } from "./routes.js";
 const count = SIZE * SIZE;
+// One worker per game tab. Transfer only a byte per tile, never the farm or saves.
+// While a map is incomplete or unavailable the existing sliced A* stays in charge.
+let mapper,
+  failed = false,
+  generation = 0;
+const maps = new WeakMap();
+export function prepareRoutes(s, now, entrance) {
+  if (failed || typeof Worker === "undefined") return;
+  const version = routeRevision(s);
+  let m = maps.get(s);
+  if (
+    !m ||
+    m.version !== version ||
+    m.level !== s.level ||
+    m.mailbox !== s.mailbox ||
+    now >= m.expires
+  ) {
+    m = {
+      version,
+      level: s.level,
+      mailbox: s.mailbox,
+      expires: Infinity,
+      mask: new Uint8Array(count),
+      cursor: 0,
+    };
+    maps.set(s, m);
+  }
+  if (!m.mask) return m.result;
+  const limit = Math.min(count, m.cursor + 640);
+  while (m.cursor < limit) {
+    const i = m.cursor++;
+    m.mask[i] = walkable(s, i, now) ? 1 : 0;
+    if (s.regrowth[i] > now && !s.plots[i] && !s.kept?.[i])
+      m.expires = Math.min(m.expires, s.regrowth[i]);
+  }
+  if (m.cursor < count) return;
+  function fallback() {
+    failed = true;
+    mapper?.terminate();
+    mapper = null;
+  }
+  try {
+    mapper ??= new Worker(new URL("./routeworker.js", import.meta.url), {
+      type: "module",
+    });
+    mapper.onerror = fallback;
+    const token = ++generation;
+    mapper.onmessage = ({ data }) => {
+      if (data.generation === token) m.result = data;
+    };
+    mapper.postMessage(
+      { mask: m.mask, side: SIZE, entrance, generation: token },
+      [m.mask.buffer],
+    );
+    m.mask = null;
+  } catch {
+    fallback();
+  }
+}
+export function workRange(s, action, i) {
+  return action === "Plant" ||
+    action === "Plow" ||
+    action === "Harvest" ||
+    (action === "Water" && s.plots[i]?.id !== undefined)
+    ? 0
+    : 1;
+}
+export function canReach(map, start, i, range) {
+  return connected(map?.regions, SIZE, start, i, range);
+}
+export function workerPath(
+  map,
+  entrance,
+  actor,
+  s,
+  start,
+  job,
+  range,
+  now,
+  budget,
+) {
+  if (distance(start, job.i) <= range) return [];
+  if (!canReach(map, start, job.i, range)) return null;
+  if (job.action === "Deliver" && job.i === entrance) {
+    const path = deliveryPath(map?.next, start, entrance, SIZE);
+    if (path) return path;
+  }
+  return findPath(actor, s, start, job, range, now, budget);
+}
 export const distance = (a, b) =>
   Math.abs((a % SIZE) - (b % SIZE)) +
   Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE));
@@ -130,12 +220,15 @@ export function findPath(actor, s, start, job, range, now, budget) {
     searches.set(actor, search);
   }
   if (
+    search.revision !== routeRevision(s) ||
     search.job !== job ||
     search.start !== start ||
     search.end !== job.i ||
     search.range !== range
-  )
+  ) {
     search.begin(job, start, range);
+    search.revision = routeRevision(s);
+  }
   for (let n = 0; search.size; n++) {
     if (
       n >= 96 ||

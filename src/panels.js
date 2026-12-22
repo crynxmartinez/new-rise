@@ -322,7 +322,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
       } else if (tab === "queue") {
         html +=
           (w.queue.length
-            ? "<p>Jobs run from top to bottom. Work already paid for will finish.</p>"
+            ? "<p>Workers retry blocked routes and ripening crops automatically. Other tiles can be worked while they wait.</p>"
             : "<p>No queued jobs. Choose a task or set up a routine.</p>") +
           w.queue
             .slice(0, state.jobLimit || 40)
@@ -334,7 +334,15 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
                   ((j.i % 100) + 1) +
                   ", " +
                   (Math.floor(j.i / 100) + 1) +
-                  (j.done ? " · " + clock(j.done) : ""),
+                  (j.done
+                    ? " · " + clock(j.done)
+                    : j.wait > gameNow()
+                      ? (j.blocked
+                          ? " · Route blocked · Retry in "
+                          : j.action === "Harvest"
+                            ? " · Growing · "
+                            : " · Retry in ") + clock(j.wait)
+                      : ""),
                 b(
                   ["Low", "Normal", "Urgent"][j.priority ?? 1],
                   "priority:" + n,

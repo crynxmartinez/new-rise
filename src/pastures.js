@@ -1,3 +1,4 @@
+import { routesChanged } from "./routes.js";
 import { tiles } from "./world.js";
 
 export const FENCE = 1,
@@ -145,6 +146,7 @@ export function setGate(game, i, mode) {
     return false;
   if (mode === "rail") delete p.gate;
   else p.gate = mode;
+  routesChanged(game);
   invalidateYards(game);
   return true;
 }

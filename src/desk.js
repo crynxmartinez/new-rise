@@ -30,6 +30,32 @@ const esc = (text) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 const at = (i) => (i % 100) + 1 + ", " + (Math.floor(i / 100) + 1);
+function liveTask(w, now = gameNow()) {
+  const job = w.queue[0];
+  if (!job) return w.note;
+  const location = job.action + " · " + at(job.i);
+  if (job.wait > now) {
+    const seconds = Math.ceil((job.wait - now) / 1000);
+    const reason = job.blocked
+      ? "Route blocked"
+      : job.action === "Harvest"
+        ? "Growing"
+        : "Gold reserve";
+    return location + " · " + reason + " · Retry in " + seconds + "s";
+  }
+  const activity =
+    job.actAt || job.done
+      ? "Working"
+      : job.next !== undefined || w.note.startsWith("Going to ")
+        ? "Walking"
+        : w.note;
+  return (
+    location +
+    " · " +
+    activity +
+    (w.queue.length > 1 ? " · " + (w.queue.length - 1) + " more" : "")
+  );
+}
 const priorities = ["Low", "Normal", "Urgent"];
 const $ = (id) => document.getElementById(id);
 export function farmDesk(state, dialog, actions) {
@@ -191,7 +217,7 @@ export function farmDesk(state, dialog, actions) {
         b("Farmer help · " + (v.assist ? "On" : "Off"), "toggleHelp") +
         b("Refill stations · " + (v.refill ? "On" : "Off"), "toggleRefill") +
         "</div>" +
-        "<p>Pause stops new work and travel. Paid timers keep running. Idle farmers can help active field routines. Ranchers refill stations inside their pastures using feed or wheat.</p>" +
+        "<p>Workers split tasks and retry blocked routes. Add a gate for access. Pause stops travel and new work. Paid timers keep running.</p>" +
         '<div class="desk-line"><div><b>Gold reserve</b><small>Workers and automatic purchases leave this amount untouched.</small></div><input id="goldFloor" type="number" min="0" max="999999" aria-label="Gold reserve" value="' +
         (v.goldFloor || 0) +
         '">' +
@@ -203,7 +229,7 @@ export function farmDesk(state, dialog, actions) {
             line(
               "worker" + workerType(k, w),
               workerNames[k] + " · " + professions[workerType(k, w)].name,
-              w.note + " · " + w.queue.length + " queued",
+              liveTask(w),
               b("Follow", "followHand:" + k) + b("Schedule", "schedule:" + k),
             ),
           )
@@ -360,6 +386,16 @@ export function farmDesk(state, dialog, actions) {
     if (dialog.open && dialog.dataset.view === "minimum") market.totals();
     const q = updateBadge();
     if (!dialog.open) return;
+    if (dialog.dataset.view === "automation") {
+      for (const button of dialog.querySelectorAll(
+        '[data-do^="followHand:"]',
+      )) {
+        const worker = v.workers[button.dataset.do.split(":")[1]];
+        const status = button.closest(".desk-line")?.querySelector("small");
+        const text = worker ? liveTask(worker, now) : "Left the farm";
+        if (status && status.textContent !== text) status.textContent = text;
+      }
+    }
     if (dialog.dataset.view === "quests" || dialog.dataset.view === "nursery") {
       const view = dialog.dataset.view;
       const key =

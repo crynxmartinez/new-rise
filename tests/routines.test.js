@@ -18,6 +18,7 @@ import {
 } from "../src/valley.js";
 import { capacityOf, levelOf } from "../src/catalog.js";
 import { resumeWorkers } from "./simulate.js";
+import { setGate } from "../src/pastures.js";
 import { DAY } from "../src/seasons.js";
 const t = 1700000000000,
   field = index(46, 52);
@@ -65,12 +66,12 @@ test("route through a gate or report a blocked field without remote work or spen
   const gold = s.coins;
   command(s, 0, "Plow", field);
   const result = run(s, 6000);
-  assert.equal(result.skipped, 1);
+  assert.equal(result.skipped, 0);
+  assert.ok(w.queue[0].blocked);
   assert.match(w.note, /route/);
   assert.equal(s.coins, gold);
   assert.equal(s.plots[field], null);
-  s.plots[field + 1].gate = "closed";
-  command(s, 0, "Plow", field);
+  assert.ok(setGate(s, field + 1, "closed"));
   run(s, 20000);
   assert.equal(w.cell, field);
   assert.ok(s.plots[field]);

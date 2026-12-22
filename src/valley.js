@@ -12,7 +12,15 @@ export { pickFruit } from "./orchard.js";
 import { held } from "./village.js";
 import { checkHousing, socialStep } from "./social.js";
 import { DAY } from "./seasons.js";
-import { distance, findPath, walkable } from "./navigation.js";
+import {
+  distance,
+  workerPath,
+  walkable,
+  prepareRoutes,
+  workRange,
+} from "./navigation.js";
+import { routesChanged } from "./routes.js";
+import { dispatchWork, workCost } from "./dispatch.js";
 import { workerInView } from "./view.js";
 import { gameNow } from "./clock.js";
 import {
@@ -43,6 +51,7 @@ import {
   owned,
   reserved,
   remaining,
+  duration,
   tend,
   waterPlot,
   startClearing,
@@ -232,6 +241,7 @@ export function explore(s, i, now = gameNow()) {
     s.coins += 45;
     s.materials[0] += 3;
     s.valley.found[i] = 1;
+    routesChanged(s);
     return "Treasure · 45 gold and 3 timber";
   }
   const id = sights.get(i) === "Old orchard" ? 15 : 3;
@@ -557,7 +567,7 @@ function perform(s, w, job, now) {
       remaining(s.plots[i], now)
     ) {
       if (s.plots[i].dry) waterPlot(s.plots[i], now);
-      return { wait: Math.max(s.plots[i].planted, now + 1000) };
+      return { wait: Math.ceil(s.plots[i].planted + duration(s.plots[i])) };
     }
     if (action === "Plant" && !crops[choice]) return { error: "Pick seeds" };
     if (action === "Harvest" && s.plots[i]?.id === undefined)
@@ -681,7 +691,27 @@ export function stepWorkers(
   // Share a soft time budget for searching only. Every worker still advances each frame.
   const budget = { deadline: performance.now() + 1.5, starts: 0 };
   let changed = false;
-  for (const [key, w] of Object.entries(s.valley.workers)) {
+  const crew = Object.entries(s.valley.workers);
+  // Direct orders can start immediately. Warm the shared map when routines,
+  // blocked routes or deliveries make it useful.
+  const map =
+    !s.valley.paused &&
+    crew.some(([, w]) => w.on || w.cargo || w.queue[0]?.blocked)
+      ? prepareRoutes(s, now, entrance)
+      : undefined;
+  for (const [key, w] of crew) {
+    if (view?.game?.valley.village && checkHousing(s, w, key, now, view.notice))
+      changed = true;
+    if (
+      w.note === "Sleeping" &&
+      (w.cell !== w.home || w.queue.length || (view?.sky && !view.sky.night))
+    ) {
+      if (w.cell !== w.home) w.note = "Ready";
+      delete w.checkAt;
+    }
+  }
+  const assignments = dispatchWork(s, crew, herd, now, routines, map, planWork);
+  for (const [key, w] of crew) {
     const a = (actors[key] ??= {
       ...center(w.cell),
       k: +key,
@@ -689,8 +719,6 @@ export function stepWorkers(
       face: 1,
     });
     a.k = workerType(key, w);
-    if (view?.game?.valley.village && checkHousing(s, w, key, now, view.notice))
-      changed = true;
     if (w.leaving) {
       a.sleeping = false;
       a.job = null;
@@ -699,16 +727,6 @@ export function stepWorkers(
       a.step += dt * 9;
       continue;
     }
-    // Older saves stopped on the doorstep. Let them take the final step too.
-    if (w.note === "Sleeping" && w.cell !== w.home) {
-      w.note = "Ready";
-      delete w.checkAt;
-    }
-    if (
-      w.note === "Sleeping" &&
-      (w.queue.length || (view?.sky && !view.sky.night))
-    )
-      delete w.checkAt;
     if (s.valley.paused && !w.queue[0]?.done) {
       a.walking = a.working = false;
       a.swing = null;
@@ -716,12 +734,13 @@ export function stepWorkers(
       a.sleeping = w.note === "Sleeping";
       continue;
     }
-    const assignment = routines && planWork(s, +key, w, herd, now);
+    const assignment = assignments.get(w);
     if (assignment === true) changed = true;
     if (
       w.cargo &&
       assignment !== scanning &&
       (!w.queue.length ||
+        (w.queue[0].wait > now && w.queue[0].action !== "Deliver") ||
         (loadOf(w) >= capacityOf(w, s, now) &&
           ["Harvest", "Pick", "Collect"].includes(w.queue[0].action))) &&
       w.queue.length < MAX_ORDERS
@@ -761,11 +780,7 @@ export function stepWorkers(
       Object.assign(a, center(w.cell));
     }
     if (!job) continue;
-    const range =
-      ["Plant", "Plow", "Harvest"].includes(job.action) ||
-      (job.action === "Water" && s.plots[job.i]?.id !== undefined)
-        ? 0
-        : 1;
+    const range = workRange(s, job.action, job.i);
     const finish = (error) => {
       w.queue.shift();
       completeWork(w, job, error, now);
@@ -787,10 +802,8 @@ export function stepWorkers(
       continue;
     }
     if (job.wait > now) continue;
-    if (job.action === "Deliver") {
-      delete job.wait;
-      delete job.blocked;
-    }
+    delete job.wait;
+    delete job.blocked;
     if (["Feed", "Collect"].includes(job.action)) {
       const pet = herd[job.choice];
       const position =
@@ -826,7 +839,7 @@ export function stepWorkers(
     }
     if (!a.path?.length && distance(w.cell, job.i) > range) {
       delete job.actAt;
-      a.path = findPath(a, s, w.cell, job, range, now, budget);
+      a.path = workerPath(map, entrance, a, s, w.cell, job, range, now, budget);
       if (a.path === undefined) {
         w.note = "Finding route";
         continue;
@@ -846,7 +859,11 @@ export function stepWorkers(
           continue;
         }
         w.note = "No route · check fences and gates";
-        finish(w.note);
+        if (job.auto) finish(w.note);
+        else {
+          job.wait = now + 15000;
+          job.blocked = true;
+        }
         changed = true;
         continue;
       }
@@ -854,6 +871,7 @@ export function stepWorkers(
     if (a.path?.length) {
       const upcoming = a.path.at(-1);
       if (!walkable(s, upcoming, now)) {
+        if (map) routesChanged(s);
         Object.assign(a, center(w.cell));
         a.path = null;
         delete job.next;
@@ -893,14 +911,7 @@ export function stepWorkers(
       continue;
     }
     const floor = s.valley.goldFloor || 0;
-    const cost =
-      job.action === "Plow"
-        ? 1
-        : job.action === "Mine"
-          ? obstacles[1].cost
-          : job.action === "Chop"
-            ? obstacles[0].cost
-            : 0;
+    const cost = workCost(job.action);
     if (floor && cost && s.coins - cost < floor) {
       w.note = "Waiting for gold · reserve";
       job.wait = now + 3000;
@@ -921,12 +932,8 @@ export function stepWorkers(
     }
     if (result.working) job.done = result.working;
     else if (result.wait) {
-      const waiting = !!job.wait;
       job.wait = result.wait;
-      if (waiting) {
-        w.note = "Waiting on crop";
-        continue;
-      }
+      delete job.actAt;
     } else {
       finish(result.error);
     }

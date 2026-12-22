@@ -83,3 +83,29 @@ export function orderJobs(w) {
   }
   w.queue = [...w.queue.slice(0, active), ...pending];
 }
+
+// Waiting orders keep their place relative to tasks on the same tile.
+// Cache an all-waiting pass so a long stalled queue isn't scanned every frame.
+export function promoteReady(queue, now, changed, canStart) {
+  const head = queue[0];
+  if (!head || head.done || !(head.wait > now)) return false;
+  const index = indexFor(queue);
+  if (!changed && index.wake > now) return false;
+  const held = new Set();
+  let wake = Infinity;
+  for (let n = 0; n < queue.length; n++) {
+    const j = queue[n];
+    if (changed && j.blocked) delete j.wait;
+    if (j.wait > now) {
+      if (j.action === "Deliver") return false;
+      wake = Math.min(wake, j.wait);
+      held.add(j.i);
+    } else if (!canStart(j)) held.add(j.i);
+    else if (!held.has(j.i)) {
+      if (n) queue.unshift(queue.splice(n, 1)[0]);
+      return true;
+    }
+  }
+  index.wake = wake;
+  return false;
+}
