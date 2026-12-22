@@ -69,6 +69,7 @@ import {
   remaining,
   duration,
   tend,
+  needsWater,
   waterPlot,
   startClearing,
   clearingPlan,
@@ -386,7 +387,7 @@ export function updateValley(s, now = gameNow()) {
     if (!p) continue;
     if (p.id !== undefined) {
       if (p.dry && (c.wet || watered(s, i))) {
-        waterPlot(p, now);
+        waterPlot(p, now, s, i);
         v.dirty = true;
       }
       continue;
@@ -409,7 +410,7 @@ export function updateValley(s, now = gameNow()) {
       p.fruit > now &&
       !p.watered &&
       (c.wet || watered(s, i)) &&
-      waterPlot(p, now)
+      waterPlot(p, now, s, i)
     )
       v.dirty = true;
     if (p.auto || p.queue?.length) machines.push(i);
@@ -611,7 +612,7 @@ function perform(s, w, job, now) {
       s.plots[i]?.id !== undefined &&
       remaining(s.plots[i], now)
     ) {
-      if (s.plots[i].dry) waterPlot(s.plots[i], now);
+      if (s.plots[i].dry) waterPlot(s.plots[i], now, s, i);
       return { wait: Math.ceil(s.plots[i].planted + duration(s.plots[i])) };
     }
     if (action === "Plant" && !crops[choice]) return { error: "Pick seeds" };
@@ -845,6 +846,21 @@ export function stepWorkers(
       Object.assign(a, center(w.cell));
     }
     if (!job) continue;
+    // Rain or a sprinkler can finish the job during the walk. Finish
+    // crossing the current tile, then release the assignment without a
+    // failed-task cooldown, fatigue or experience for work already done.
+    if (
+      job.auto &&
+      job.action === "Water" &&
+      job.next === undefined &&
+      !needsWater(s.plots[job.i], now)
+    ) {
+      w.queue.shift();
+      delete w.checkAt;
+      w.note = "Watering no longer needed";
+      changed = true;
+      continue;
+    }
     const range = workRange(s, job.action, job.i);
     const finish = (error) => {
       w.queue.shift();

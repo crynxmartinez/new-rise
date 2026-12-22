@@ -1,45 +1,153 @@
 // Small, fixed-size world textures survive panning and zooming. Only rebuild
 // a patch if its visible crop stages or its worker highlights changed.
-import { duration } from "./farm.js";
+import { width, height } from "./world.js";
+import { duration, plotEdits } from "./farm.js";
 import { drawField, marker } from "./sprites.js";
-const size = 1024,
+const size = 640,
   pad = 56,
-  pixels = 320;
-const side = size + 2 * pad;
+  pixels = 212;
+const side = size + 2 * pad,
+  scale = pixels / side;
 let allocated = 0;
 export const layerBytes = () => allocated * pixels * pixels * 4;
-const fieldCode = (p, now) => {
+const thresholds = [0.25, 0.5, 0.58, 0.61125, 0.6425, 0.67375, 0.69, 1];
+const fieldCode = (p, now, patch) => {
   if (p.id === undefined) return 1;
-  if (p.dry) return 500;
-  const progress = (now - p.planted) / duration(p);
+  if (p.dry) return 65535;
+  const span = duration(p);
+  const progress = (now - p.planted) / span;
   const age = p.picks ? 0.58 + 0.42 * progress : progress;
-  const stage =
-    age >= 1
-      ? 6
-      : age >= 0.69
-        ? 5
-        : age >= 0.58
-          ? 4
-          : Math.max(0, Math.floor(age * 4));
-  return 2 + stage + 8 * (p.id * 2 + Number(!!p.watered));
+  let stage = 0;
+  while (stage < thresholds.length && age >= thresholds[stage]) stage++;
+  if (stage < thresholds.length) {
+    const at = thresholds[stage];
+    const fraction = p.picks ? (at - 0.58) / 0.42 : at;
+    patch.next = Math.min(
+      patch.next,
+      Math.max(now + 1, Math.ceil(p.planted + fraction * span)),
+    );
+  }
+  return 2 + stage + 16 * (p.id * 2 + Number(!!p.watered));
 };
-// Each map cell belongs to exactly one fixed block. A 100 x 100 world
-// uses 35 blocks, each with at most one crop and one order texture.
+function tileCode(p, now, patch) {
+  return p &&
+    p.wing === undefined &&
+    p.item === undefined &&
+    p.building === undefined
+    ? fieldCode(p, now, patch)
+    : 0;
+}
+
+// Changes can accumulate while an earlier batch is still painting. Always read
+// the current crop and keep the union of pending edits until it is published.
+function changes(block, patch, game, now, orders, frame) {
+  if (orders && patch.orders === orders) return;
+  // A block wakes only for edits, time reversal or the next visual stage.
+  if (
+    !orders &&
+    patch.game === game &&
+    now >= patch.checked &&
+    now < patch.next
+  )
+    return;
+  patch.game = game;
+  patch.checked = now;
+  patch.next = Infinity;
+  const { items } = block;
+  for (let j = 0; j < items.length; j++) {
+    const { i, px, py } = items[j];
+    const code = orders ? orders[i] : tileCode(game.plots[i], now, patch);
+    if (patch.codes[j] === code) continue;
+    patch.codes[j] = code;
+    const box = (patch.dirty ??= {
+      left: px,
+      right: px,
+      top: py,
+      bottom: py,
+      frame,
+    });
+    box.left = Math.min(box.left, px);
+    box.right = Math.max(box.right, px);
+    box.top = Math.min(box.top, py);
+    box.bottom = Math.max(box.bottom, py);
+  }
+  patch.orders = orders;
+}
+
+function repaint(block, patch, game, now, orders) {
+  if (!patch.ctx) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = pixels;
+    patch.ctx = canvas.getContext("2d", { willReadFrequently: true });
+    allocated++;
+  }
+  // Clip to whole pixels and replay overlapping neighbors in depth order.
+  // Bounds include both sprite sizes, the tallest crop and pixel rounding.
+  const { ctx, dirty } = patch,
+    { items } = block;
+  const left = dirty.left - 14,
+    right = dirty.right + 14,
+    top = dirty.top - 16,
+    bottom = dirty.bottom + 11;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, right - left, bottom - top);
+  ctx.clip();
+  ctx.clearRect(left, top, right - left, bottom - top);
+  for (let j = 0; j < items.length; j++) {
+    if (!patch.codes[j]) continue;
+    const { i, px, py } = items[j];
+    if (
+      px + 14 <= left ||
+      px - 14 >= right ||
+      py + 11 <= top ||
+      py - 16 >= bottom
+    )
+      continue;
+    if (orders) marker(ctx, px, py, "order", scale);
+    else drawField(ctx, game.plots[i], px, py, i, 0, now, scale);
+  }
+  ctx.restore();
+  patch.dirty = null;
+}
+
+// Each cell belongs to one fixed block with at most two textures. A mass
+// harvest or a new camera view must not rebuild the whole farm in one frame.
 export function overviewLayers(cells) {
-  const blocks = new Map();
+  const blocks = new Map(),
+    at = [];
   for (const tile of cells) {
     const x = Math.floor(tile.x / size) * size - pad,
       y = Math.floor(tile.y / size) * size - pad;
     const key = x + "," + y;
     if (!blocks.has(key)) blocks.set(key, { x, y, items: [] });
-    blocks.get(key).items.push(tile);
+    at[tile.i] = blocks.get(key);
+    blocks.get(key).items.push({
+      i: tile.i,
+      y: tile.y,
+      px: Math.round((tile.x - x) * scale),
+      py: Math.round((tile.y - y) * scale),
+    });
   }
   for (const block of blocks.values()) block.items.sort((a, b) => a.y - b.y);
+  let frame = 0;
+  const visible = [],
+    pending = [];
   return function drawPatches(g, state, now, orders) {
     const { camera: c, game } = state;
     const halfX = state.w / (2 * c.z),
       halfY = state.h / (2 * c.z);
     const layer = orders ? "orders" : "fields";
+    if (!orders) {
+      const edits = plotEdits(game).fields;
+      for (const i of edits) {
+        const patch = at[i]?.fields;
+        if (patch) patch.next = 0;
+      }
+      edits.clear();
+    }
+    visible.length = pending.length = 0;
+    frame++;
     for (const block of blocks.values()) {
       const { x, y, items } = block;
       if (
@@ -50,74 +158,66 @@ export function overviewLayers(cells) {
       )
         continue;
       const patch = (block[layer] ??= { codes: new Uint16Array(items.length) });
-      if (orders && patch.orders === orders) {
-        if (!patch.empty) g.drawImage(patch.ctx.canvas, x, y, side, side);
-        continue;
+      visible.push(block);
+      changes(block, patch, game, now, orders, frame);
+      if (patch.dirty) {
+        block.distance = (x + side / 2 - c.x) ** 2 + (y + side / 2 - c.y) ** 2;
+        pending.push(block);
       }
-      let dirty = false,
-        empty = true;
-      for (let j = 0; j < items.length; j++) {
-        const i = items[j].i;
-        let code = 0;
-        if (orders) code = orders[i];
-        else {
-          const p = game.plots[i];
-          if (
-            p &&
-            p.wing === undefined &&
-            p.item === undefined &&
-            p.building === undefined
-          )
-            code = fieldCode(p, now);
-        }
-        if (code) empty = false;
-        if (patch.codes[j] !== code) {
-          patch.codes[j] = code;
-          dirty = true;
-        }
-      }
-      if (orders) {
-        patch.orders = orders;
-        patch.empty = empty;
-      }
-      if (empty) continue;
-      if (!patch.ctx) {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = pixels;
-        patch.ctx = canvas.getContext("2d", { willReadFrequently: true });
-        allocated++;
-      }
-      const ctx = patch.ctx;
-      if (dirty) {
-        ctx.resetTransform();
-        ctx.clearRect(0, 0, pixels, pixels);
-        ctx.scale(pixels / side, pixels / side);
-        ctx.translate(-x, -y);
-        for (let j = 0; j < items.length; j++)
-          if (patch.codes[j]) {
-            const tile = items[j];
-            if (orders) marker(ctx, tile.x, tile.y, "order");
-            else
-              drawField(
-                ctx,
-                game.plots[tile.i],
-                tile.x,
-                tile.y,
-                tile.i,
-                0,
-                now,
-              );
-          }
-      }
-      g.drawImage(ctx.canvas, x, y, side, side);
     }
+    // Center first for a new view. Older edits win to prevent starvation.
+    pending.sort(
+      (a, b) =>
+        a[layer].dirty.frame - b[layer].dirty.frame || a.distance - b.distance,
+    );
+    let painted = 0;
+    const deadline = performance.now() + 2;
+    for (const block of pending) {
+      repaint(block, block[layer], game, now, orders);
+      painted++;
+      if (performance.now() >= deadline) break;
+    }
+    for (const block of visible) {
+      const ctx = block[layer].ctx;
+      if (ctx) g.drawImage(ctx.canvas, block.x, block.y, side, side);
+    }
+    return pending.length - painted;
   };
 }
 
 // Reuse terrain and grid at rest. During pans render directly, avoiding a
 // second full-size canvas allocation on every animation frame.
-export function groundLayer(g, state, draw, variant = "") {
+export function groundLayer(g, state, draw, variant = "", distant = false) {
   const { camera: c, w, h, dpr, sky } = state;
+  const layer = (state.groundLayer ??= {});
+  if (distant) {
+    // Reproject a single bounded world texture during wide pans and zooms.
+    // Leave the grid, actors and fields live. Reuse the same surface up close.
+    const z = Math.min(
+      0.2,
+      Math.max(
+        0.1,
+        Math.sqrt((2 * g.canvas.width * g.canvas.height) / (width * height)),
+      ),
+    );
+    const key = ["world", z, sky.season, variant].join();
+    if (layer.key !== key || !layer.valid) {
+      const canvas = (layer.canvas ??= document.createElement("canvas"));
+      const w = Math.ceil(width * z),
+        h = Math.ceil(height * z);
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.resetTransform();
+      ctx.clearRect(0, 0, w, h);
+      ctx.scale(w / width, h / height);
+      draw(ctx, { ...state, w, h, camera: { x: width / 2, y: height / 2, z } });
+      layer.valid = true;
+      layer.key = key;
+    }
+    g.drawImage(layer.canvas, 0, 0, width, height);
+    return;
+  }
   const key = [
     w,
     h,
@@ -128,7 +228,6 @@ export function groundLayer(g, state, draw, variant = "") {
     sky.season,
     variant,
   ].join();
-  const layer = (state.groundLayer ??= {});
   if (layer.key !== key) {
     layer.key = key;
     layer.valid = false;

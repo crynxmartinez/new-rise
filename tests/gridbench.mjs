@@ -8,6 +8,50 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage();
   await p.goto(url + "src/world.js");
+  // Compare quotes with the synchronous solver, and require real worker replies.
+  await p.evaluate(() => {
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      constructor(url, opts) {
+        super(url, opts);
+        this.addEventListener("message", (e) =>
+          window.workerReplies.push(e.data.forecast),
+        );
+      }
+    };
+    window.workerReplies = [];
+  });
+  const plans = await p.evaluate(async () => {
+    const { power } = await import("/src/grid.js");
+    const { utilityFarm } = await import("/src/tour.js");
+    const { planConnection } = await import("/src/gridplanner.js");
+    const { smartRoute, impact } = await import("/src/utilityplans.js");
+    const game = utilityFarm(Date.now()),
+      g = power(game);
+    const prior = planConnection(game, g, "w", 4756);
+    const cable = planConnection(game, g, "c", 4759);
+    const answer = [
+      await prior,
+      await cable,
+      await planConnection(game, g, "w", 4756),
+    ];
+    return {
+      answer,
+      expected: [
+        null,
+        smartRoute(game, g, "c", 4759),
+        smartRoute(game, g, "w", 4756),
+      ],
+      replies: window.workerReplies.length,
+      cached: impact(game, g, answer[1]) === window.workerReplies[1],
+      original: impact(game, g, smartRoute(game, g, "c", 4759)),
+      background: window.workerReplies[1],
+    };
+  });
+  assert.deepEqual(plans.answer, plans.expected);
+  assert.ok(plans.cached && plans.background);
+  assert.deepEqual(plans.original, plans.background);
+  assert.equal(plans.replies, 3, "planner must finish in the background");
   const stats = await p.evaluate(async () => {
     const { fresh, owned } = await import("/src/farm.js");
     const { quoteLine, install } = await import("/src/lines.js");
@@ -71,9 +115,52 @@ try {
       management: { tab: "power" },
       hover: -1,
     };
-    const base = performance.now();
+    const raster = [];
+    // Allow the browser to present each incremental upload, like the game loop.
+    // Also measure end-to-end latency so smaller slices cannot hide a slow map.
+    async function finishMap() {
+      let started;
+      const frames = [];
+      do {
+        await new Promise(requestAnimationFrame);
+        const base = performance.now();
+        started ??= base;
+        drawGrid(ctx, state, cells, cells);
+        frames.push(performance.now() - base);
+        if (frames.length > 100) throw Error("Map never finished");
+      } while (state.management.mini.row < 100);
+      raster.push(...frames);
+      return {
+        frames: frames.length,
+        elapsed: performance.now() - started,
+        total: frames.reduce((a, b) => a + b, 0),
+        peak: Math.max(...frames),
+      };
+    }
+    const cold = await finishMap();
+    const map = state.management.mini;
+    const original = map.canvas
+      .getContext("2d")
+      .getImageData(0, 0, 800, 800).data;
+    for (let row = 0; row < 100; row++) {
+      for (const offset of [2, 5]) {
+        if (!original[((row * 8 + offset) * 800 + 4) * 4 + 3])
+          throw Error("Missing map row " + row);
+      }
+    }
+    const matchesOriginal = () => {
+      const current = map.buffer.getImageData(0, 0, 800, 800).data;
+      return current.every((value, i) => value === original[i]);
+    };
+    state.management.layerFilter = "w";
     drawGrid(ctx, state, cells, cells);
-    const rasterMs = performance.now() - base;
+    state.management.layerFilter = "c";
+    const filtered = await finishMap();
+    if (matchesOriginal()) throw Error("Stale layer");
+    delete state.management.layerFilter;
+    const restored = await finishMap();
+    if (!matchesOriginal())
+      throw Error("Incomplete map after switching layers");
     const draw = [];
     for (let j = 0; j < 60; j++) {
       const t = performance.now();
@@ -160,7 +247,10 @@ try {
       peak: Math.max(...a),
     });
     return {
-      rasterMs,
+      cold,
+      filtered,
+      restored,
+      rasterMs: describe(raster),
       smartTick: describe(smartTick),
       smartFullMap: describe(planning),
       trace: describe(tracing),

@@ -48,6 +48,14 @@ export class SpriteCache {
       image.width = 0;
     }
   }
+  // Only first-time, live sprites can wait. Never bake a placeholder into
+  // a terrain texture or slow down the simulation to prepare artwork.
+  warm(key, density) {
+    if (!this.warming || this.entries.has(density + ":" + key)) return true;
+    if (this.started && performance.now() >= this.deadline) return false;
+    this.started = true;
+    return true;
+  }
   get(key, scale, w, h, top, draw, pose) {
     const id = scale + ":" + key;
     let image = this.entries.get(id);
@@ -108,6 +116,9 @@ export function prepareSprites(state) {
           ? 2
           : 3;
   images.beginFrame(scale + (reduced ? 10 : 0));
+  images.warming = state.warming;
+  images.started = false;
+  images.deadline = performance.now() + 4;
   if (images.crowded) scale = Math.min(1, scale);
   images.limit = (reduced ? 14 : 32) * 1048576;
   images.trim();
@@ -123,8 +134,11 @@ export function drawPose(
   draw,
   highlight = false,
   crowdedHerd = false,
+  data,
+  now,
 ) {
-  if (!crowdedHerd && !reduced && !far && scale >= 2) return draw(g);
+  if (!images.warming && !crowdedHerd && !reduced && !far && scale >= 2)
+    return draw(g);
   let id = actorIds.get(a);
   if (id === undefined) {
     id = ++nextActor;
@@ -144,13 +158,70 @@ export function drawPose(
         ? 6
         : 12;
   const frame = Math.floor(t * rate + ((id * 0.618) % 1));
-  const density =
-    far || (crowdedHerd && reduced && scale <= 1.5)
+  const density = far
+    ? Math.max(0.5, scale)
+    : crowdedHerd && reduced && scale <= 1.5
       ? 1
       : Math.min(reduced ? 1.5 : 2, scale);
-  const pose = [frame, rate, highlight, a.face, a.action, a.job?.action].join();
+  // At map scale, share matching adult poses. Keep individual positions,
+  // products, coats, reactions, juveniles and highlighted animals distinct.
+  const share =
+    crowdedHerd && far && !highlight && !data?.born && !(a.reaction > 0);
+  // At this zoom, workers with identical clothes and strides differ by
+  // less than a pixel. Keep tool swings, visitors and freight independent.
+  const hand =
+    far &&
+    a.k !== undefined &&
+    a.guest === undefined &&
+    !a.seated &&
+    !a.chat &&
+    !a.activity &&
+    !a.transport &&
+    a.swing == null &&
+    ((a.walking && !a.working) ||
+      (a.working && ["Harvest", "Pick", "Plow"].includes(a.job?.action)));
+  const stride =
+    a.next != null
+      ? Math.floor(((a.distance / (a.kind === 0 ? 3.3 : 6)) * 4) / Math.PI) % 8
+      : -1;
+  const key = share
+    ? "herd:" +
+      [
+        a.kind,
+        a.kind === 0 ? a.id % 2 : 0,
+        a.coat,
+        a.rare,
+        a.face,
+        a.action,
+        stride,
+        stride < 0 || a.kind === 7 ? Math.floor(t * 5 + a.id) % 4 : 0,
+        Math.round(a.dip * 2),
+        Math.round(a.settle * 2),
+        data.ready <= now,
+        a.kind === 2
+          ? Math.min(4, Math.max(0, Math.ceil((data.ready - now) / 30000)))
+          : 0,
+      ].join()
+    : hand
+      ? "hand:" +
+        [
+          a.k,
+          a.face,
+          !!a.walking,
+          a.working ? a.job.action : "",
+          Math.round(Math.sin(a.step) * 5),
+        ].join()
+      : "actor" + id;
+  if (!images.warm(key, density)) {
+    oval(g, a.x, a.y - 8, 10, 9, a.k !== undefined ? "#df9839" : "#fff2cf");
+    return;
+  }
+  const pose =
+    share || hand
+      ? 0
+      : [frame, rate, highlight, a.face, a.action, a.job?.action].join();
   const image = images.get(
-    "actor" + id,
+    key,
     density,
     116,
     120,
@@ -163,35 +234,39 @@ export function drawPose(
   );
   g.drawImage(image, a.x - 58, a.y - 100, 116, 120);
 }
-export function drawField(g, p, x, y, i, t, now) {
-  const planted = p.id !== undefined;
-  const age = planted ? Math.max(0, (now - p.planted) / duration(p)) : 0;
+export function drawField(g, p, x, y, i, t, now, patchScale = 0) {
+  const planted = p.id !== undefined,
+    simple = far || patchScale;
+  const age =
+    planted && !p.dry ? Math.max(0, (now - p.planted) / duration(p)) : 0;
   const progress = p.picks && age < 1 ? 0.58 + 0.42 * age : age;
   const ripe = progress >= 1;
   // Seedlings share art across species. Keep the exact maturity boundary.
   const stage = !planted
     ? -1
     : progress < 0.58
-      ? Math.floor(progress * (far ? 4 : 24))
+      ? Math.floor(progress * (simple ? 4 : 24))
       : progress < 0.69
         ? 20 + Math.floor((progress - 0.58) * 32)
         : ripe
           ? 30
           : 29;
   const species = progress < 0.58 ? -1 : p.id;
-  const count = far ? 1 : reduced ? 6 : 16;
-  const phase = planted
-    ? Math.floor((((t + i) % Math.PI) * count) / Math.PI)
-    : 0;
-  const key =
-    "p" + [species, stage, phase, count, p.dry ? 2 : +!!p.watered].join();
-  const image = images.get(key, scale, 90, 84, 52, (ctx) => {
+  const count = simple ? 1 : reduced ? 6 : 16;
+  let phase = planted ? Math.floor((((t + i) % Math.PI) * count) / Math.PI) : 0;
+  const prefix =
+    "p" + [species, stage, count, p.dry ? 2 : +!!p.watered].join() + ":";
+  // Draw the correct growth stage immediately. Let extra sway poses
+  // reuse phase zero while first-time artwork is over budget.
+  if (phase && images.warming && !images.warm(prefix + phase, scale)) phase = 0;
+  const key = prefix + phase;
+  const image = images.get(key, patchScale || scale, 90, 84, 52, (ctx) => {
     soil(ctx);
     if (p.watered) oval(ctx, 0, -5, 29, 12, "#4bacc335");
     if (planted) {
       const growth =
         stage < 20
-          ? stage / (far ? 4 : 24)
+          ? stage / (simple ? 4 : 24)
           : stage < 29
             ? 0.58 + (stage - 20) / 32
             : stage === 30
@@ -204,8 +279,14 @@ export function drawField(g, p, x, y, i, t, now) {
       }
     }
   });
-  g.drawImage(image, x - 45, y - 52, 90, 84);
-  if (ripe && !far) {
+  if (patchScale)
+    g.drawImage(
+      image,
+      Math.round(x - image.width / 2),
+      Math.round(y - (52 * image.height) / 84),
+    );
+  else g.drawImage(image, x - 45, y - 52, 90, 84);
+  if (ripe && !simple) {
     const sx = x + 15 * Math.sin(i),
       sy = y - 36 + 4 * Math.cos(t * 3 + i);
     const star = images.get("star", scale, 12, 12, 6, (ctx) => {
@@ -214,6 +295,18 @@ export function drawField(g, p, x, y, i, t, now) {
     });
     g.drawImage(star, sx - 6, sy - 6, 12, 12);
   }
+}
+function loadingSite(g) {
+  polygon(g, "#ae8854", [
+    { x: 0, y: -23 },
+    { x: 39, y: -3 },
+    { x: 4, y: 21 },
+    { x: -37, y: 3 },
+  ]);
+  g.fillStyle = "#e8ba70";
+  g.fillRect(-12, -23, 24, 22);
+  g.fillStyle = "#8a5e3a";
+  g.fillRect(-12, -15, 24, 4);
 }
 export function drawBuilding(g, state, p, i, t, now) {
   const id = p.building,
@@ -225,6 +318,7 @@ export function drawBuilding(g, state, p, i, t, now) {
       top = 160 + Math.ceil((23 * w + 29 * d) / 2),
       height = top + Math.ceil((23 * w + 29 * d) / 2) + 18;
     const key = "estate:" + [id, w, d, tier].join();
+    if (!images.warm(key, Math.min(scale, 1.5))) return loadingSite(g);
     const image = images.get(
       key,
       Math.min(scale, 1.5),
@@ -251,6 +345,7 @@ export function drawBuilding(g, state, p, i, t, now) {
     const count = far ? 1 : reduced ? 4 : 12;
     const phase = Math.floor((((t + i) % Math.PI) * count) / Math.PI);
     const key = "fruit" + [id, stage, +!!p.picked, phase, count].join();
+    if (!images.warm(key, scale)) return loadingSite(g);
     const image = images.get(key, scale, 76, 96, 84, (ctx) =>
       fruitTree(ctx, tree, stage / steps, p.picked, (phase * Math.PI) / count),
     );
@@ -261,7 +356,7 @@ export function drawBuilding(g, state, p, i, t, now) {
   const neighbors = id === FENCE ? links(game.plots, i) : null;
   const occupied =
     id === 27 && Object.values(game.valley.workers).some((w) => w.home === i);
-  const running = [7, 9, 10].includes(id)
+  const running = [7, 9, 10, 63].includes(id)
     ? supplied(game, i)
     : p.finish > now || !!p.queue?.length;
   const live = id === 3 || [13, 17, 24, 26, 52].includes(id) || running;
@@ -272,12 +367,12 @@ export function drawBuilding(g, state, p, i, t, now) {
         ctx,
         id,
         t,
-        [7, 9, 10].includes(id) ? { ...p, running } : p,
+        [7, 9, 10, 63].includes(id) ? { ...p, running } : p,
         state.sky.season,
       );
     else structure(ctx, id, p.rotated, t, running);
   };
-  if (live && !far && !reduced) return render(g);
+  if (!images.warming && live && !far && !reduced) return render(g);
   const key =
     "b" +
     [
@@ -295,6 +390,7 @@ export function drawBuilding(g, state, p, i, t, now) {
   const pose = live
     ? Math.floor(t * (far ? 6 : 15) + ((id * 0.618) % 1))
     : undefined;
+  if (!images.warm(key, scale)) return loadingSite(g);
   const image = images.get(key, scale, 132, 180, 134, render, pose);
   g.drawImage(image, -66, -134, 132, 180);
   if (occupied) chimneySmoke(g, t);
@@ -305,6 +401,22 @@ export function drawDecor(g, item, t) {
     ornament(ctx, item, t),
   );
   g.drawImage(image, -54, -112, 108, 152);
+}
+export function drawBridge(g, x, y) {
+  const image = images.get("bridge", scale, 96, 84, 52, (ctx) => {
+    const { box } = model(ctx);
+    for (let j = 0; j < 5; j++)
+      box(-0.5 + j * 0.2, -0.49, 0, 0.19, 0.98, 0.08, [
+        "#e8b579",
+        "#734022",
+        "#714b32",
+      ]);
+    for (const y of [-0.47, 0.45]) {
+      box(-0.5, y, 0.28, 1, 0.05, 0.07, ["#ffdfa4", "#925835", "#64391f"]);
+      box(-0.45, y, 0, 0.08, 0.08, 0.38, ["#ffdea3", "#af7740", "#633815"]);
+    }
+  });
+  g.drawImage(image, x - 48, y - 52, 96, 84);
 }
 export function drawRock(g) {
   g.drawImage(
@@ -398,14 +510,14 @@ export function boundary(g, x, y, axis, rail) {
   });
   g.drawImage(image, x - 58, y - 38, 116, 78);
 }
-export function marker(g, x, y, type) {
+export function marker(g, x, y, type, patchScale = 0) {
   const [fill, line] =
     type === "order"
       ? ["#ffda5138", "#ffdb53"]
       : type === "plan"
         ? ["#ff964144", "#e38438"]
         : ["#ffdd5070", "#fff3a2"];
-  const image = images.get(type, scale, 92, 58, 29, (ctx) =>
+  const image = images.get(type, patchScale || scale, 92, 58, 29, (ctx) =>
     polygon(
       ctx,
       fill,
@@ -419,5 +531,11 @@ export function marker(g, x, y, type) {
       2.6,
     ),
   );
-  g.drawImage(image, x - 46, y - 29, 92, 58);
+  if (patchScale)
+    g.drawImage(
+      image,
+      Math.round(x - image.width / 2),
+      Math.round(y - image.height / 2),
+    );
+  else g.drawImage(image, x - 46, y - 29, 92, 58);
 }

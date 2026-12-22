@@ -229,7 +229,7 @@ export const chapters = [
     utility(
       "spray",
       "Irrigate the orchard",
-      "Supply three sprinklers and set their hours under Inspect.",
+      "Supply three sprinklers. Industrial sprinklers cover 11×11 tiles and need both water and power. Set hours under Inspect.",
       10,
       3,
     ),
@@ -414,6 +414,7 @@ function counts(s) {
     const key = {
       7: "trough",
       10: "spray",
+      63: "spray",
       11: "oven",
       20: "glass",
       27: "homes",

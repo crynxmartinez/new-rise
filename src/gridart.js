@@ -90,13 +90,61 @@ function siteColor(grid, p, i, layer) {
   if (layer) return layer === "c" ? gold : blue;
   return water && watts ? "#93f8cd" : watts ? gold : blue;
 }
-// At estate scale, project a single texture in tile space.
+// Each line and site stays inside its own 8 x 8 cell, including joins.
+// Finish both layers of one row before exposing it on the map.
+function paintRow(art, grid, plots, row) {
+  const first = row * 100,
+    end = first + 100,
+    pixels = art.pixels;
+  pixels.fill(0, row * size * side, (row + 1) * size * side);
+
+  for (const layer of art.filter ? [art.filter] : ["c", "w"]) {
+    const mask = grid.lines[layer],
+      d = art.filter ? 4 : layer === "c" ? 2 : 5;
+    for (let i = first; i < end; i++) {
+      const v = mask[i];
+      if (!v) continue;
+      const x = i % 100,
+        pos = (Math.floor(i / 100) * size + d) * side + x * size + d;
+      const color = packed(pipeColor(grid, layer, i, art.districts));
+      const a = x && joins(v, mask[i - 1]) ? -d : 0,
+        b = x < 99 && joins(v, mask[i + 1]) ? size - d : 1;
+      const u = joins(v, mask[i - 100]) ? -d : 0,
+        t = joins(v, mask[i + 100]) ? size - d : 1;
+      const thick = large(v);
+      for (let k = a; k < b; k++) {
+        pixels[pos + k] = color;
+        if (thick) pixels[pos + k + side] = color;
+      }
+      for (let k = u; k < t; k++) {
+        pixels[pos + k * side] = color;
+        if (thick) pixels[pos + k * side + 1] = color;
+      }
+      if (control(v)) pixels[pos] = packed(closed(v) ? bad : "#79f4ae");
+    }
+  }
+  for (let i = first; i < end; i++) {
+    if (!grid.sites.has(i)) continue;
+    const pos = (Math.floor(i / 100) * size + 4) * side + (i % 100) * size + 4;
+    const ink = siteColor(grid, plots[i], i, art.filter);
+    if (!ink) continue;
+    const color = packed(ink);
+    for (let row = -1; row <= 1; row++)
+      pixels.fill(color, pos + row * side - 1, pos + row * side + 2);
+  }
+}
 function overview(ctx, m, grid, cells, plots) {
   if (!m.mini) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = side;
-    const image = canvas.getContext("2d").createImageData(side, side);
-    m.mini = { canvas, image, pixels: new Uint32Array(image.data.buffer) };
+    const buffer = canvas.getContext("2d", { willReadFrequently: true });
+    const image = buffer.createImageData(side, side);
+    m.mini = {
+      canvas,
+      buffer,
+      image,
+      pixels: new Uint32Array(image.data.buffer),
+    };
   }
   const art = m.mini;
   if (
@@ -105,46 +153,29 @@ function overview(ctx, m, grid, cells, plots) {
     art.districts !== m.districts ||
     art.revision !== grid.visual
   ) {
-    const pixels = art.pixels;
-    pixels.fill(0);
-    for (const layer of m.layerFilter ? [m.layerFilter] : ["c", "w"]) {
-      const mask = grid.lines[layer],
-        d = m.layerFilter ? 4 : layer === "c" ? 2 : 5;
-      for (let i = 0; i < mask.length; i++) {
-        const v = mask[i];
-        if (!v) continue;
-        const x = i % 100,
-          pos = (Math.floor(i / 100) * size + d) * side + x * size + d;
-        const color = packed(pipeColor(grid, layer, i, m.districts));
-        const a = x && joins(v, mask[i - 1]) ? -d : 0,
-          b = x < 99 && joins(v, mask[i + 1]) ? size - d : 1;
-        const u = joins(v, mask[i - 100]) ? -d : 0,
-          t = joins(v, mask[i + 100]) ? size - d : 1;
-        for (let k = a; k < b; k++) {
-          pixels[pos + k] = color;
-          if (large(v)) pixels[pos + k + side] = color;
-        }
-        for (let k = u; k < t; k++) {
-          pixels[pos + k * side] = color;
-          if (large(v)) pixels[pos + k * side + 1] = color;
-        }
-        if (control(v)) pixels[pos] = packed(closed(v) ? bad : "#79f4ae");
-      }
-    }
-    for (const i of grid.sites) {
-      const pos =
-        (Math.floor(i / 100) * size + 4) * side + (i % 100) * size + 4;
-      const ink = siteColor(grid, plots[i], i, m.layerFilter);
-      if (!ink) continue;
-      const color = packed(ink);
-      for (let row = -1; row <= 1; row++)
-        pixels.fill(color, pos + row * side - 1, pos + row * side + 2);
-    }
-    art.canvas.getContext("2d").putImageData(art.image, 0, 0);
+    art.row = 0;
+    art.buffer.clearRect(0, 0, side, side);
     art.plan = grid.lines;
     art.filter = m.layerFilter;
     art.districts = m.districts;
     art.revision = grid.visual;
+  }
+  // A cold 20,000-line map can take several frames. Only upload new rows.
+  if (art.row < 100) {
+    const start = art.row,
+      deadline = performance.now() + 1.5;
+    do {
+      paintRow(art, grid, plots, art.row++);
+    } while (art.row < 100 && performance.now() < deadline);
+    art.buffer.putImageData(
+      art.image,
+      0,
+      0,
+      0,
+      start * size,
+      side,
+      (art.row - start) * size,
+    );
   }
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -250,6 +281,7 @@ function raster(g, state, cells, visible, grid) {
       8: "Tank",
       9: "Channel",
       10: "Sprinkler",
+      63: "Industrial",
       11: "Bakery",
       12: "Dairy",
       20: "Glass",

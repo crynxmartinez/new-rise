@@ -9,10 +9,10 @@ import { electric, flow } from "./grid.js";
 
 // Both the guide and the Build tabs use the same catalog, including locked plans.
 export const groups = {
-  utilityBuild: [52, 57, 10, 8, 2, 60, 9, 7, 53, 54, 59, 61, 62, 56],
+  utilityBuild: [52, 57, 10, 63, 8, 2, 60, 9, 7, 53, 54, 59, 61, 62, 56],
   workshops: [3, 11, 12, 13, 14, 16, 17, 18, 19],
   construct: [4, 5, 1, 0, 2, 3, 40, 41, 42, 43, 44],
-  facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 15, 20],
+  facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 63, 15, 20],
   garden: [21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
   villageBuild: Array.from({ length: 18 }, (_, n) => n + 45),
 };

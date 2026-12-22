@@ -198,6 +198,11 @@ export function traceRoute(s, g, layer, target) {
   return [];
 }
 const forecasts = new WeakMap();
+// A background quote is reusable only for the exact network and fuel
+// snapshot it came from. A new dispatch tick automatically expires it.
+export function rememberImpact(q, grid, timber, result) {
+  if (q && result) forecasts.set(q, { grid, timber, result });
+}
 // Only for a pending confirmation, never while the pointer is moving.
 export function impact(s, g, q) {
   if (!q || q.error || !q.edits.length) return null;
@@ -220,7 +225,7 @@ export function impact(s, g, q) {
     lost,
     served: (q.layer === "w" ? next.water : next).lit.has(q.b),
   };
-  forecasts.set(q, { grid: g, timber: s.materials[0], result });
+  rememberImpact(q, g, s.materials[0], result);
   return result;
 }
 

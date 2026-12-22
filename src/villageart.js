@@ -406,6 +406,42 @@ export function facility(g, id, t, p = {}, season = 0) {
   const live = !!p.queue?.length;
   const color = roofs[p.color ?? id % 4];
   oval(g, 4, 1, 32, 12, "#344c3540");
+  if (id === 63) {
+    box(-0.36, -0.34, 0, 0.72, 0.68, 0.16, slate);
+    box(-0.22, -0.22, 0.16, 0.44, 0.44, 0.28, [
+      "#81d1d9",
+      "#287588",
+      "#194e65",
+    ]);
+    box(-0.08, -0.08, 0.44, 0.16, 0.16, 0.46, ivory);
+    oval(g, 0, -48, 13, 6, "#344e60");
+    const angle = p.running ? t * 2.1 : 0.3;
+    for (const sign of [-1, 1]) {
+      const dx = sign * Math.cos(angle),
+        dy = sign * Math.sin(angle);
+      g.beginPath();
+      g.moveTo(0, -48);
+      g.lineTo(21 * dx, -48 + 10 * dy);
+      g.strokeStyle = "#ecb151";
+      g.lineWidth = 5;
+      g.stroke();
+      oval(g, 21 * dx, -48 + 10 * dy, 5, 3, "#244d5d");
+      if (p.running)
+        for (let j = 0; j < 10; j++) {
+          const v = (t * 1.4 + j / 10) % 1;
+          oval(
+            g,
+            (21 + 40 * v) * dx,
+            -48 + (10 + 20 * v) * dy + 48 * v * v - 17 * Math.sin(Math.PI * v),
+            1.9,
+            2.7,
+            "#c5faff",
+          );
+        }
+    }
+    oval(g, 0, -51, 7, 4, p.running ? "#75efce" : "#ecc065");
+    return;
+  }
   if (id >= 45) {
     const roof =
       p.color === undefined

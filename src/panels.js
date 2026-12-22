@@ -21,7 +21,7 @@ import {
   manageAction,
 } from "./management.js";
 import { SEED_DEPOT, COTTAGE, workerType, professions } from "./catalog.js";
-import { obstacles, buildings } from "./land.js";
+import { obstacles, buildings, radius } from "./land.js";
 import { crops, supplies, index } from "./farm.js";
 import { animalName, species } from "./livestock.js";
 import { calendar, price, seasons, unlocks, sights, DAY } from "./seasons.js";
@@ -596,12 +596,21 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         (fault ? "warn" : "") +
         '">' +
         portrait(
-          [2, 7, 8, 9, 10, 59, 60].includes(id) ? "building10" : "building52",
+          [2, 7, 8, 9, 10, 63, 59, 60].includes(id)
+            ? "building10"
+            : "building52",
         ) +
         "<div><b>" +
         note +
         "</b>" +
         serviceNeeds(id, grid, i) +
+        ([2, 10, 63].includes(id)
+          ? "<small>Watering area · " +
+            (2 * radius(p) + 1) +
+            " × " +
+            (2 * radius(p) + 1) +
+            " tiles</small>"
+          : "") +
         (help ? "<small>" + help + "</small>" : "") +
         "</div>" +
         b("Utilities", "townSite:power", false, !!fault) +
@@ -822,8 +831,15 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           .join(""),
       );
     if (buildTime(id)) {
-      const perk =
-        id >= 45 && id <= 48
+      const reach = radius(p);
+      const perk = [2, 10, 63].includes(id)
+        ? "Expands watering to " +
+          (2 * reach + 3) +
+          " × " +
+          (2 * reach + 3) +
+          " tiles." +
+          (id === 2 ? " Also adds 4 L/min of pipe supply." : "")
+        : id >= 45 && id <= 48
           ? "Increases local storage capacity."
           : [8, 57, 59, 60].includes(id)
             ? "Increases water output or storage."

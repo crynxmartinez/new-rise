@@ -1,8 +1,10 @@
 import { power, refreshGrid, piped, appliance } from "./grid.js";
-import { sites } from "./sites.js";
+import { radius } from "./utilitytech.js";
+export { radius };
+import { sites, INDUSTRIAL } from "./sites.js";
 import { trees } from "./orchard.js";
 import { gameNow } from "./clock.js";
-import { extra, rank, ready } from "./catalog.js";
+import { extra, ready } from "./catalog.js";
 import { wild, waterAt } from "./seasons.js";
 import { tiles } from "./world.js";
 export const buildings = [
@@ -23,7 +25,8 @@ export const buildings = [
     name: "Water well",
     wood: 2,
     stone: 3,
-    description: "Automatically waters crops and fruit trees within two tiles.",
+    description:
+      "Waters a 3×3 area at level 1 without pipes or power. Add a pipe to supply 4 L/min per level.",
   },
   {
     name: "Grain mill",
@@ -146,12 +149,6 @@ export function resource(s, i, now = gameNow()) {
     return -1;
   return nodes[i] ?? -1;
 }
-export function radius(p) {
-  const id = p.building;
-  if (id === 2 || id === 10 || id === 20) return rank(p) + 1;
-  if (id === 9) return 1;
-  return 0;
-}
 export function* area(i, r) {
   const u = i % tiles,
     v = Math.floor(i / tiles);
@@ -174,8 +171,11 @@ function irrigation(s) {
   for (const i of grid.sites) {
     const p = s.plots[i],
       id = p.building;
-    if (!ready(p) || ![2, 9, 10, 20].includes(id)) continue;
-    if ((id !== 2 && !grid.water.lit.has(i)) || (id === 20 && !grid.lit.has(i)))
+    if (!ready(p) || !radius(p)) continue;
+    if (
+      (id !== 2 && !grid.water.lit.has(i)) ||
+      ((id === 20 || id === INDUSTRIAL) && !grid.lit.has(i))
+    )
       continue;
     for (const n of area(i, radius(p))) {
       wet[n] = 1;

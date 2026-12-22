@@ -40,8 +40,8 @@ import { dropError } from "./herd.js";
 import { drawAnimal, animalArt } from "./animalart.js";
 import { drawCart } from "./caravan.js";
 import { random, resource, obstacles } from "./land.js";
-import { canPlace, mapRevision } from "./farm.js";
-import { ground, tiles, tileAt, project, width, height } from "./world.js";
+import { canPlace, mapRevision, sceneryRevision, plotEdits } from "./farm.js";
+import { ground, tiles, width, height } from "./world.js";
 import { mailbox, structure, polygon, ornament, oval } from "./models.js";
 import { center, barn, estate, owned, reserved } from "./farm.js";
 function plot(x, y, size) {
@@ -330,7 +330,27 @@ function workerMarkers(g, state, now) {
   }
   g.restore();
 }
-let squares, grid;
+// Two by two alternating tiles, projected with the same axes as the map.
+// This keeps a zoom transition from constructing thousands of diamond paths.
+const checks = [];
+function checkerboard(g, season) {
+  if (!checks[season]) {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 2;
+    const ctx = tile.getContext("2d");
+    ctx.fillStyle = ["#bfd780", "#a6c76c", "#d9af64", "#cfdfdf"][season];
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillRect(1, 1, 1, 1);
+    const pattern = g.createPattern(tile, "repeat");
+    pattern.setTransform(
+      new DOMMatrix([48, 23, -38, 29, surface[0].x, surface[0].y]),
+    );
+    checks[season] = pattern;
+  }
+  g.imageSmoothingEnabled = false;
+  polygon(g, checks[season], surface);
+}
+let grid;
 function terrain(g, state) {
   const pad = plot(-0.8, -0.8, tiles + 1.6);
   const [a, b, c, d] = pad;
@@ -348,45 +368,8 @@ function terrain(g, state) {
     surface,
   );
 
-  const { w, h, camera } = state;
-  if (camera.z > 0.15) {
-    const corners = [
-      [0, 0],
-      [w, 0],
-      [w, h],
-      [0, h],
-    ].map(([x, y]) => tileAt(project(camera, w, h, x, y)));
-    const lo = (k) =>
-      Math.max(0, Math.floor(Math.min(...corners.map((p) => p[k]))));
-    const hi = (k) =>
-      Math.min(tiles, Math.ceil(Math.max(...corners.map((p) => p[k]))));
-    const start = Math.floor(lo("v") / 8) * 8,
-      end = Math.ceil(hi("v") / 8) * 8;
-    const left = Math.floor(lo("u") / 8) * 8,
-      right = Math.ceil(hi("u") / 8) * 8;
-    const key = [start, end, left, right].join();
-    if (key !== squares?.key) {
-      const path = new Path2D();
-      for (let i = left; i < Math.min(tiles, right); i++)
-        for (
-          let j = start + ((i + start) % 2);
-          j < Math.min(tiles, end);
-          j += 2
-        ) {
-          const p = ground(i, j);
-          path.moveTo(p.x, p.y);
-          path.lineTo(p.x + 48, p.y + 23);
-          path.lineTo(p.x + 10, p.y + 52);
-          path.lineTo(p.x - 38, p.y + 29);
-          path.closePath();
-        }
-      squares = { key, path };
-    }
-    g.fillStyle = ["#bfd780", "#a6c76c", "#d9af64", "#cfdfdf"][
-      state.sky.season
-    ];
-    g.fill(squares.path);
-  }
+  const { camera } = state;
+  if (camera.z > 0.15) checkerboard(g, state.sky.season);
   if (camera.z < 0.12) {
     g.restore();
     return;
@@ -450,6 +433,7 @@ const cells = Array.from({ length: tiles ** 2 }, (_, i) => {
 });
 const drawPatches = overviewLayers(cells);
 const visibleCells = spatialIndex([...cells, { ...barn, i: -1 }]);
+const worldCells = visibleCells(width / 2, height / 2, width / 2, height / 2);
 // One animated stroke per second. The countdown uses wall time so it survives reloads.
 function clearingWork(g, id, finish, now, t, zoom, treeHeight) {
   const seconds = Math.max(0, (finish - now) / 1000);
@@ -544,7 +528,7 @@ function ownership(g, e) {
 // with moving actors, and render work sites live even at minimum zoom.
 function scenery(g, state, visible, now, overview) {
   const { game, camera: c } = state;
-  terrain(g, state);
+  if (c.z >= 0.25) terrain(g, state);
   landscape(g, state);
   ownership(g, estate(game));
   const halfX = state.w / (2 * c.z),
@@ -650,6 +634,12 @@ function drawFarmGround(g, state, t, now) {
     for (const { i, x, y } of layer.fields)
       drawField(g, game.plots[i], x, y, i, t, now);
   for (const { i, x, y } of layer.paths) {
+    if (
+      camera.z < 0.25 &&
+      (Math.abs(x - camera.x) > state.w / (2 * camera.z) + 50 ||
+        Math.abs(y - camera.y) > state.h / (2 * camera.z) + 60)
+    )
+      continue;
     const p = game.plots[i];
     g.save();
     g.translate(x, y);
@@ -673,8 +663,9 @@ export function paint(g, state, time) {
     halfY = h / (2 * c.z);
   const visible = visibleCells(c.x, c.y, halfX, halfY);
   const overview = c.z < 0.78;
+  const distant = c.z < 0.25;
   const key = [
-    mapRevision(game),
+    distant ? sceneryRevision(game) : mapRevision(game),
     game.level,
     game.mailbox,
     state.camp,
@@ -683,11 +674,14 @@ export function paint(g, state, time) {
     Object.keys(game.clearing ?? {}).join("."),
   ].join();
   if (state.groundLayer?.expires <= now) state.groundLayer.valid = false;
+  if (distant) terrain(g, state);
   groundLayer(
     g,
     state,
-    (ctx) => scenery(ctx, state, visible, now, overview),
+    (ctx, view) =>
+      scenery(ctx, view, distant ? worldCells : visible, now, overview),
     key,
+    distant,
   );
   landscapeMotion(g, state, t, c.z < 0.44);
   state.lights = [];
@@ -746,11 +740,18 @@ export function paint(g, state, time) {
           (ctx) => drawAnimal(ctx, a, game, t, now, highlight),
           highlight,
           actors.length >= 32 && !highlight,
+          game.animals[a.id],
+          now,
         );
       }
     }
   };
   for (const { x, y, i, r, v } of state.groundLayer.objects) {
+    if (
+      distant &&
+      (Math.abs(x - c.x) > halfX + 420 || Math.abs(y - c.y) > halfY + 480)
+    )
+      continue;
     if (actor < actors.length && actors[actor].y < y) drawThrough(y);
     const p = game.plots[i];
     if (i === state.camp && !p && i !== game.mailbox) {
@@ -1104,27 +1105,67 @@ export function paint(g, state, time) {
 export function miniMap(g, state) {
   const { game, camera: c, w, h } = state;
   const { width: mw, height: mh } = g.canvas;
-  const revision = mapRevision(game);
+  const dirty = plotEdits(game).mini;
   let base = state.miniBase;
-  if (
+  const rebuild =
     !base ||
-    base.revision !== revision ||
+    base.game !== game ||
     base.level !== game.level ||
     base.canvas.width !== mw ||
-    base.canvas.height !== mh
-  ) {
-    const canvas = base?.canvas ?? document.createElement("canvas");
+    base.canvas.height !== mh ||
+    dirty.size > 64;
+  if (rebuild) {
+    const canvas = document.createElement("canvas");
     canvas.width = mw;
     canvas.height = mh;
+    base = state.miniBase = {
+      canvas,
+      game,
+      level: game.level,
+      counts: new Uint16Array(mw * mh),
+      occupied: new Uint8Array(cells.length),
+    };
+  }
+  if (rebuild || dirty.size) {
+    // Several plots can touch the same minimap pixel. Count owners so
+    // removing a plot never erases its neighbor or leaves a brown fringe.
+    const { canvas, occupied, counts } = base;
     const ctx = canvas.getContext("2d");
-    ctx.setTransform(mw / width, 0, 0, mh / height, 0, 0);
-    polygon(ctx, "#548267", surface);
-    footprint(ctx, estate(game), "#bfd97c", "#ffdf86");
+    const sx = mw / width,
+      sy = mh / height;
     ctx.fillStyle = "#a36b32";
-    for (const { x, y, i } of cells)
-      if (game.plots[i]) ctx.fillRect(x - 22, y - 18, 44, 36);
-    footprint(ctx, barn, "#db5334", "#fff");
-    base = state.miniBase = { canvas, revision, level: game.level };
+    // Upload once on first load, even when thousands of cells are planted.
+    const raster = rebuild ? ctx.createImageData(mw, mh) : null;
+    function update(i) {
+      const value = Number(!!game.plots[i]);
+      if (occupied[i] === value) return;
+      occupied[i] = value;
+      const { x, y } = cells[i];
+      const l = Math.round((x - 22) * sx),
+        r = Math.max(l + 1, Math.round((x + 22) * sx));
+      const t = Math.round((y - 18) * sy),
+        b = Math.max(t + 1, Math.round((y + 18) * sy));
+      for (let v = t; v < b; v++)
+        for (let u = l; u < r; u++) {
+          const k = v * mw + u;
+          if (value) {
+            if (counts[k]++ !== 0) continue;
+            if (raster) {
+              const j = k * 4;
+              raster.data[j] = 0xa3;
+              raster.data[j + 1] = 0x6b;
+              raster.data[j + 2] = 0x32;
+              raster.data[j + 3] = 255;
+            } else ctx.fillRect(u, v, 1, 1);
+          } else if (--counts[k] === 0) ctx.clearRect(u, v, 1, 1);
+        }
+    }
+    if (rebuild) {
+      for (let i = 0; i < cells.length; i++) update(i);
+      ctx.putImageData(raster, 0, 0);
+    } else dirty.forEach(update);
+    dirty.clear();
+    base.key = null;
   }
   const key = [
     c.x - w / 2 / c.z,
@@ -1140,8 +1181,11 @@ export function miniMap(g, state) {
   base.key = key;
   g.resetTransform();
   g.clearRect(0, 0, mw, mh);
-  g.drawImage(base.canvas, 0, 0);
   g.setTransform(mw / width, 0, 0, mh / height, 0, 0);
+  polygon(g, "#548267", surface);
+  footprint(g, estate(game), "#bfd97c", "#ffdf86");
+  g.drawImage(base.canvas, 0, 0, width, height);
+  footprint(g, barn, "#db5334", "#fff");
   if (state.cart) oval(g, state.cart.x, state.cart.y, 85, 85, "#ffb338");
   g.strokeStyle = "#fffdeb";
   g.lineWidth = 32;

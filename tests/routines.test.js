@@ -230,3 +230,23 @@ test("two lumberjacks count timber already assigned toward a shared barn target"
   run(s, 90000);
   assert.equal(s.materials[0], 2);
 });
+
+test("automatic watering releases an already wet target without a worker penalty", () => {
+  const s = farm(),
+    w = s.valley.workers[0],
+    people = {};
+  const xp = w.xp;
+  s.plots[field] = { id: 0, dry: true, cycle: true, planted: t };
+  w.queue.push({ action: "Water", i: field, choice: 0, auto: true });
+  w.cell = field;
+  stepWorkers(s, people, [], 0.05, t);
+  assert.ok(w.queue[0].actAt);
+  s.plots[field] = { id: 0, watered: true, cycle: true, planted: t + 50 };
+  stepWorkers(s, people, [], 0.05, t + 50, () =>
+    assert.fail("should skip satisfied orders"),
+  );
+  assert.equal(w.queue.length, 0);
+  assert.equal(w.xp, xp);
+  assert.equal(w.blocked, undefined);
+  assert.equal(w.retry, undefined);
+});

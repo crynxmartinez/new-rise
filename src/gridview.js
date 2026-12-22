@@ -1,5 +1,5 @@
 import { districtColors, districtQuote, districts, zoneOf } from "./lines.js";
-import { smartRoute, traceRoute, impact, runtime } from "./utilityplans.js";
+import { traceRoute, impact, runtime } from "./utilityplans.js";
 import { retrofits, upgraded, retrofit, pumpRate } from "./utilitytech.js";
 import { mark, serviceNeeds, connectionIssue } from "./guide.js";
 import {
@@ -64,7 +64,13 @@ export function serviceStatus(s, i) {
   if (p?.until) return "Under construction";
   if (g.sleep.has(i)) return g.paused.get(i);
   if (g.faults.has(i)) return g.faults.get(i);
-  if (id === 2) return "Hand well · " + 4 * (p.rank || 1) + " L/min";
+  if (id === 2)
+    return (
+      "Waters nearby land · " +
+      (g.w[i] ? "Supplying " : "Optional pipe output ") +
+      4 * (p.rank || 1) +
+      " L/min"
+    );
   if (id === 8) return "Gravity tank · " + 8 * (p.rank || 1) + " L/min";
   if (id === PUMP) return "Pumping · " + pumpRate(s) * (p.rank || 1) + " L/min";
   if (id === BACKUP)
@@ -326,7 +332,7 @@ function inspect(s, i, m) {
         Object.entries(priorities).map(([i, n]) => [+i, n]),
         p.priority ?? ([PUMP, 7].includes(id) ? 3 : 1),
       );
-    if ([9, 10].includes(id))
+    if ([9, 10, 63].includes(id))
       html += choice(
         "hours",
         "Irrigation",
@@ -340,7 +346,7 @@ function inspect(s, i, m) {
           ? "Enable automatic backup"
           : "Disable automatic backup",
       );
-    if ([9, 10].includes(id))
+    if ([9, 10, 63].includes(id))
       html +=
         "<p>Smart pauses during rain or when no crops or fruit trees nearby need water.</p>";
     html += btn("detail", mark("build") + "Open building");
@@ -463,7 +469,9 @@ function toolsPanel(m, tool) {
 function guidePanel(limit) {
   return (
     '<section class="gridGuide"><h3>Connect a sprinkler</h3>' +
-    "<ol><li>Build a wind generator, a river pump near water and a sprinkler.</li>" +
+    "<p><b>Water well</b> waters a 3×3 area at level 1 without pipes or power. It can also supply 4 L/min per level through a pipe.</p>" +
+    "<p><b>Sprinkler</b> waters a 7×7 area on a schedule or when dry. It needs 4 L/min. Run a pipe from a well for the simplest setup.</p>" +
+    "<h3>For larger fields</h3><p>At Barn 5, connect an <b>Industrial sprinkler</b> to both cable and pipe. It uses 3 kW and 10 L/min for 11×11 tiles. Each well or sprinkler upgrade extends reach one tile on every side.</p><ol><li>Build a wind generator, a river pump near water and a sprinkler.</li>" +
     "<li>" +
     mark("power") +
     "Drag <b>Cable</b> from the generator dot to the pump dot. Confirm when the pump has power.</li>" +
@@ -729,6 +737,8 @@ export function gridPage(s, m) {
       meter("w", g.water, m.layerFilter) +
       "</div>";
   html += '<div class="netControls">';
+  if (m.routing)
+    html += '<p role="status">Checking routes and available supply…</p>';
   if (q) {
     const remove = tools[q.tool][2] === 0;
     const plan = lineForecast(s, g, q);
@@ -847,16 +857,6 @@ export function gridAction(state, m, ui, id, value) {
     m.trace = m.trace === arg ? null : arg;
     m.layerFilter = m.trace;
     delete m.routeGrid;
-    return false;
-  }
-  if (cmd === "smart") {
-    const q = smartRoute(s, power(s), arg, m.site, m.district);
-    if (q.error) {
-      m.notice = q.error;
-      return false;
-    }
-    m.pending = q;
-    m.layerFilter = arg;
     return false;
   }
   if (cmd === "district") {

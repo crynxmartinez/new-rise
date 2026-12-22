@@ -1,3 +1,4 @@
+import { drawBridge } from "./sprites.js";
 import { center, barn } from "./farm.js";
 import { waterAt, bridgeAt, sights, wildSite } from "./seasons.js";
 import { ground, offset } from "./world.js";
@@ -29,34 +30,51 @@ for (let i = 0; i < 10000; i++) {
 const visible = ({ x, y }, { w, h, camera: c }) =>
   Math.abs(x - c.x) < w / (2 * c.z) + 100 &&
   Math.abs(y - c.y) < h / (2 * c.z) + 100;
-export function landscape(g, state) {
-  const { game: s } = state;
-  for (const tile of water) {
-    if (!visible(tile, state) || s.plots[tile.i] || tile.i === s.mailbox)
-      continue;
-    polygon(g, tile.i % 2 ? "#5ab6c0" : "#64bdc9", tile.points, "#65c2ce", 1);
-    if (state.camera.z < 0.25) continue;
-    if (tile.i % 7 === 0) {
-      oval(g, tile.x - 12, tile.y - 6, 12, 6, "#5d9f45");
-      oval(g, tile.x - 14, tile.y - 9, 4, 3, "#ffbccc");
+// Batch river and pond cells for the overview. Reuse the paths during
+// camera movement and rebuild only when a tile is covered or exposed.
+let pools;
+function drawPools(g, s) {
+  if (
+    !pools ||
+    water.some(
+      (tile) => tile.covered !== (!!s.plots[tile.i] || tile.i === s.mailbox),
+    )
+  ) {
+    pools = [new Path2D(), new Path2D()];
+    for (const tile of water) {
+      tile.covered = !!s.plots[tile.i] || tile.i === s.mailbox;
+      if (tile.covered) continue;
+      const path = pools[tile.i % 2],
+        p = tile.points;
+      path.moveTo(p[0].x, p[0].y);
+      for (let i = 1; i < 4; i++) path.lineTo(p[i].x, p[i].y);
+      path.closePath();
     }
   }
+  g.strokeStyle = "#65c2ce";
+  g.lineWidth = 1;
+  for (let i = 0; i < 2; i++) {
+    g.fillStyle = i ? "#5ab6c0" : "#64bdc9";
+    g.fill(pools[i]);
+    g.stroke(pools[i]);
+  }
+}
+export function landscape(g, state) {
+  const { game: s } = state;
+  if (state.camera.z < 0.25) drawPools(g, s);
+  else
+    for (const tile of water) {
+      if (!visible(tile, state) || s.plots[tile.i] || tile.i === s.mailbox)
+        continue;
+      polygon(g, tile.i % 2 ? "#5ab6c0" : "#64bdc9", tile.points, "#65c2ce", 1);
+      if (tile.i % 7 === 0) {
+        oval(g, tile.x - 12, tile.y - 6, 12, 6, "#5d9f45");
+        oval(g, tile.x - 14, tile.y - 9, 4, 3, "#ffbccc");
+      }
+    }
   for (const tile of bridges) {
     if (!visible(tile, state) || s.plots[tile.i]) continue;
-    const { box } = model(g);
-    g.save();
-    g.translate(tile.x, tile.y);
-    for (let j = 0; j < 5; j++)
-      box(-0.5 + j * 0.2, -0.49, 0, 0.19, 0.98, 0.08, [
-        "#e8b579",
-        "#734022",
-        "#714b32",
-      ]);
-    for (const y of [-0.47, 0.45]) {
-      box(-0.5, y, 0.28, 1, 0.05, 0.07, ["#ffdfa4", "#925835", "#64391f"]);
-      box(-0.45, y, 0, 0.08, 0.08, 0.38, ["#ffdea3", "#af7740", "#633815"]);
-    }
-    g.restore();
+    drawBridge(g, tile.x, tile.y);
   }
 }
 export function landscapeMotion(g, state, t, overview) {

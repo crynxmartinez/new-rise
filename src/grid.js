@@ -19,6 +19,7 @@ import {
   RAIN,
   FILTER,
   BACKUP,
+  INDUSTRIAL,
 } from "./sites.js";
 
 export const electric = {
@@ -36,8 +37,19 @@ export const electric = {
   50: 2,
   57: 2,
   61: 2,
+  [INDUSTRIAL]: 3,
 };
-export const flow = { 7: 2, 9: 3, 10: 4, 11: 2, 12: 2, 14: 2, 20: 6, 50: 2 };
+export const flow = {
+  7: 2,
+  9: 3,
+  10: 4,
+  11: 2,
+  12: 2,
+  14: 2,
+  20: 6,
+  50: 2,
+  [INDUSTRIAL]: 10,
+};
 export const devices = new Set([
   ...Object.keys(electric).map(Number),
   ...Object.keys(flow).map(Number),
@@ -261,13 +273,40 @@ function riverside(i) {
       if (waterAt(v * 100 + u)) return true;
   return false;
 }
+function scheduleIrrigation(s, g, c) {
+  const { sky, now } = g;
+  let dry;
+  g.paused = new Map();
+  for (const i of g.sites) {
+    const p = s.plots[i],
+      id = p.building;
+    if (p.until) continue;
+    if (id === 9 || id === 10 || id === INDUSTRIAL) {
+      let reason;
+      if (!scheduled(p, sky.hour))
+        reason = p.hours === 3 ? "Irrigation off" : "Outside watering hours";
+      else if (p.hours >= 4) {
+        if (sky.wet) reason = "Rain is watering this area";
+        else {
+          dry ??= c.dry = dryMap(s, now, c.dry);
+          if (!dryInRange(dry, i, p)) reason = "Waiting for dry crops or trees";
+        }
+      }
+      if (reason) {
+        g.sleep.add(i);
+        g.paused.set(i, reason);
+        continue;
+      }
+    }
+  }
+}
 function solveElectric(s, g, sky, dt, now, preview = false) {
   const bonus =
     (s.valley.town?.learned?.includes(7) ? 2 : 0) + (upgraded(s, 2) ? 3 : 0);
 
   for (const i of g.sites) {
     const p = s.plots[i];
-    if (p.until) continue;
+    if (p.until || g.sleep.has(i)) continue;
     const id = p.building,
       rank = p.rank || 1;
 
@@ -309,6 +348,7 @@ export function forecastPower(s, grid, mask) {
   const g = {
     ...totals(),
     sites: grid.sites,
+    sleep: grid.sleep,
     lines: { c: mask },
     c: components(mask),
     faults: new Map(),
@@ -346,6 +386,7 @@ export function updatePower(s, now = gameNow(), force = false) {
   };
   g.sky = sky;
   g.now = now;
+  scheduleIrrigation(s, g, c);
   solveElectric(s, g, sky, dt, now);
   solveWater(s, g, c, dt, false);
   recordUsage(s, g, dt);
@@ -358,32 +399,15 @@ function solveWater(s, g, c, dt, preview) {
   const active = [];
   const sources = [];
   g.limit = reach(s);
-  g.paused = new Map();
-  let dry;
+
   for (const i of c.sites) {
     if (s.plots[i].until) continue;
-    active.push(i);
     const p = s.plots[i],
       id = p.building,
       rank = p.rank || 1;
     if (!flow[id] && ![2, 8, PUMP, RAIN, TOWER, FILTER].includes(id)) continue;
-    if (id === 9 || id === 10) {
-      let reason;
-      if (!scheduled(p, sky.hour))
-        reason = p.hours === 3 ? "Irrigation off" : "Outside watering hours";
-      else if (p.hours >= 4) {
-        if (sky.wet) reason = "Rain is watering this area";
-        else {
-          dry ??= c.dry = dryMap(s, now, c.dry);
-          if (!dryInRange(dry, i, p)) reason = "Waiting for dry crops or trees";
-        }
-      }
-      if (reason) {
-        g.sleep.add(i);
-        g.paused.set(i, reason);
-        continue;
-      }
-    }
+    if (g.sleep.has(i) || (id === INDUSTRIAL && !g.lit.has(i))) continue;
+    active.push(i);
     if (flow[id]) g.water.demand += flow[id];
     // Keep available outlets even before the player lays their first pipe.
     const pumpReady = id === PUMP && g.lit.has(i) && riverside(i);
@@ -476,7 +500,8 @@ export function forecastNetwork(s, grid, layer, mask) {
     c: layer === "c" ? components(mask) : grid.c,
     w: c.w,
     faults: new Map(),
-    sleep: new Set(),
+    // Underground edits do not change which fields are dry.
+    sleep: grid.sleep,
     treated: new Set(),
     sky: grid.sky,
     now: grid.now,

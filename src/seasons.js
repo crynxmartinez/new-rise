@@ -8,7 +8,7 @@ export const unlocks = [
   "Underground utilities · wind generator · river pump · sprinklers · ducks · corn · apple and lemon trees",
   "Solar arrays · batteries · water towers · goats · dairy · bakery · feed mill · peach trees",
   "Rabbits · farmhands · zones · cottages · Seed Depot · preserves · rice & chili · cherry trees",
-  "Pigs · managed orchards · fishing · blueberry & lavender · pear trees",
+  "Pigs · industrial sprinklers · managed orchards · fishing · blueberry & lavender · pear trees",
   "Bees · loom · sawmill · workshop · cotton & sugarcane · orange trees",
   "Horses · roadside stall",
   "Greenhouse · rare livestock",

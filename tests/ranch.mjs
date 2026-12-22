@@ -43,10 +43,10 @@ try {
   updateValley(s, now);
   for (let id = 3; id < 9; id++) assert.ok(adopt(s, id, false, now - 600000));
   for (const [i, id] of [
-    [4546, 40],
-    [4547, 41],
-    [4548, 42],
-    [4549, 43],
+    [4542, 40],
+    [4544, 41],
+    [4546, 42],
+    [4548, 43],
     [4550, 44],
   ])
     assert.equal(construct(s, i, id, false, now), "");
@@ -100,8 +100,12 @@ try {
   await p.locator("dialog[open]").screenshot({ path: "tests/new-species.png" });
   await act("adoptPet:8");
   await p.click("#close");
-  await p.waitForTimeout(8000);
-  const next = await checkpoint(p);
+  // The rancher walks to the nest, and a queued job can finish first.
+  let next = await checkpoint(p);
+  for (let n = 0; n < 45 && !next.animals[0].nest; n++) {
+    await p.waitForTimeout(1000);
+    next = await checkpoint(p);
+  }
   assert.equal(next.animals.length, 12);
   assert.ok(next.animals[0].nest, next.valley.workers[3].note);
   await p.reload();

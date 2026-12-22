@@ -1,3 +1,4 @@
+import { planConnection } from "./gridplanner.js";
 import { townTabs, townPage, townEdit } from "./townpanel.js";
 
 import { power as utilityGrid } from "./grid.js";
@@ -319,6 +320,7 @@ export function farmManager(state, ui, commit) {
       .getElementById("utilities")
       .setAttribute("aria-pressed", String(m.tab === "power"));
     if (m.tab !== "power") {
+      delete m.routing;
       delete m.pending;
       delete m.preview;
       delete m.art;
@@ -538,6 +540,40 @@ export function farmManager(state, ui, commit) {
         first.focus({ preventScroll: true });
         body.scrollTop = body.scrollHeight;
         body.querySelector(".connectHead").scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if (m.routing && actionGrid.startsWith("smart:")) return;
+      delete m.routing;
+      if (actionGrid.startsWith("smart:")) {
+        const layer = actionGrid.split(":")[1],
+          site = m.site,
+          zone = m.district,
+          grid = utilityGrid(s);
+        const request = (m.routing = {});
+        delete m.notice;
+        render();
+        planConnection(s, grid, layer, site, zone).then((q) => {
+          if (!m || m.routing !== request) return;
+          delete m.routing;
+          if (
+            !q ||
+            m.tab !== "power" ||
+            m.site !== site ||
+            m.pending ||
+            m.district !== zone
+          )
+            return;
+          const current = utilityGrid(s);
+          if (current.lines !== grid.lines || current.visual !== grid.visual)
+            m.notice = "Network changed. Try Smart connect again.";
+          else if (q.error) m.notice = q.error;
+          else {
+            m.pending = q;
+            m.layerFilter = layer;
+          }
+          body.scrollTop = 0;
+          render();
+        });
         return;
       }
       const saved = gridAction(state, m, ui, actionGrid);
@@ -798,6 +834,7 @@ export function farmManager(state, ui, commit) {
     inspect(i) {
       if (m.tab === "power") {
         if (m.pending) return;
+        delete m.routing;
         if (m.trace) delete m.layerFilter;
         delete m.trace;
         delete m.route;

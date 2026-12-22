@@ -50,9 +50,23 @@ import {
 } from "./land.js";
 import { ground, lot, tiles } from "./world.js";
 export const SIZE = tiles;
+// View-only journals, bounded by the tile count. Created lazily on first draw.
+const edits = new WeakMap();
+export function plotEdits(game) {
+  if (!edits.has(game)) edits.set(game, { fields: new Set(), mini: new Set() });
+  return edits.get(game);
+}
 const revisions = new WeakMap();
 export const mapRevision = (game) => revisions.get(game) ?? 0;
-export function setPlot(game, i, plot) {
+// Plowing open grass changes the minimap and crop layer, while distant
+// scenery stays the same. Removals can start regrowth and must invalidate it.
+const sceneryRevisions = new WeakMap();
+export const sceneryRevision = (game) => sceneryRevisions.get(game) ?? 0;
+function mapChanged(game, plowing = false) {
+  revisions.set(game, mapRevision(game) + 1);
+  if (!plowing) sceneryRevisions.set(game, sceneryRevision(game) + 1);
+}
+export function setPlot(game, i, plot, plowing = false) {
   const previous = game.plots[i];
   const structureChanged =
     previous?.building !== plot?.building ||
@@ -60,8 +74,10 @@ export function setPlot(game, i, plot) {
     previous?.item !== plot?.item ||
     previous?.gate !== plot?.gate;
   if (!!previous !== !!plot || structureChanged)
-    revisions.set(game, mapRevision(game) + 1);
+    mapChanged(game, plowing && !structureChanged);
   if (structureChanged) routesChanged(game);
+  if (!!previous !== !!plot) edits.get(game)?.mini.add(i);
+  edits.get(game)?.fields.add(i);
   game.plots[i] = plot;
   updateSpot(game, i, plot);
   if (appliance(previous) || appliance(plot)) siteChanged(game, i);
@@ -633,9 +649,10 @@ export function needsWater(p, now = gameNow()) {
     false
   );
 }
-export function waterPlot(p, now) {
+export function waterPlot(p, now, game, i) {
   if (!needsWater(p, now)) return false;
   if (p.dry) {
+    edits.get(game)?.fields.add(i);
     delete p.dry;
     p.planted = now;
   }
@@ -699,7 +716,9 @@ export function tend(s, i, tool, seed, now = gameNow()) {
   if (i === s.mailbox) return "Move the mailbox first";
   const p = s.plots[i];
   if (tool === "water")
-    return waterPlot(p, now) ? "" : "Choose dry crops or a growing fruit tree";
+    return waterPlot(p, now, s, i)
+      ? ""
+      : "Choose dry crops or a growing fruit tree";
   if (tool === "harvest" && (treeFor(p) || p?.building === 15))
     return pickFruit(s, i, now) ? "" : "Fruit isn't ripe yet";
   if (p?.building !== undefined || p?.wing !== undefined)
@@ -722,18 +741,20 @@ export function tend(s, i, tool, seed, now = gameNow()) {
     if (s.coins < PLOW_COST) return "Not enough gold to plow";
     s.coins -= PLOW_COST;
     if (s.restored) delete s.restored[i];
-    setPlot(s, i, {});
+    setPlot(s, i, {}, true);
   } else if (tool === "plant") {
     if (!p) return "Plow this tile first";
     if (p.id !== undefined) return "Already planted";
     if (!crops[seed] || crops[seed].level > s.level || !s.seeds[seed])
       return "Choose an available seed";
     s.seeds[seed]--;
+    edits.get(s)?.fields.add(i);
     s.plots[i] = planting(s, i, seed, now);
   } else if (tool === "harvest") {
     if (p?.id === undefined) return "Choose a ripe crop";
     if (p.dry) return "Water this crop to start growing";
     if (remaining(p, now)) return "Ready in " + remaining(p, now) + "s";
+    edits.get(s)?.fields.add(i);
     s.valley.harvests = (s.valley.harvests || 0) + 1;
     s.produce[p.id] += watered(s, i, true) ? 2 : 1;
     s.plots[i] =
@@ -1103,7 +1124,7 @@ export function maintainLand(s, a, b, protect, now = gameNow()) {
       changed++;
     }
   if (changed) {
-    revisions.set(s, mapRevision(s) + 1);
+    mapChanged(s);
     routesChanged(s);
   }
   return changed;

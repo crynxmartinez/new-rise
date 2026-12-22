@@ -87,8 +87,8 @@ test("trees and rocks regenerate only on open land and only inside property can 
 test("well automatically waters new crops in range, structures refund materials", () => {
   const s = fresh(),
     well = index(46, 46),
-    near = index(48, 46),
-    far = index(49, 46);
+    near = index(47, 46),
+    far = index(48, 46);
   assert.ok(construct(s, well, 2));
   s.materials = [2, 3];
   assert.equal(construct(s, well, 2), "");

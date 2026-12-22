@@ -1,3 +1,4 @@
+import { INDUSTRIAL } from "./sites.js";
 import { pipeLimit } from "./lines.js";
 export const retrofits = [
   {
@@ -64,8 +65,25 @@ export function dryMap(s, now, buffer = new Uint16Array(101 * 101)) {
   }
   return buffer;
 }
+export function radius(p) {
+  const level = p.rank || 1;
+  switch (p.building) {
+    case 2:
+      return level;
+    case 9:
+      return 1;
+    case 10:
+      return level + 2;
+    case INDUSTRIAL:
+      return level + 4;
+    case 20:
+      return level + 1;
+    default:
+      return 0;
+  }
+}
 export function dryInRange(map, i, p) {
-  const r = p.building === 9 ? 1 : (p.rank || 1) + 1,
+  const r = radius(p),
     x = i % 100,
     y = Math.floor(i / 100);
   const left = Math.max(0, x - r),

@@ -81,7 +81,7 @@ try {
   // Exercise the renderer without writing a test pattern to the farm.
   const checks = await page.evaluate(async () => {
     const { paint, miniMap } = await import("/src/paint.js");
-    const { fresh, index, setPlot } = await import("/src/farm.js");
+    const { fresh, index, setPlot, tend } = await import("/src/farm.js");
     const { calendar } = await import("/src/seasons.js");
     const { gameNow } = await import("/src/clock.js");
     const { ground } = await import("/src/world.js");
@@ -161,7 +161,7 @@ try {
     setPlot(game, tile, { id: 1, planted: now });
     const after = snapshot();
     const green = draw(0);
-    game.plots[tile].planted = now - 100000;
+    setPlot(game, tile, { id: 1, planted: now - 100000 });
     const ripe = draw(0);
     const stableMini = after === snapshot();
     const queued = (game.valley.workers[0] = { queue: [{ i: tile }] });
@@ -225,7 +225,27 @@ try {
     draw(50);
     const invalidatedPlot = !layer.valid;
     draw(60);
+    state.camera = { ...origin, z: 0.15 };
+    draw(70);
+    const worldKey = layer.key;
+    state.camera.x += 180;
+    state.camera.z = 0.21;
+    draw(80);
+    const reusedWorld = worldKey === layer.key && layer.valid;
+    const open = game.plots.findIndex(
+      (p, i) => !p && !tend(game, i, "plow", 0, now),
+    );
+    draw(90);
+    const plowReused = open >= 0 && layer.key === worldKey;
+    setPlot(game, open, { building: 2 });
+    draw(100);
+    const replacedWorld = layer.key !== worldKey;
+    // The boot sampling rectangle is centered on the walker at 2x.
+    state.camera = { ...origin, z: 2 };
     return {
+      reusedWorld,
+      plowReused,
+      replacedWorld,
       weatherBatches: weatherPasses === 48,
       reused,
       invalidated,

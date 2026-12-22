@@ -16,7 +16,7 @@ export const extra = [
     2,
     2,
     2,
-    "Uses 4 L/min from an underground pipe. Waters nearby crops and trees.",
+    "Waters a 7×7 area at level 1. Needs 4 L/min by pipe from a well, tank or pump. Supports schedules and smart watering.",
   ],
   ["Bakery", 3, 4, 2, "Bake bread with flour and eggs."],
   ["Dairy", 3, 3, 2, "Turn fresh milk into cheese."],

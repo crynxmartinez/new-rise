@@ -15,7 +15,8 @@ export const GRANARY = 45,
   TOWER = 59,
   RAIN = 60,
   FILTER = 61,
-  BACKUP = 62;
+  BACKUP = 62,
+  INDUSTRIAL = 63;
 export const sites = [
   [
     "Granary",
@@ -94,6 +95,13 @@ export const sites = [
     5,
     5,
     "Automatic backup. Burns one timber for 60 seconds at 12 kW.",
+  ],
+  [
+    "Industrial sprinkler",
+    5,
+    8,
+    6,
+    "Waters an 11×11 area at level 1. Connect 3 kW and 10 L/min. Supports schedules and smart watering.",
   ],
 ].map(([name, level, wood, stone, description]) => ({
   name,

@@ -1680,6 +1680,7 @@ function loop(time) {
   badge.hidden = c.z < 0.43 || !!state.tool;
   badge.style.left = w / 2 + (barn.x - c.x) * c.z + "px";
   badge.style.top = h / 2 + (barn.y - c.y - 220) * c.z + "px";
+  state.warming = warmFrames < 18;
   state.managingZones = modal.open && modal.dataset.view === "zones";
   const preview = modal.open && state.review?.camera;
   paint(

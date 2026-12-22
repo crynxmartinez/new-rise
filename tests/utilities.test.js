@@ -63,6 +63,25 @@ test("drag quotes use either elbow, reject unowned land, protect cash and never 
   assert.equal(lines(s).c[4459], 1);
   assert.ok(valid(s));
 });
+test("a well waters locally and can supply one level-one sprinkler without power", () => {
+  const s = farm([4040, 2], [4046, 10]);
+  assert.ok(watered(s, 4141));
+  assert.equal(watered(s, 4242), false);
+  assert.equal(watered(s, 4243), false);
+  assert.equal(watered(s, 4248), false);
+  lay(s, "pipe", 4040, 4046);
+  assert.ok(watered(s, 4141));
+  assert.equal(watered(s, 4242), false);
+  assert.ok(watered(s, 4248));
+  assert.ok(watered(s, 4349));
+  assert.equal(watered(s, 4350), false);
+  assert.equal(power(s).water.used, 4);
+  assert.equal(power(s).used, 0);
+  lay(s, "cutPipe", 4043);
+  assert.ok(watered(s, 4141));
+  assert.equal(watered(s, 4242), false);
+  assert.equal(watered(s, 4248), false);
+});
 test("an electric pump supplies crops, quests and channel outlets through independent switches", () => {
   let s = utilityFarm(t);
   assert.equal(powered(s, 4759), false);
@@ -380,4 +399,45 @@ test("drawing to an outer building tile warns when the connection dot is still m
   );
   assert.equal(connected.powered, true);
   assert.match(connected.summary, /5 kW/);
+});
+
+test("industrial watering requires both networks, respects schedules and survives reload", () => {
+  let s = farm([4040, 52], [4042, 63], [4044, 8], [4045, 8]);
+  lay(s, "pipe", 4042, 4045);
+  assert.equal(power(s).water.used, 0);
+  assert.equal(watered(s, 4547), false);
+  lay(s, "cable", 4040, 4042);
+  assert.equal(power(s).used, 3);
+  assert.equal(power(s).water.used, 10);
+  assert.ok(watered(s, 4547));
+  assert.equal(watered(s, 4548), false);
+  assert.ok(valid(s));
+  s = unpack(partsOf(s, [], t)).game;
+  assert.ok(watered(s, 4547));
+  s.plots[4042].hours = 3;
+  refreshGrid(s);
+  assert.equal(power(s).used, 0);
+  assert.equal(power(s).water.used, 0);
+  assert.equal(watered(s, 4547), false);
+  s.plots[4042].hours = 4;
+  refreshGrid(s);
+  assert.ok(power(s).sleep.has(4042));
+  setPlot(s, 4547, { id: 0, dry: true, planted: t });
+  refreshGrid(s);
+  assert.ok(watered(s, 4547));
+  lay(s, "cutPipe", 4043);
+  assert.equal(watered(s, 4547), false);
+});
+test("each upgraded waterer extends its coverage one tile on every side", () => {
+  for (const [id, r] of [
+    [2, 2],
+    [10, 4],
+    [63, 6],
+  ]) {
+    const s = farm([4040, 52], [4042, id, { rank: 2 }], [4044, 8], [4045, 8]);
+    if (id !== 2) lay(s, "pipe", 4042, 4045);
+    if (id === 63) lay(s, "cable", 4040, 4042);
+    assert.ok(watered(s, 4042 + 101 * r), "edge of " + id);
+    assert.equal(watered(s, 4042 + 101 * r + 1), false);
+  }
 });

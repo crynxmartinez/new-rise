@@ -61,6 +61,9 @@ try {
   await grid("inspect");
   await grid("help");
   assert.match(await p.innerText(".gridGuide"), /Connect a sprinkler/);
+  assert.match(await p.innerText(".gridGuide"), /without pipes or power/);
+  assert.match(await p.innerText(".gridGuide"), /needs 4 L\/min/);
+  assert.match(await p.innerText(".gridGuide"), /11×11/);
   await grid("help");
   await grid("storage");
   await p.locator('[data-grid-set="reserve"]').selectOption("30");

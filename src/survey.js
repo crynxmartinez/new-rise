@@ -238,7 +238,7 @@ export function survey(state, layer, now, map) {
             map.next[i] ? (p?.gate ? 3 : 0) : walkable(s, i, now) ? 2 : 4,
           );
       } else if (layer === "water") {
-        if ((id === 9 || id === 10) && !supplied(s, i)) mark(i, 2);
+        if ((id === 9 || id === 10 || id === 63) && !supplied(s, i)) mark(i, 2);
         else if (needsWater(p, now)) mark(i, 1);
         else if (watered(s, i)) mark(i, 3);
         else if (p?.watered) mark(i, 0);

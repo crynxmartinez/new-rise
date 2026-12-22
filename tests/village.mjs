@@ -104,6 +104,7 @@ try {
   }
   assert.equal((await checkpoint(page)).valley.workers[0].home, 5246);
   await tile(5246);
+  await cmd("residence:building");
   await cmd("porch");
   assert.equal((await checkpoint(page)).plots[5246].rank, 2);
   await click("close");
@@ -117,8 +118,9 @@ try {
   await page.locator('[data-do="design:32"]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: "tests/village-garden.png" });
   await cmd("design:28");
-  await tile(5247);
-  assert.equal((await checkpoint(page)).plots[5247].building, 28);
+  // The two-tile cottage occupies 5246 and 5247. Reuse the cleared garden plot.
+  await tile(5346);
+  assert.equal((await checkpoint(page)).plots[5346].building, 28);
   await page.setViewportSize({ width: 390, height: 844 });
   await click("social");
   await page.screenshot({ path: "tests/village-mobile.png" });

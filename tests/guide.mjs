@@ -45,6 +45,7 @@ try {
   const farm = fresh(Date.now());
   setPlot(farm, 4546, { building: 3 });
   setPlot(farm, 4547, { building: 11 });
+  setPlot(farm, 4548, { building: 63 });
   farm.valley.stock[0] = 0;
   farm.goods[0] = 0;
   await page.addInitScript((data) => {
@@ -55,6 +56,17 @@ try {
   await click("home");
   await act("upgrade");
   await shot("barn");
+  await click("openGuide");
+  await page.fill("#farmSearch", "industrial sprinkler");
+  await act("guideBuild:63");
+  assert.match(await page.locator(".chosen-plan").innerText(), /Barn Lv. 5/);
+  await click("returnPage");
+  await act("manageSite:4548");
+  await shot("industrial");
+  assert.match(await page.innerText(".service"), /11 × 11/);
+  assert.match(await page.innerText("#body"), /13 × 13/);
+  await act("improve");
+  await page.getByText("Upgrading", { exact: true }).first().waitFor();
   await click("openGuide");
   await page.fill("#farmSearch", "bakery");
   await act("manageSite:4547");
