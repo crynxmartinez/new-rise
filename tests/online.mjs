@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { fresh, upgrade, upgrades } from "../src/farm.js";
 import { readFarm } from "../src/transfer.js";
 
 let url = process.env.NEW_RISE_ONLINE_URL;
@@ -80,6 +81,49 @@ try {
   assert.equal(await coins(), original);
   await page.reload();
   assert.equal(await coins(), original);
+  // Start a second, isolated farm with an hour still on the clock.
+  const barn = await browser.newPage();
+  barn.setDefaultTimeout(15000);
+  barn.on("pageerror", (e) => errors.push(e.message));
+  const farm = fresh();
+  farm.coins = 10000;
+  farm.materials = [500, 500];
+  assert.ok(upgrade(farm));
+  await barn.addInitScript((save) => {
+    const key = "new-rise.homestead.6";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify(save));
+  }, farm);
+  await barn.goto(url);
+  const checkLevel = async (level) => {
+    await barn
+      .locator("#level")
+      .filter({ hasText: "Barn Lv. " + level + " ·" })
+      .waitFor({ state: "attached" });
+    assert.equal(
+      await barn.textContent("#coins"),
+      await barn.evaluate((n) => n.toLocaleString(), farm.coins),
+    );
+  };
+  await checkLevel(2);
+  await barn.click("#home");
+  await barn.click('[data-do="upgrade"]');
+  const build = barn.locator('[data-do="build"]');
+  for (let level = 2; level < upgrades.length; level++) {
+    assert.match(await build.innerText(), /Instant/);
+    await build.click();
+    farm.coins -= upgrades[level].coins;
+    await checkLevel(level + 1);
+  }
+  assert.equal(await build.count(), 0);
+  assert.ok(
+    await barn.evaluate(async () => (await import("/src/main.js")).saveFarm()),
+  );
+  await barn.reload();
+  await checkLevel(9);
+  console.log(
+    "Paid barn timer completed once, instant upgrades through level 9 persisted after reload.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Opera GX passed hosted purchase, 24 saves, reload, export and import",
