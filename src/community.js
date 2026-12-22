@@ -1,3 +1,4 @@
+import { credit } from "./reserves.js";
 import { trees } from "./orchard.js";
 import {
   neighbors,
@@ -349,7 +350,7 @@ export function community(
         if (c.friends[0] && s.produce[2] >= 2 && v.stock[0]) {
           s.produce[2] -= 2;
           v.stock[0]--;
-          s.coins += 175;
+          credit(s, 2, 175);
           notice("Pie sold · +175 gold", "favors");
         }
         break;

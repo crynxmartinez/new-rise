@@ -1,3 +1,5 @@
+import { resourcePerk, resourceSite } from "./resourcepanel.js";
+import { credit, claimResources, expedition } from "./reserves.js";
 import {
   groups as district,
   constructionTabs,
@@ -50,6 +52,7 @@ import {
   pickFruit,
   improve,
   sellProduct,
+  sendMiner,
 } from "./valley.js";
 import { depotLevel } from "./operations.js";
 import { schedule, buyChest } from "./merchant.js";
@@ -57,6 +60,7 @@ import { schedule, buyChest } from "./merchant.js";
 import { freightSite, routeStatus } from "./freight.js";
 import { appliance, power } from "./grid.js";
 export const views = [
+  "resources",
   "utilityBuild",
   "villageBuild",
   "zones",
@@ -581,7 +585,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         p.until +
         '" max="1"></progress>'
       );
-    let html = "";
+    let html = resourceSite(s, i, b, row, clock);
     let services = "";
     if (appliance(p)) {
       const grid = power(s),
@@ -841,41 +845,43 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
       );
     if (buildTime(id)) {
       const reach = radius(p);
-      const perk = [2, 10, 63].includes(id)
-        ? "Expands watering to " +
-          (2 * reach + 3) +
-          " × " +
-          (2 * reach + 3) +
-          " tiles." +
-          (id === 2 ? " Also adds 4 L/min of pipe supply." : "")
-        : id >= 45 && id <= 48
-          ? "Increases local storage capacity."
-          : [8, 57, 59, 60].includes(id)
-            ? "Increases water output or storage."
-            : (id >= 52 && id <= 54) || id === 62
-              ? "Increases power generation or storage."
-              : id === SEED_DEPOT
-                ? "Unlock one more planting of seed reserves per field."
-                : r
-                  ? "Adds a queue slot and speeds up production."
-                  : shelter(id)
-                    ? "Adds 2 animal spaces and boosts production here by 25%."
-                    : id === 6
-                      ? "Holds more feed and attracts animals from farther away."
-                      : id === 7
-                        ? "Attracts animals from farther away."
-                        : id === 15
-                          ? "Harvest one more apple each cycle."
-                          : id === 19
-                            ? "Stock three more items per load."
-                            : id === COTTAGE ||
-                                id === 23 ||
-                                id === 24 ||
-                                id === 25 ||
-                                id === 26 ||
-                                id >= 28
-                              ? ""
-                              : "Increases water coverage by one tile.";
+      const perk =
+        resourcePerk(id) ||
+        ([2, 10, 63].includes(id)
+          ? "Expands watering to " +
+            (2 * reach + 3) +
+            " × " +
+            (2 * reach + 3) +
+            " tiles." +
+            (id === 2 ? " Also adds 4 L/min of pipe supply." : "")
+          : id >= 45 && id <= 48
+            ? "Increases local storage capacity."
+            : [8, 57, 59, 60].includes(id)
+              ? "Increases water output or storage."
+              : (id >= 52 && id <= 54) || id === 62
+                ? "Increases power generation or storage."
+                : id === SEED_DEPOT
+                  ? "Unlock one more planting of seed reserves per field."
+                  : r
+                    ? "Adds a queue slot and speeds up production."
+                    : shelter(id)
+                      ? "Adds 2 animal spaces and boosts production here by 25%."
+                      : id === 6
+                        ? "Holds more feed and attracts animals from farther away."
+                        : id === 7
+                          ? "Attracts animals from farther away."
+                          : id === 15
+                            ? "Harvest one more apple each cycle."
+                            : id === 19
+                              ? "Stock three more items per load."
+                              : id === COTTAGE ||
+                                  id === 23 ||
+                                  id === 24 ||
+                                  id === 25 ||
+                                  id === 26 ||
+                                  id >= 28
+                                ? ""
+                                : "Increases water coverage by one tile.");
       html +=
         '<h2 class="site-upgrades" tabindex="-1">' +
         (perk ? "Building & upgrades" : "Appearance") +
@@ -919,20 +925,22 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           "Repaint · " + colors[(p.color || 0) % 4],
           "paint:" + (((p.color || 0) + 1) % 4),
         ) +
-          (!perk
-            ? ""
-            : lv < maxLevel(id)
-              ? plan
-                ? b("Preview · " + cost, "previewUpgrade", false, true)
-                : b(
-                    "Upgrade to Lv. " + (lv + 1) + " · " + cost,
-                    "improve",
-                    !!p.finish ||
-                      !!p.queue?.length ||
-                      !!p.listing ||
-                      (!v.stock[8] && s.coins < upgradeCost(p)),
-                  )
-              : "Max level"),
+          (expedition(s, i)
+            ? "Wait for the miner before upgrading."
+            : !perk
+              ? ""
+              : lv < maxLevel(id)
+                ? plan
+                  ? b("Preview · " + cost, "previewUpgrade", false, true)
+                  : b(
+                      "Upgrade to Lv. " + (lv + 1) + " · " + cost,
+                      "improve",
+                      !!p.finish ||
+                        !!p.queue?.length ||
+                        !!p.listing ||
+                        (!v.stock[8] && s.coins < upgradeCost(p)),
+                    )
+                : "Max level"),
       );
     }
     return html;
@@ -963,6 +971,24 @@ export function interact(
     open(view);
   };
   switch (cmd) {
+    case "mineTrip":
+      if (sendMiner(s, n, site, q === "repeat")) back();
+      else say("Check the miner’s queue and gold storage");
+      return true;
+    case "stopTrip": {
+      const active = expedition(s, site);
+      if (active) {
+        active.job.repeat = false;
+        back();
+      }
+      return true;
+    }
+    case "collectOverflow": {
+      const claimed = claimResources(s);
+      back();
+      say(claimed + " claimed");
+      return true;
+    }
     case "townSite":
       state.showTown(i, site);
       return true;
@@ -1120,14 +1146,15 @@ export function interact(
       back();
       break;
     case "product":
-      sellProduct(s, n, +q);
+      if (!sellProduct(s, n, +q))
+        say("Check stock and gold capacity in the barn");
       back();
       break;
     case "contract": {
       const id = n % 5;
       if (n === calendar(s).day && v.contract !== n && s.produce[id] >= 4) {
         s.produce[id] -= 4;
-        s.coins += crops[id].price * 8;
+        credit(s, 2, crops[id].price * 8);
         v.contract = n;
       }
       back();
@@ -1147,7 +1174,7 @@ export function interact(
         s.goods[n % 3] >= 2
       ) {
         s.goods[n % 3] -= 2;
-        s.coins += species[n % 3].price * 4;
+        credit(s, 2, species[n % 3].price * 4);
         v.premium = n;
       }
       back();

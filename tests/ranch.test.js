@@ -36,7 +36,7 @@ const t = 1800000000000;
 function farm() {
   const s = fresh(t);
   s.level = 9;
-  s.coins = 20000;
+  s.coins = 4000;
   s.materials = [200, 200];
   s.produce[1] = 50;
   for (let y = 38; y < 60; y++)

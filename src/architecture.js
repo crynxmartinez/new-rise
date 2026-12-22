@@ -1,3 +1,4 @@
+import { GOLD_MINE, STONE_MINE, BANK, STONE_YARD, LOG_YARD } from "./sites.js";
 import { animalArt } from "./animalart.js";
 import { model, oval } from "./models.js";
 import { offset } from "./world.js";
@@ -45,6 +46,7 @@ const colors = {
   51: 1,
   55: 0,
   58: 1,
+  [BANK]: 2,
 };
 export function buildingOrigin(parts) {
   const { left, right, top, bottom } = boundsOf(parts);
@@ -87,6 +89,102 @@ export function drawEstate(g, id, { w, d, tier, wall, peak }) {
     [-w / 2 + 0.3, d / 2 + 0.08, 0],
   );
   box(-w / 2 + 0.025, -d / 2 + 0.025, 0, w - 0.05, d - 0.05, 0.12, stone);
+  if (id === GOLD_MINE || id === STONE_MINE) {
+    const ore = id === GOLD_MINE ? brass : cream;
+    const rock = ["#939299", "#706e7a", "#504f5c"];
+    const portal = side - 0.63;
+    // Sloped rock faces behind a braced tunnel and short haul track.
+    for (let n = 0; n < w * 2; n++) {
+      const x = -half + (n * half) / w,
+        span = half / w,
+        z = wall + 0.54 - Math.abs(x + span / 2) * 0.52 + (n % 2) * 0.14;
+      const y = portal + (n === 0 || n === w * 2 - 1 ? 0.25 : 0);
+      box(x, -side, 0.12, span, y + side, 0.5, rock);
+      face(
+        rock[0],
+        [x, -side, 0.62],
+        [x + span, -side, 0.62],
+        [x + span - 0.05, y - 0.33, z],
+        [x + 0.05, y - 0.33, z + 0.12],
+      );
+      face(
+        rock[1],
+        [x, y, 0.62],
+        [x + span, y, 0.62],
+        [x + span - 0.05, y - 0.33, z],
+        [x + 0.05, y - 0.33, z + 0.12],
+      );
+      face(
+        rock[2],
+        [x + span, y, 0.62],
+        [x + span, -side, 0.62],
+        [x + span - 0.05, y - 0.33, z],
+      );
+      box(x + 0.07, y - 0.29, z - 0.18, 0.14, 0.14, 0.12, ore);
+    }
+    box(-0.44, portal, 0.12, 0.88, 0.04, 0.92, [
+      "#342627",
+      "#251f26",
+      "#453434",
+    ]);
+    for (const x of [-0.49, 0.36]) box(x, portal, 0.12, 0.13, 0.14, 0.97, oak);
+    box(-0.58, portal - 0.03, 1.02, 1.16, 0.22, 0.15, oak);
+    box(-0.19, portal + 0.19, 1.04, 0.38, 0.03, 0.13, ore);
+    for (const x of [-0.2, 0.16])
+      box(x, portal + 0.03, 0.12, 0.045, 0.65, 0.04, rock);
+    for (const x of [-0.2, 0.13])
+      box(x, portal + 0.43, 0.15, 0.1, 0.13, 0.13, rock);
+    box(-0.26, portal + 0.24, 0.25, 0.52, 0.35, 0.24, oak);
+    for (const x of [-0.18, -0.03, 0.1])
+      box(x, portal + 0.3, 0.49, 0.13, 0.18, x === -0.03 ? 0.2 : 0.12, ore);
+    return;
+  }
+  if (id === LOG_YARD || id === STONE_YARD) {
+    const logs = id === LOG_YARD;
+    for (let x = 0; x < w; x++)
+      for (let y = 0; y < d; y++) {
+        const u = x - w / 2 + 0.09,
+          v = y - d / 2 + 0.1;
+        for (let n = 0; n < 3 + tier; n++) {
+          if (logs) {
+            box(
+              u,
+              v + n * 0.055,
+              0.12 + n * 0.19,
+              0.84,
+              0.8 - n * 0.11,
+              0.18,
+              oak,
+            );
+            for (let j = 0; j < 4 - n * 0.5; j++)
+              box(
+                u + 0.84,
+                v + 0.03 + n * 0.055 + j * 0.18,
+                0.14 + n * 0.19,
+                0.015,
+                0.135,
+                0.135,
+                cream,
+              );
+          } else
+            for (let k = 0; k < 2; k++)
+              box(
+                u + k * 0.43,
+                v,
+                0.12 + n * 0.205,
+                0.405,
+                0.81,
+                0.19,
+                n % 2 ? stone : ["#bec5cb", "#8896a2", "#596774"],
+              );
+        }
+      }
+    for (const x of [-half, half - 0.09])
+      for (const y of [-side, side])
+        box(x, y, 0.12, 0.1, 0.09, 0.74 + tier * 0.19, oak);
+    box(-half, side + 0.04, 0.33, 2 * half, 0.05, 0.1, oak);
+    return;
+  }
   if (id === 53) {
     for (let n = 0; n < w; n++)
       for (let k = 0; k < d; k++) {
@@ -349,6 +447,23 @@ export function drawEstate(g, id, { w, d, tier, wall, peak }) {
       for (const x of [a + 0.07, b - 0.12])
         box(x, -0.037, h + 0.04, 0.07, 0.074, 0.19, brass);
     }
+  }
+  if (id === BANK) {
+    for (const x of [-half + 0.03, half - 0.17]) {
+      box(x, side + 0.01, 0.12, 0.14, 0.12, wall, cream);
+      for (const z of [0.13, e - 0.16])
+        box(x - 0.03, side, z, 0.2, 0.16, 0.12, brass);
+    }
+    const badge = offset(b + 0.01, 0, e + peak * 0.36);
+    g.save();
+    g.translate(badge.x, badge.y);
+    g.transform(0.55, -0.31, 0, 0.65, 0, 0);
+    oval(g, 0, 0, 21, 21, "#493022");
+    oval(g, 0, 0, 18, 18, "#ffdc64");
+    oval(g, 0, 0, 13, 13, "#dd8e2e");
+    g.fillStyle = "#fff3ae";
+    g.fillRect(-5, -5, 10, 10);
+    g.restore();
   }
   if (stable || (recipes[id] && id !== 3)) {
     const badge = offset(b + 0.005, 0, e + peak * 0.36);

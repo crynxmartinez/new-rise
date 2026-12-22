@@ -96,7 +96,7 @@ export function productIcon(g, id) {
 }
 // Slow wind-up, quick downstroke, then chip fragments at the point of impact.
 function strike(g, action, phase, lift, sleeve) {
-  const mine = action === "Mine",
+  const mine = action === "Mine" || action === "Prospect",
     chop = action === "Chop";
   const angle = -1.73 * lift + (chop ? 0.27 : mine ? -0.06 : -0.25);
   const x = 14 - 7 * lift,

@@ -1,3 +1,4 @@
+import { room } from "./reserves.js";
 import {
   animalName,
   species,
@@ -68,6 +69,7 @@ export function rehomeBlock(s, id, now) {
     )
   )
     return "Finish assigned care first.";
+  if (room(s, 2) < priceFor(a)) return "Make room for gold or build a bank.";
   return "";
 }
 export const priceFor = (a) => Math.floor(species[a.kind].cost * 0.4);
@@ -75,6 +77,7 @@ export function rehome(state, id, now = gameNow()) {
   const s = state.game;
   if (rehomeBlock(s, id, now) || state.carry === id) return false;
   const a = s.animals[id];
+
   s.nextAnimal ??= s.animals.length;
   // Runtime slots are dense for pathfinding. Pedigrees keep immutable IDs.
   s.animals.forEach((x, n) => {

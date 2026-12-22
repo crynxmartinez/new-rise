@@ -1,3 +1,4 @@
+import { credit } from "./reserves.js";
 import {
   GRANARY,
   WAREHOUSE,
@@ -80,7 +81,8 @@ function available(s, i, key, reserve = 0) {
 function change(s, i, key, amount) {
   if (i === BARN) {
     const [items, n] = inventory(s, key);
-    items[n] += amount;
+    if (items === s.materials && amount > 0) credit(s, +n, amount);
+    else items[n] += amount;
     return;
   }
   const p = s.plots[i];

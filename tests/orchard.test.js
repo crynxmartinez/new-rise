@@ -39,7 +39,7 @@ const t = 1700000000000,
 function farm() {
   const s = fresh(t);
   s.level = 6;
-  s.coins = 9999;
+  s.coins = 4000;
   s.valley.workerTime = t;
   return s;
 }

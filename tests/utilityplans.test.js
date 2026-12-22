@@ -241,3 +241,24 @@ test("battery percentage follows upgrades and charging without changing the save
   assert.ok(s.plots[4501].charge > 900);
   assert.doesNotMatch(buildingPower(s, 4501), /25%/);
 });
+
+test("pressure tracks the most distant load while each tower and farm total report actual stored litres", () => {
+  const s = farm(
+    [4400, 8],
+    [4404, 10],
+    [4500, 59, { volume: 9000 }],
+    [4600, 59, { volume: 0 }],
+  );
+  lay(s, "pipe", 4400, 4404);
+  const g = power(s);
+  assert.equal(g.water.furthest, 4);
+  const html = gridPage(s, {});
+  assert.match(html, /Lowest pressure · 4 more tiles.*50%/);
+  assert.match(html, /All towers · 150 \/ 600 L.*25%/);
+  assert.match(buildingPower(s, 4500), /This tower · 150 \/ 300 L.*50%/);
+  assert.match(
+    gridPage(s, { site: 4402 }),
+    /Pressure left · 6 more tiles.*75%/,
+  );
+  assert.match(gridPage(s, { site: 4600 }), /This tower · 0 \/ 300 L.*0%/);
+});

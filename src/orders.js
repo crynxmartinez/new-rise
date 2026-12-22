@@ -1,3 +1,4 @@
+import { credit } from "./reserves.js";
 import { crops } from "./farm.js";
 const neighbors = [
   "Mira’s Kitchen",
@@ -46,8 +47,8 @@ export function completeOrder(s, slot, number, skip = false) {
   if (!skip) {
     if (!request.ready) return null;
     for (const { id, quantity } of request.goods) s.produce[id] -= quantity;
-    s.coins += request.gold;
-    if ((s.xp % 50) + request.xp >= 50) s.coins += 25;
+    credit(s, 2, request.gold);
+    if ((s.xp % 50) + request.xp >= 50) credit(s, 2, 25);
     s.xp += request.xp;
     s.delivered++;
   }

@@ -1,3 +1,4 @@
+import { credit } from "./reserves.js";
 import { farmFacilities, held } from "./village.js";
 import { ready } from "./catalog.js";
 import { calendar, DAY } from "./seasons.js";
@@ -153,7 +154,7 @@ export function deliverTrade(s, i, now) {
   const income = Math.floor(
     gold * (learned(s, 6) ? 1.2 : 1) * (1 + 0.05 * (villageLevel(s) - 1)),
   );
-  s.coins += income;
+  credit(s, 2, income);
   const t = town(s);
   t.reputation = (t.reputation || 0) + 2;
   t.exports = (t.exports || 0) + 1;

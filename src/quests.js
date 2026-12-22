@@ -1,3 +1,4 @@
+import { credit } from "./reserves.js";
 import { power, automated } from "./grid.js";
 import { gameNow } from "./clock.js";
 import { upgrades } from "./farm.js";
@@ -481,7 +482,7 @@ export function claimChapter(s) {
   const q = questProgress(s);
   if (q.claimed || q.completed !== q.rows.length) return 0;
   s.valley.quest.claimed = true;
-  s.coins += q.reward;
+  credit(s, 2, q.reward);
   return q.reward;
 }
 

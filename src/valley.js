@@ -1,3 +1,12 @@
+import {
+  credit,
+  room,
+  expedition,
+  goldYield,
+  extractStone,
+  goldJob,
+} from "./reserves.js";
+import { STONE_MINE, GOLD_MINE } from "./sites.js";
 import { maxLevel } from "./footprints.js";
 import { automated, cleanWater, updatePower } from "./grid.js";
 import { instantBarn } from "./testing.js";
@@ -124,7 +133,10 @@ export function enqueue(s, i, now = gameNow()) {
 export function cancelBatch(s, i) {
   const p = s.plots[i];
   if (p?.route || !p?.queue?.length) return false;
-  for (const [key, n, q] of recipeFor(p)[3]) bag(s, key)[n] += q;
+  for (const [key, n, q] of recipeFor(p)[3]) {
+    if (key === "materials") credit(s, n, q);
+    else bag(s, key)[n] += q;
+  }
   p.queue.pop();
   return true;
 }
@@ -143,6 +155,7 @@ export function startProject(s, site, now = gameNow()) {
     const p = s.plots[home];
     p.started = now;
     p.until = now + buildTime(id) * 1000;
+    if (id === STONE_MINE) p.nextStone = p.until + 60000;
     if (shelter(id)) {
       for (const a of s.animals) if (a.home === home) delete a.home;
       invalidateYards(s);
@@ -175,7 +188,7 @@ export function canUpgrade(p) {
 }
 export function improve(s, i, now = gameNow(), direction) {
   const p = s.plots[i];
-  if (!canUpgrade(p)) return false;
+  if (!canUpgrade(p) || expedition(s, i)) return false;
   const plan = expansionPlan(s, i, now, direction);
   if (plan?.blocked || (direction !== undefined && !plan?.selected))
     return false;
@@ -185,6 +198,7 @@ export function improve(s, i, now = gameNow(), direction) {
   p.started = now;
   p.until = now + Math.min(rank(p), 4) * 15000;
   p.upgrading = true;
+  if (p.building === STONE_MINE) p.nextStone = p.until + 60000;
   occupyWings(s, i, plan?.wings);
   waterChanged(s, p);
   invalidateYards(s);
@@ -197,6 +211,7 @@ export function relocate(s, i, dest) {
     (p.building === undefined && p.item === undefined) ||
     p.until ||
     (p.building === 57 && !nearWater(dest)) ||
+    expedition(s, i) ||
     !fitsMove(s, i, dest)
   )
     return false;
@@ -230,6 +245,7 @@ export function sellProduct(s, n, q, now = gameNow()) {
   )
     return false;
   const revenue = q * price(s, products[n].price, 40 + n, now);
+  if (room(s, 2) < revenue) return false;
   s.coins += revenue;
   s.valley.stock[n] -= q;
   sale(s, 40 + n, q, now, revenue);
@@ -263,8 +279,8 @@ export function explore(s, i, now = gameNow()) {
   if (!wildSite(s, i)) return "Already explored";
   if (!owned(s, i)) return "Expand the farm to reach this site";
   if (sights.get(i).toLowerCase().includes("chest")) {
-    s.coins += 45;
-    s.materials[0] += 3;
+    credit(s, 2, 45);
+    credit(s, 0, 3);
     s.valley.found[i] = 1;
     routesChanged(s);
     return "Treasure · 45 gold and 3 timber";
@@ -413,6 +429,10 @@ export function updateValley(s, now = gameNow()) {
       waterPlot(p, now, s, i)
     )
       v.dirty = true;
+    if (p.building === STONE_MINE) {
+      const made = extractStone(s, p, now);
+      if (made) notify(i, "+" + made + " stone");
+    }
     if (p.auto || p.queue?.length) machines.push(i);
     if (p.queue?.[0] <= now) {
       const [n, , amount] = recipeFor(p);
@@ -427,7 +447,12 @@ export function updateValley(s, now = gameNow()) {
     }
     const l = p.listing;
     if (l && l.next <= now) {
-      const qty = Math.min(l.qty, 1 + Math.floor((now - l.next) / 15000));
+      const qty = Math.min(
+        l.qty,
+        Math.floor(room(s, 2) / l.each),
+        1 + Math.floor((now - l.next) / 15000),
+      );
+      if (!qty) continue;
       s.coins += qty * l.each;
       sale(s, l.n, qty, now, qty * l.each);
       l.next += qty * 15000;
@@ -582,8 +607,39 @@ export function command(s, k, action, i, choice = 0, batch = false) {
   if (w.sorted && !batch) orderJobs(w);
   return true;
 }
+export function sendMiner(s, k, i, repeat = false) {
+  const w = s.valley.workers[k],
+    p = s.plots[i];
+  if (
+    !w ||
+    w.leaving ||
+    workerType(k, w) !== 2 ||
+    w.queue.length >= MAX_ORDERS ||
+    !ready(p) ||
+    p.building !== GOLD_MINE ||
+    expedition(s, i) ||
+    room(s, 2) < goldYield(p) ||
+    w.queue.some(goldJob)
+  )
+    return false;
+  if (w.queue[0]?.auto && !w.queue[0].done) w.queue.shift();
+  w.queue.push({ action: "Prospect", i, choice: i, repeat });
+  delete w.checkAt;
+  return true;
+}
+
 function perform(s, w, job, now) {
   const { i, action, choice } = job;
+  if (action === "Prospect") {
+    const p = s.plots[i];
+    if (!ready(p) || p.building !== GOLD_MINE)
+      return { error: "Mine unavailable" };
+    return { returnGold: goldYield(p), message: "Carrying gold to the barn" };
+  }
+  if (action === "Return gold") {
+    credit(s, 2, job.payout);
+    return { message: "Delivered " + job.payout + " gold" };
+  }
   if (action === "Load" || action === "Unload") return transport(s, w, job);
   if (action === "Break") return takeBreak(s, w, job, now);
   if (action === "Breed" || action === "Welcome")
@@ -708,6 +764,10 @@ function workPose(a, w, job, now) {
     );
     a.x = start.x + (target.x - start.x) * 0.48 * reach;
     a.y = start.y + (target.y + 6 - start.y) * 0.65 * reach;
+    return;
+  }
+  if (job.action === "Prospect") {
+    a.swing = (now % 940) / 940;
     return;
   }
   if (!["Mine", "Chop"].includes(job.action)) return;
@@ -1022,11 +1082,14 @@ export function stepWorkers(
       continue;
     }
     w.note = job.action + " · working";
+    if (job.action === "Prospect" && !job.actAt) changed = true;
     job.actAt ??=
       now +
-      (job.action === "Break"
-        ? 5000
-        : Math.ceil(toolTime(w) / workSpeed(s, w, a.k)));
+      (job.action === "Prospect"
+        ? 15000
+        : job.action === "Break"
+          ? 5000
+          : Math.ceil(toolTime(w) / workSpeed(s, w, a.k)));
     if (animate) workPose(a, w, job, now);
     else a.working = true;
     if (now < job.actAt) continue;
@@ -1037,12 +1100,22 @@ export function stepWorkers(
       a.walking = a.working = false;
       delete w.checkAt;
     }
-    if (result.working) job.done = result.working;
+    if (result.returnGold) {
+      w.queue[0] = {
+        action: "Return gold",
+        i: entrance,
+        choice: job.i,
+        repeat: job.repeat,
+        payout: result.returnGold,
+      };
+    } else if (result.working) job.done = result.working;
     else if (result.wait) {
       job.wait = result.wait;
       delete job.actAt;
     } else {
       finish(result.error);
+      if (job.action === "Return gold" && job.repeat)
+        sendMiner(s, key, job.choice, true);
     }
     w.note =
       result.error ||

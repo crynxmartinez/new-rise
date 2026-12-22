@@ -1,3 +1,11 @@
+import {
+  credit,
+  room,
+  storageChanged,
+  expedition,
+  goldJob,
+} from "./reserves.js";
+import { STONE_MINE } from "./sites.js";
 import { validLines } from "./lines.js";
 import { siteChanged, appliance } from "./grid.js";
 import { validPolicy } from "./policy.js";
@@ -79,6 +87,7 @@ export function setPlot(game, i, plot, plowing = false) {
   if (!!previous !== !!plot) edits.get(game)?.mini.add(i);
   edits.get(game)?.fields.add(i);
   game.plots[i] = plot;
+  if (structureChanged) storageChanged(game, i, plot);
   updateSpot(game, i, plot);
   if (appliance(previous) || appliance(plot)) siteChanged(game, i);
 }
@@ -461,7 +470,17 @@ function validValley(s) {
           (!validShipment(job.shipment) || job.shipment.from !== job.i)) ||
         (job.action === "Break" &&
           (!optionalCount(job.slot) || job.choice < 1 || job.choice > 3)) ||
-        (!professions[workerType(key, w)].tasks.includes(job.action) &&
+        (goldJob(job) &&
+          (workerType(key, w) !== 2 ||
+            !tile(job.choice) ||
+            (job.repeat !== undefined && typeof job.repeat !== "boolean") ||
+            (job.action === "Prospect"
+              ? job.choice !== job.i
+              : job.i !== index(49, 51) ||
+                !count(job.payout) ||
+                job.payout > 30 * maxLevel(64)))) ||
+        (!goldJob(job) &&
+          !professions[workerType(key, w)].tasks.includes(job.action) &&
           job.action !== "Home" &&
           job.action !== "Break") ||
         !count(job.choice) ||
@@ -490,6 +509,8 @@ function validValley(s) {
 }
 function validProject(p) {
   if (
+    (p.nextStone !== undefined &&
+      (p.building !== STONE_MINE || !count(p.nextStone))) ||
     ![p.volume, p.hours, p.priority, p.fuelUntil].every(optionalCount) ||
     p.hours > 6 ||
     p.priority > 3 ||
@@ -595,6 +616,7 @@ export function valid(s) {
     bag(s.seeds, crops.length) &&
     bag(s.produce, crops.length) &&
     bag(s.materials, 2) &&
+    (s.pendingResources === undefined || bag(s.pendingResources, 3)) &&
     bag(s.items, decor.length) &&
     Array.isArray(s.plots) &&
     s.plots.length === SIZE * SIZE &&
@@ -781,6 +803,7 @@ export function trade(s, kind, id, q, now = gameNow()) {
   if (kind === "sell") {
     if (q > s.produce[id]) return false;
     const revenue = price(s, item.price, id, now) * q;
+    if (room(s, 2) < revenue) return false;
     s.coins += revenue;
     sale(s, id, q, now, revenue);
     s.produce[id] -= q;
@@ -791,7 +814,8 @@ export function trade(s, kind, id, q, now = gameNow()) {
       calendar(s, now).season !== item.season
     )
       return false;
-    if (q * item.cost > s.coins) return false;
+    if (q * item.cost > s.coins || (kind === "materials" && q > room(s, id)))
+      return false;
     s.coins -= q * item.cost;
     s[kind][id] += q;
   }
@@ -1139,7 +1163,7 @@ export function finishClearing(s, now = gameNow()) {
     delete s.clearing[key];
     if (id < 0) continue;
     rewards[id] += obstacles[id].yield;
-    s.materials[id] += obstacles[id].yield;
+    credit(s, id, obstacles[id].yield);
     s.regrowth[i] = finish + REGROW;
     routesChanged(s);
     if (s.kept?.[i]) s.kept[i] = 2;
@@ -1205,6 +1229,7 @@ export function placeAnchor(s, i, id, rotated = false, now = gameNow(), wings) {
   const b = buildings[id];
   const kit = starterKit(s);
   const p = { building: id, rotated };
+  if (id === STONE_MINE) p.nextStone = now + 60000;
   if ((id >= 45 && id <= 48) || id === 55) p.route = { target: 12, reserve: 0 };
   if (kit[id] > 0) {
     p.starter = true;
@@ -1224,6 +1249,7 @@ export function canDismantle(s, i) {
   const p = s.plots[i];
   return (
     !!buildings[p?.building] &&
+    !expedition(s, i) &&
     !treeFor(p) &&
     p.finish === undefined &&
     !p.until &&
@@ -1244,8 +1270,8 @@ export function dismantle(s, i) {
     b = buildings[p.building];
   if (p.starter) starterKit(s)[p.building]++;
   else {
-    s.materials[0] += b.wood;
-    s.materials[1] += b.stone;
+    credit(s, 0, b.wood);
+    credit(s, 1, b.stone);
   }
   if (shelter(p.building))
     for (const a of s.animals) if (a.home === i) delete a.home;
@@ -1259,7 +1285,7 @@ export function runMill(s, i, now = gameNow()) {
   const p = s.plots[i];
   if (p?.building !== 3 || p.route || p.until || p.queue?.length) return false;
   if (p.finish !== undefined) {
-    if (p.finish > now) return false;
+    if (p.finish > now || room(s, 2) < MILL_GOLD) return false;
     s.coins += MILL_GOLD;
     delete p.finish;
   } else {

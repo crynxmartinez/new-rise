@@ -16,7 +16,12 @@ export const GRANARY = 45,
   RAIN = 60,
   FILTER = 61,
   BACKUP = 62,
-  INDUSTRIAL = 63;
+  INDUSTRIAL = 63,
+  GOLD_MINE = 64,
+  STONE_MINE = 65,
+  STONE_YARD = 66,
+  LOG_YARD = 67,
+  BANK = 68;
 export const sites = [
   [
     "Granary",
@@ -102,6 +107,41 @@ export const sites = [
     8,
     6,
     "Waters an 11×11 area at level 1. Connect 3 kW and 10 L/min. Supports schedules and smart watering.",
+  ],
+  [
+    "Gold mine",
+    4,
+    12,
+    8,
+    "Send a miner for 30 gold per level. Paid on return to the barn. Choose one trip or repeat.",
+  ],
+  [
+    "Stone mine",
+    2,
+    8,
+    4,
+    "Deposits 2 stone per minute per level. Pauses when your stone storage is full.",
+  ],
+  [
+    "Stone yard",
+    2,
+    5,
+    3,
+    "Adds room for 100 stone per level. Build more yards to combine their capacity.",
+  ],
+  [
+    "Log yard",
+    2,
+    4,
+    3,
+    "Adds room for 100 timber per level. Logs and timber share the same storage.",
+  ],
+  [
+    "Bank",
+    2,
+    8,
+    6,
+    "Adds room for 5,000 gold per level. All banks share one balance.",
   ],
 ].map(([name, level, wood, stone, description]) => ({
   name,

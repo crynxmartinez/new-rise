@@ -1,3 +1,4 @@
+import { room } from "./reserves.js";
 import { SIZE, crops, supplies, trade, decor, penStats } from "./farm.js";
 import { products, recipeFor, workerNames } from "./catalog.js";
 import { held, bagFor, farmFacilities } from "./village.js";
@@ -63,6 +64,8 @@ export function cartQuote(s, cart, now = gameNow()) {
       !availableNow(s, p, now)
     )
       return { error: "Check availability and quantities" };
+    if (kind === "materials" && room(s, +id) < n)
+      return { error: "Not enough storage for " + p.name };
     rows.push({ kind, id: +id, n });
     cost += n * p.cost;
   }
@@ -160,7 +163,11 @@ export function surplus(s, limits, now = gameNow()) {
 }
 export function sellSurplus(s, limits, approved, now = gameNow()) {
   const q = surplus(s, limits, now);
-  if (!q.rows.length || JSON.stringify(q) !== JSON.stringify(approved))
+  if (
+    q.total > room(s, 2) ||
+    !q.rows.length ||
+    JSON.stringify(q) !== JSON.stringify(approved)
+  )
     return false;
   for (const { kind, id, qty } of q.rows) {
     if (kind === "produce") trade(s, "sell", id, qty, now);

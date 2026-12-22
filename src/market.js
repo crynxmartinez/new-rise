@@ -1,3 +1,4 @@
+import { room } from "./reserves.js";
 import {
   availableNow,
   seedQuote,
@@ -392,6 +393,11 @@ export function marketPanel(
       }
       case "sellExtra": {
         if (!approved || !approved.rows.length) return true;
+        if (approved.total > room(s, 2)) {
+          message =
+            "Not enough gold storage. Sell fewer goods or build a bank.";
+          break;
+        }
         const names = approved.rows.map(
           (r) =>
             r.qty +

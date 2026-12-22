@@ -206,6 +206,11 @@ try {
   );
   const sample = utilityFarm();
   sample.level = 5;
+  setPlot(sample, 4556, { building: 59, volume: 9000 });
+  assert.equal(
+    install(sample, quoteLine(sample, "pipe", 4756, 4759, owned), owned),
+    "",
+  );
   setPlot(sample, 4356, { building: 54, charge: 900 });
   for (const [a, b] of [
     [4356, 4359],
@@ -231,8 +236,11 @@ try {
   await battery.click();
   assert.match(await charged.innerText(".powerGauge"), /kW spare/);
   assert.match(await battery.innerText(), /\d+%/);
+  assert.match(await battery.innerText(), /All towers · 150 \/ 300 L/);
+  assert.match(await charged.innerText(".utilityDesk"), /Lowest pressure/);
   for (const selector of [
-    ".batteryLink .supplyTrack",
+    ".batteryLink .chargeGauge:first-child .supplyTrack",
+    ".batteryLink .chargeGauge:nth-child(2) .supplyTrack",
     ".powerGauge .supplyTrack",
     ".netMeter.w .supplyTrack",
   ]) {

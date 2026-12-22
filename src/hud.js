@@ -1,3 +1,5 @@
+import { stockPanel } from "./resourcepanel.js";
+import { limits, room, expedition } from "./reserves.js";
 import { pumpRate, upgraded } from "./utilitytech.js";
 import { utilityIcon } from "./utilityicons.js";
 import { baseSize, foundation, sizeLabel } from "./footprints.js";
@@ -633,6 +635,7 @@ export function hud(state, commit) {
     $("badge").textContent =
       "Lv. " + s.level + (s.barnUntil ? " → " + (s.level + 1) : "");
     $("coins").textContent = s.coins.toLocaleString();
+    $("coins").title = "Gold capacity · " + limits(s)[2].toLocaleString();
     $("stock").textContent =
       total(s.produce) +
       total(s.goods) +
@@ -1314,7 +1317,7 @@ export function hud(state, commit) {
           button("Move", "shift")
         : p.until
           ? button("Farm journal", "almanac")
-          : button("Move", "shift") +
+          : button("Move", "shift", !!expedition(s, state.selected)) +
             (garden(p) ? button("Store", "storeDecor") : "") +
             '<small class="refund">' +
             (p.starter
@@ -1331,7 +1334,10 @@ export function hud(state, commit) {
         ["upgrade", s.barnUntil ? "Upgrading" : "Upgrade"],
       ];
       if (view === "barn") {
-        html = (s.barnUntil ? barnProgress(s) : "") + shelves(s);
+        html =
+          (s.barnUntil ? barnProgress(s) : "") +
+          stockPanel(s, button, row) +
+          shelves(s);
         foot =
           button("Place items", "place") +
           button("Open market", "sell", false, true);
@@ -1565,6 +1571,7 @@ export function hud(state, commit) {
         ["items", "Decor"],
       ];
       const selling = view === "sell";
+      const goldSpace = selling ? room(s, 2) : 0;
       const list =
         view === "materials" ? supplies : view === "items" ? decor : crops;
       html = grid(
@@ -1605,16 +1612,28 @@ export function hud(state, commit) {
               : button(
                   selling ? "Sell 1" : "Buy 1",
                   action + 1,
-                  !selling && s.coins < unitPrice,
+                  selling
+                    ? goldSpace < unitPrice
+                    : s.coins < unitPrice ||
+                        (view === "materials" && !room(s, i)),
                   true,
                 ) +
                 (selling
                   ? have > 1
-                    ? button("All · " + have * unitPrice, action + have)
+                    ? button(
+                        "All · " + have * unitPrice,
+                        action + have,
+                        have * unitPrice > goldSpace,
+                      )
                     : ""
                   : view === "seeds"
                     ? button("Qty…", "seedQuantity:" + i, s.coins < unitPrice)
-                    : button("×5", action + 5, s.coins < unitPrice * 5));
+                    : button(
+                        "×5",
+                        action + 5,
+                        s.coins < unitPrice * 5 ||
+                          (view === "materials" && room(s, i) < 5),
+                      ));
             return card(
               view + i,
               c.name,
@@ -1710,10 +1729,26 @@ export function hud(state, commit) {
       }
       if (selling)
         html =
+          '<div class="courier">' +
+          (goldSpace
+            ? goldSpace.toLocaleString() + " gold space left"
+            : "Gold storage full · Spend gold or build a bank") +
+          button("Build bank", "guideBuild:68") +
+          "</div>" +
           '<div class="courier">Daily prices · ' +
           seasons[calendar(s).season] +
           button("Add animals", "adopt") +
           button("Demand & contracts", "dispatch") +
+          "</div>" +
+          html;
+      if (view === "materials")
+        html =
+          '<div class="courier">Space left · ' +
+          room(s, 0) +
+          " timber · " +
+          room(s, 1) +
+          " stone" +
+          button("Storage", "barn") +
           "</div>" +
           html;
       foot =
@@ -1765,6 +1800,7 @@ export function hud(state, commit) {
         ranch: "pet2",
         layouts: "building2",
         finder: "mail",
+        resources: "building65",
         utilityBuild: "building52",
         villageBuild: "building49",
         automation: "worker0",
@@ -1963,7 +1999,9 @@ export function hud(state, commit) {
       return;
     }
     if (cmd === "byproduct" && ["wax", "fertilizer"].includes(i) && s[i]) {
-      s.coins += s[i] * (i === "wax" ? 18 : 12);
+      const gold = s[i] * (i === "wax" ? 18 : 12);
+      if (room(s, 2) < gold) return say("Make room for gold or build a bank");
+      s.coins += gold;
       s[i] = 0;
       commit();
       refresh();
@@ -1975,7 +2013,7 @@ export function hud(state, commit) {
         commit();
         refresh();
         open("sell");
-      }
+      } else say("Check stock and gold capacity in the barn");
       return;
     }
     if (cmd === "watch") {
@@ -2113,7 +2151,7 @@ export function hud(state, commit) {
         commit();
         refresh();
         if (current === "sell") open(current);
-      }
+      } else say("Check your balance and storage in the barn");
     } else if (cmd === "build") {
       if (upgrade(s)) {
         if (instantBarn) finishBarnUpgrade(s);
@@ -2250,6 +2288,7 @@ export function hud(state, commit) {
           "facilities",
           "workshops",
           "garden",
+          "resources",
           "utilityBuild",
           "villageBuild",
         ].includes(current))

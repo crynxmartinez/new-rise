@@ -1,3 +1,4 @@
+import { credit, room } from "./reserves.js";
 import { gameNow } from "./clock.js";
 import { paths } from "./catalog.js";
 import { ground, tiles } from "./world.js";
@@ -119,7 +120,8 @@ export function buyChest(s, visit, now = gameNow()) {
   const bag = extra.bag === "stock" ? s.valley.stock : s[extra.bag];
   s.coins -= 30;
   s.valley.stock[8]++;
-  bag[extra.id] += extra.qty;
+  if (extra.bag === "materials") credit(s, extra.id, extra.qty);
+  else bag[extra.id] += extra.qty;
   s.valley.ivy = visit;
   return true;
 }
@@ -144,7 +146,8 @@ function deal(game, [label, bag, id, amount, price]) {
     icon: bag + id,
     description,
     count: inventory[id],
-    canTrade: game.coins >= price,
+    canTrade:
+      game.coins >= price && (bag !== "materials" || room(game, id) >= amount),
   };
 }
 export function offers(game, now = gameNow()) {
@@ -159,7 +162,8 @@ export function offers(game, now = gameNow()) {
     const offset = roll(game.merchant.start, 0, salt) % (cycle - 1);
     return list[1 + ((visit - 1 + offset) % cycle)];
   }
-  const crop = wheat ? 1 : 0;
+  const crop = wheat ? 1 : 0,
+    contractGold = Math.ceil(((wheat ? 150 : 75) * amount) / 4);
   return [
     deal(game, pick(seedDeals, 56)),
     deal(game, pick(crates, 90)),
@@ -170,8 +174,8 @@ export function offers(game, now = gameNow()) {
       crop,
       amount,
       count: game.produce[crop],
-      price: Math.ceil(((wheat ? 150 : 75) * amount) / 4),
-      canTrade: game.produce[crop] >= amount,
+      price: contractGold,
+      canTrade: game.produce[crop] >= amount && room(game, 2) >= contractGold,
     },
   ].map((item, i) => ({
     ...item,

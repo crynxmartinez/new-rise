@@ -1,3 +1,4 @@
+import { room } from "./reserves.js";
 import { yards, homeCapacity } from "./pastures.js";
 import { gameNow } from "./clock.js";
 import { price, sale } from "./seasons.js";
@@ -308,8 +309,9 @@ export function sellGoods(s, kind, qty, now = gameNow()) {
     qty > s.goods[kind]
   )
     return false;
-  s.goods[kind] -= qty;
   const revenue = qty * price(s, species[kind].price, 60 + kind, now);
+  if (room(s, 2) < revenue) return false;
+  s.goods[kind] -= qty;
   s.coins += revenue;
   sale(s, 60 + kind, qty, now, revenue);
   return true;

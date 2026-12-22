@@ -1,3 +1,4 @@
+import { credit, expedition } from "./reserves.js";
 import {
   SIZE,
   canPlace,
@@ -23,7 +24,11 @@ export function* rectangle(a, b) {
 export function footprintIds(s, i) {
   return [i, ...(s.plots[i]?.wings || []).map((d) => i + d)];
 }
-const inventory = (s) => [s.coins, ...s.materials, ...s.seeds];
+const inventory = (s) => [
+  s.coins + (s.pendingResources?.[2] || 0),
+  ...s.materials.map((v, k) => v + (s.pendingResources?.[k] || 0)),
+  ...s.seeds,
+];
 const snapshot = (s, i) => [
   s.plots[i] && structuredClone(s.plots[i]),
   s.restored?.[i],
@@ -98,6 +103,7 @@ export function historyEdit(state, redo = false) {
       current = snapshot(s, i),
       expected = row[src];
     // An untouched construction can finish before undo.
+    if (expedition(s, i)) return "Wait for the miner to return";
     const p = expected[0];
     if (p?.until && !current[0]?.until && !p.upgrading && p.building !== 15) {
       const done = { ...p };
@@ -151,9 +157,17 @@ export function historyEdit(state, redo = false) {
     if (obj.pendingHome === undefined) delete obj.pendingHome;
   }
   e.delta.forEach((n, k) => {
-    if (!k) s.coins += sign * n;
-    else if (k <= 2) s.materials[k - 1] += sign * n;
-    else s.seeds[k - 3] += sign * n;
+    if (k <= 2) {
+      const idx = k === 0 ? 2 : k - 1,
+        delta = sign * n;
+      if (delta > 0) credit(s, idx, delta);
+      else {
+        const from = Math.min(-delta, s.pendingResources?.[idx] || 0);
+        if (from) s.pendingResources[idx] -= from;
+        if (!k) s.coins += delta + from;
+        else s.materials[idx] += delta + from;
+      }
+    } else s.seeds[k - 3] += sign * n;
   });
   invalidateYards(s, true);
   state.history[redo ? "past" : "future"].push(stack.pop());

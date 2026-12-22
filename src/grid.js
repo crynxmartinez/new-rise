@@ -242,6 +242,8 @@ function distribute(s, map, grid, water, dt, now, preview = false) {
       const gain = Math.min(spare, b.max - b.now);
       spare -= gain;
       const next = dt ? b.now + gain : b.p[key] || 0;
+      if (water && b.p.building === TOWER)
+        network.towerVolume += next - (b.p.volume || 0);
       if (!preview && next !== (b.p[key] || 0)) {
         b.p[key] = next;
         s.valley.dirty = true;
@@ -405,12 +407,17 @@ function solveWater(s, g, c, dt, preview) {
   const active = [];
   const sources = [];
   g.limit = reach(s);
-
+  g.water.towerCapacity = 0;
+  g.water.towerVolume = 0;
   for (const i of c.sites) {
     if (s.plots[i].until) continue;
     const p = s.plots[i],
       id = p.building,
       rank = p.rank || 1;
+    if (id === TOWER) {
+      g.water.towerCapacity += capacity(p, true);
+      g.water.towerVolume += p.volume || 0;
+    }
     if (!flow[id] && ![2, 8, PUMP, RAIN, TOWER, FILTER].includes(id)) continue;
     if (g.sleep.has(i) || (id === INDUSTRIAL && !g.lit.has(i))) continue;
     active.push(i);
@@ -463,6 +470,7 @@ function solveWater(s, g, c, dt, preview) {
     const id = s.plots[i].building;
     if (!c.w[i] || g.sleep.has(i) || (!flow[id] && id !== FILTER)) continue;
     const net = g.water.nets.get(c.w[i]);
+    g.water.furthest = Math.max(g.water.furthest ?? 0, c.dist[i]);
     if (c.dist[i] > g.limit) {
       if (!g.faults.has(i))
         g.faults.set(

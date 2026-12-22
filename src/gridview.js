@@ -13,8 +13,8 @@ import {
   refreshGrid,
 } from "./grid.js";
 import { cablePreview, cableStatus } from "./cable.js";
-import { waterTip, waterPreview } from "./waterreach.js";
-import { tools, closed, install, quoteLine } from "./lines.js";
+import { pressureLeft, waterTip, waterPreview } from "./waterreach.js";
+import { noSource, tools, closed, install, quoteLine } from "./lines.js";
 import { buildings } from "./land.js";
 import { owned } from "./farm.js";
 import {
@@ -248,6 +248,7 @@ function inspectNetwork(s, g, m, i, layer) {
     districts[zone] +
     "</b>";
   if (layer === "c" && net) html += powerGauge(net);
+  if (layer === "w" && g.w[i]) html += pressureBar(g.dist[i], g.limit);
   if (net?.stores.length) {
     if (layer === "c" && (net.stores.length > 1 || net.stores[0] !== i))
       html += chargeBar(net.stored, net.capacity, "Circuit batteries");
@@ -312,6 +313,7 @@ function inspect(s, i, m) {
         "</p>");
   if (p?.building === BATTERY && !p.until)
     html += chargeBar(p.charge || 0, capacity(p, false), "This battery");
+  if (p) html += tank(p);
   html += inspectNetwork(s, g, m, i, "c") + inspectNetwork(s, g, m, i, "w");
   const fix = suggestedTool(fault);
   if (fix)
@@ -384,17 +386,49 @@ function track(value, total, accent) {
   );
 }
 
-function chargeBar(amount, max, label) {
+function pressureBar(d, limit, label = "Pressure left") {
+  if (d == null) return "";
+  const left = pressureLeft(d, limit);
+  const detail =
+    d === noSource
+      ? "No source"
+      : d > limit
+        ? "Beyond reach"
+        : d === limit
+          ? "At limit"
+          : left + " more " + (left === 1 ? "tile" : "tiles");
+  return chargeBar(left, limit, label + " · " + detail, true);
+}
+function waterBar(amount, max, label) {
+  return chargeBar(
+    amount,
+    max,
+    label + " · " + Number((amount / 60).toFixed(1)) + " / " + max / 60 + " L",
+    true,
+  );
+}
+function tank(p) {
+  return [TOWER, RAIN].includes(p.building) && !p.until
+    ? waterBar(
+        p.volume || 0,
+        capacity(p, true),
+        p.building === TOWER ? "This tower" : "Rain tank",
+      )
+    : "";
+}
+function chargeBar(amount, max, label, water = false) {
   if (!max) return "";
   const tone =
     amount <= max * 0.1
       ? "#ff9678"
       : amount <= max * 0.25
         ? "#ffce70"
-        : "#74e2ae";
+        : water
+          ? "#6adfff"
+          : "#74e2ae";
   return (
     '<span class="chargeGauge"><span>' +
-    mark("battery") +
+    mark(water ? "water" : "battery") +
     label +
     "<strong>" +
     percent(amount, max) +
@@ -444,9 +478,13 @@ export function buildingPower(s, i) {
   const g = power(s),
     net = g.nets.get(g.c[i]);
   const charge =
-    p.building === BATTERY
+    tank(p) +
+    (g.w[i] && (flow[p.building] || p.building === FILTER)
+      ? pressureBar(g.dist[i], g.limit)
+      : "") +
+    (p.building === BATTERY
       ? chargeBar(p.charge || 0, capacity(p, false), "Battery charge")
-      : "";
+      : "");
   if (
     !net ||
     !(
@@ -622,7 +660,9 @@ function storageTimes(s, g) {
         "<br><b>" +
         storageState(net, layer) +
         "</b>" +
-        (layer === "c" ? chargeBar(net.stored, net.capacity, "Charge") : "") +
+        (layer === "c"
+          ? chargeBar(net.stored, net.capacity, "Charge")
+          : waterBar(net.stored, net.capacity, "Water")) +
         "</span>" +
         btn("find:" + i, "Find") +
         "</div>";
@@ -653,9 +693,13 @@ function storagePanel(s, g, summary = false) {
       : "<p>Connect a battery shed by cable to store spare power.") +
     "</p><p>" +
     mark("water") +
-    "Water stored · " +
+    "Connected water stored · " +
     stored(g.water, "L") +
     "</p>" +
+    (!summary
+      ? waterBar(g.water.towerVolume, g.water.towerCapacity, "All towers")
+      : "") +
+    "<p>Pressure shows how much farther small pipes can run. Water mains preserve pressure. Flow shows how many litres per minute reach buildings.</p>" +
     storageTimes(s, g) +
     choice(
       "reserve",
@@ -855,7 +899,11 @@ export function gridPage(s, m) {
     q = m.pending;
   const selected = m.site !== undefined && m.site >= 0;
   const all = tool === "inspect" && !m.layerFilter && !selected;
-  const topStorage = !q && g.capacity > 0 && !selected && tool === "inspect";
+  const topStorage =
+    !q &&
+    (g.capacity > 0 || g.water.towerCapacity > 0) &&
+    !selected &&
+    tool === "inspect";
   let html = '<div class="utilityDesk">';
   if (!q && !selected && tool === "inspect")
     html +=
@@ -863,11 +911,13 @@ export function gridPage(s, m) {
       meter("c", g, m.layerFilter) +
       meter("w", g.water, m.layerFilter) +
       "</div>" +
-      (g.capacity
+      pressureBar(g.water.furthest, g.limit, "Lowest pressure") +
+      (topStorage
         ? '<button class="batteryLink" data-grid="storage" aria-expanded="' +
           !!m.storage +
           '">' +
           chargeBar(g.charged, g.capacity, "Battery storage") +
+          waterBar(g.water.towerVolume, g.water.towerCapacity, "All towers") +
           mark("down") +
           "</button>"
         : "");

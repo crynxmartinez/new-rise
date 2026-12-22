@@ -3,6 +3,7 @@ import { closed, large, pressure, pipeLimit, noSource } from "./lines.js";
 const tiles = (n) => n + " " + (n === 1 ? "tile" : "tiles");
 const previews = new WeakMap();
 
+export const pressureLeft = (d, limit) => Math.max(0, limit - d);
 export function waterTip(value, d, limit = pipeLimit) {
   if (closed(value))
     return "Valve closed\nSelect Valve and click here to reopen it.";
@@ -27,7 +28,10 @@ export function waterTip(value, d, limit = pipeLimit) {
     " · " +
     (d === limit
       ? "At the pressure limit"
-      : tiles(limit - d) + " of small pipe left")
+      : tiles(limit - d) + " of small pipe left") +
+    " · " +
+    Math.floor((100 * pressureLeft(d, limit)) / limit) +
+    "% pressure left"
   );
 }
 

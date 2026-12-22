@@ -1,3 +1,4 @@
+import { credit } from "./reserves.js";
 import { fieldCrops, trees } from "./orchard.js";
 import { DAY } from "./seasons.js";
 import { gameNow } from "./clock.js";
@@ -257,7 +258,7 @@ export function favorAction(s, id, action, now = gameNow()) {
       c.packet = true;
       if (s.produce[0] < 3 && (s.seeds[0] < 3 || s.coins < 3)) {
         s.seeds[0] += 3;
-        s.coins += 3;
+        credit(s, 2, 3);
         return "Bea left 3 carrot seeds and 3 gold.";
       }
     }
@@ -273,7 +274,7 @@ export function favorAction(s, id, action, now = gameNow()) {
   if (action === "deliver") {
     if (available(s, f) < q) return "Gather the missing goods first.";
     bagFor(s, key)[n] -= q;
-    s.coins += pay;
+    credit(s, 2, pay);
   } else if (!intro && action !== "decline") return "Choose another favor.";
   if (tracked) c.favors.splice(c.favors.indexOf(tracked), 1);
   if (g) {
@@ -284,7 +285,7 @@ export function favorAction(s, id, action, now = gameNow()) {
   const level = ++c.friends[id];
   let prize = "";
   if (level === 1) {
-    if (id === 1) s.materials[0] += 4;
+    if (id === 1) credit(s, 0, 4);
     if (id === 2) {
       s.seeds[5] += 2;
       c.garden.push({ building: 28, color: 0 });
