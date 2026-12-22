@@ -84,7 +84,7 @@ test("trees and rocks regenerate only on open land and only inside property can 
   assert.equal(startClearing(s, [index(20, 20)]), false);
   assert.ok(valid(s));
 });
-test("well shortens only new crops in range, structures refund materials", () => {
+test("well automatically waters new crops in range, structures refund materials", () => {
   const s = fresh(),
     well = index(46, 46),
     near = index(48, 46),
@@ -97,8 +97,8 @@ test("well shortens only new crops in range, structures refund materials", () =>
     assert.equal(tend(s, i, "plow"), "");
     assert.equal(tend(s, i, "plant", 0, 20000), "");
   }
-  assert.equal(remaining(s.plots[near], 20000), 15);
-  assert.equal(remaining(s.plots[far], 20000), 20);
+  assert.equal(remaining(s.plots[near], 20000), 50);
+  assert.equal(remaining(s.plots[far], 20000), Infinity);
   assert.ok(tend(s, well, "plow"));
   assert.ok(valid(s));
   assert.ok(dismantle(s, well));

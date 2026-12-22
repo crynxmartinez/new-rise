@@ -108,14 +108,14 @@ test("farmer traverses the grid, plows, plants, waits for maturity and carries c
     actors = {};
   assert.ok(hire(s, 0));
   assert.ok(!hire(s, 0));
-  for (const action of ["Plow", "Plant", "Harvest", "Deliver"])
+  for (const action of ["Plow", "Plant", "Water", "Harvest", "Deliver"])
     assert.ok(
       command(s, 0, action, action === "Deliver" ? index(49, 51) : plot),
     );
   const visited = new Set(),
     w = s.valley.workers[0];
   let carried = false;
-  for (let f = 0; f < 800; f++) {
+  for (let f = 0; f < 1800; f++) {
     stepWorkers(s, actors, [], 0.05, now + 50 * f);
     visited.add(w.cell);
     if (w.cargo?.[0]) carried = true;
@@ -156,9 +156,9 @@ test("irrigation needs a water source, greenhouse boosts yields, weather waters 
   const field = index(47, 52);
   assert.equal(tend(s, field, "plow"), "");
   assert.equal(tend(s, field, "plant", 0, now), "");
-  assert.equal(remaining(s.plots[field], now), 15);
+  assert.equal(remaining(s.plots[field], now), 50);
   assert.equal(construct(s, index(47, 51), 20), "");
-  assert.equal(tend(s, field, "harvest", 0, now + 15000), "");
+  assert.equal(tend(s, field, "harvest", 0, now + 50000), "");
   assert.equal(s.produce[0], 2);
   const far = index(40, 41);
   const rain = now + DAY / 3;
@@ -198,7 +198,7 @@ test("fishing, restoration, apples and chest rewards cannot be duplicated", () =
   explore(s, 5648, now);
   updateValley(s, now + 16000);
   assert.ok(!pickFruit(s, 5648, now + 16000));
-  assert.ok(pickFruit(s, 5648, now + 135000));
+  assert.ok(pickFruit(s, 5648, now + 615000));
   assert.equal(s.valley.stock[5], 2);
 });
 test("feed stations are consumed and rare animals make premium goods", () => {
@@ -212,7 +212,7 @@ test("feed stations are consumed and rare animals make premium goods", () => {
   assert.ok(s.animals.some((a) => a.treated));
   assert.ok(adopt(s, 1, true, now));
   assert.equal(s.animals[5].born, now);
-  assert.ok(collect(s, 5, now + 101000));
+  assert.ok(collect(s, 5, now + 301000));
   assert.equal(s.valley.stock[11], 1);
   assert.ok(valid(tourFarm(now)));
 });

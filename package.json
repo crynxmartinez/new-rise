@@ -7,7 +7,7 @@
     "start": "node serve.js",
     "test": "node --test tests/*.test.js",
     "test:online": "npm run build && node tests/online.mjs",
-    "test:browser": "node tests/play.mjs && node tests/deliveries.mjs && node tests/merchant.mjs && node tests/animals.mjs && node tests/shopping.mjs && node tests/estate.mjs && node tests/yards.mjs && node tests/valley.mjs && node tests/visibility.mjs && node tests/routines.mjs && node tests/workbox.mjs && node tests/frozen.mjs && node tests/rendering.mjs && node tests/village.mjs && node tests/controls.mjs && node tests/orchard.mjs && node tests/workerbench.mjs && node tests/quality.mjs && node tests/quests.mjs && node tests/background.mjs && node tests/roads.mjs && node tests/hiring.mjs && node tests/marketdays.mjs"
+    "test:browser": "node tests/play.mjs && node tests/deliveries.mjs && node tests/merchant.mjs && node tests/animals.mjs && node tests/shopping.mjs && node tests/estate.mjs && node tests/yards.mjs && node tests/valley.mjs && node tests/visibility.mjs && node tests/routines.mjs && node tests/workbox.mjs && node tests/frozen.mjs && node tests/rendering.mjs && node tests/village.mjs && node tests/controls.mjs && node tests/orchard.mjs && node tests/workerbench.mjs && node tests/quality.mjs && node tests/quests.mjs && node tests/ranch.mjs && node tests/background.mjs && node tests/roads.mjs && node tests/hiring.mjs && node tests/marketdays.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.50.0",

@@ -52,7 +52,7 @@ function drawExtension(g, p, corner, t, now, staffed) {
     scaffold(g, t, p, now, staffed);
     return;
   }
-  const livestock = p.building === 4 || p.building === 5;
+  const livestock = p.building === 4 || p.building === 5 || p.building >= 40;
   if (corner) {
     // Loading platform with stacked bales or shipping crates.
     for (const [x, y, z] of [
@@ -679,6 +679,7 @@ export function paint(g, state, time) {
           t,
           (ctx) => drawAnimal(ctx, a, game, t, now, highlight),
           highlight,
+          actors.length >= 32 && !highlight,
         );
       }
     }

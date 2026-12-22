@@ -98,6 +98,7 @@ test("minimap rebuilds on occupancy changes, not growth or collection", () => {
   assert.equal(tend(s, i, "plow", 0, time), "");
   assert.equal(mapRevision(s), 1);
   assert.equal(tend(s, i, "plant", 0, time), "");
+  assert.equal(tend(s, i, "water", 0, time), "");
   assert.equal(tend(s, i, "harvest", 0, time + 60000), "");
   assert.equal(mapRevision(s), 1);
   const j = index(46, 51);

@@ -12,7 +12,7 @@ import {
 } from "./pastures.js";
 import { SIZE, center, owned, index, reserved, barn } from "./farm.js";
 import { resource } from "./land.js";
-import { animalName, species, applyFeed } from "./livestock.js";
+import { animalName, species, applyFeed, maturity } from "./livestock.js";
 
 const starts = [
   [45, 48],
@@ -43,7 +43,7 @@ const homes = [
   [45, 47],
   [51, 45],
 ];
-const speeds = [53, 32, 40];
+const speeds = [53, 32, 40, 47, 46, 63, 35, 78, 65];
 const tile = ([u, v]) => index(u, v);
 const distance = (i, j) =>
   Math.abs((i % SIZE) - (j % SIZE)) +
@@ -68,14 +68,19 @@ function open(game, i, now, a) {
   );
 }
 // Keep both ends of a moving animal's step reserved until its feet land.
-function blocked(herd, id) {
-  const occupied = new Set();
-  for (const other of herd)
-    if (other.id !== id && other.cell >= 0) {
-      occupied.add(other.cell);
-      if (other.next !== null) occupied.add(other.next);
-    }
-  return occupied;
+const occupancy = new WeakMap();
+function occupiedTiles(herd) {
+  let used = occupancy.get(herd);
+  if (!used) {
+    used = new Set();
+    occupancy.set(herd, used);
+  }
+  used.clear();
+  for (const a of herd) {
+    if (a.cell >= 0) used.add(a.cell);
+    if (a.next != null) used.add(a.next);
+  }
+  return used;
 }
 function suitable(game, i, occupied, now, cartRow, a) {
   if (
@@ -113,6 +118,12 @@ function nearest(game, wanted, occupied, now, cartRow, a) {
   return -1;
 }
 function choosePath(game, a, occupied, now, cartRow, rng) {
+  // Shelters and feeders are solid. Stop at the first reachable neighbor.
+  const approach =
+    a.targetStation != null &&
+    !paths.includes(game.plots[a.targetStation]?.building)
+      ? 1
+      : 0;
   const queue = [a.cell],
     parent = new Map([[a.cell, null]]);
   const home =
@@ -128,7 +139,8 @@ function choosePath(game, a, occupied, now, cartRow, rng) {
     let k = 0;
     k < queue.length &&
     k <
-      (a.returning || (a.called && a.home !== undefined)
+      (a.returning ||
+      (a.called && a.targetStation == null && a.home !== undefined)
         ? 1600
         : a.called
           ? 90
@@ -136,7 +148,7 @@ function choosePath(game, a, occupied, now, cartRow, rng) {
     k++
   ) {
     const cell = queue[k];
-    if (a.called && score === 0) break;
+    if (a.called && !a.returning && score >= -approach) break;
     if (a.returning && a.zone.has(cell)) {
       best = cell;
       break;
@@ -154,7 +166,7 @@ function choosePath(game, a, occupied, now, cartRow, rng) {
         score = value;
         best = cell;
       }
-      if (a.called && fromHome === 0) break;
+      if (a.called && fromHome <= approach) break;
     }
     for (const n of [cell - 1, cell + 1, cell - SIZE, cell + SIZE]) {
       if (
@@ -223,7 +235,7 @@ export function dropError(game, herd, id, i, cartRow, now = gameNow()) {
     if (full) return "Home full · Upgrade it or build another";
     return game.animals[id].kind === 0
       ? "Chickens need a coop in this yard"
-      : "Cows and sheep need a livestock pen here";
+      : "Choose a compatible fenced home for this species";
   }
   return "";
 }
@@ -297,12 +309,16 @@ export function stepHerd(
   }
   const layout = yards(game);
   const night = calendar(game, now).night;
+  const occupied = occupiedTiles(herd);
+  let searches = 0;
   for (const a of herd) {
     if (a.id === heldId) continue;
     const data = game.animals[a.id];
     const home = data.home;
     const zone = animalZone(game, data);
     a.anchor = data.pasture;
+    a.coat = data.coat;
+    a.rare = data.rare;
     a.outing = layout.outings.get(home);
     if (a.home !== home || a.zone !== zone) {
       a.gates = zone ? yardGates(game, home ?? data.pasture) : [];
@@ -337,9 +353,16 @@ export function stepHerd(
       a.route = [];
     }
     a.reaction = Math.max(0, a.reaction - dt);
-    const eating = ["Grazing", "Pecking", "Drinking", "Eating"].includes(
-      a.action,
-    );
+    const eating = [
+      "Grazing",
+      "Pecking",
+      "Drinking",
+      "Eating",
+      "Rooting",
+      "Nibbling",
+      "Browsing",
+      "Preening",
+    ].includes(a.action);
     a.dip = Math.max(
       0,
       Math.min(1, a.dip + (eating && a.pause > 0.4 ? dt * 3 : -dt * 4)),
@@ -359,10 +382,17 @@ export function stepHerd(
       !open(game, a.cell, now, a) ||
       (!a.zone && Math.floor(a.cell / SIZE) === cartRow)
     ) {
+      if (searches >= 12 && herd.length > 16) {
+        a.cell = -1;
+        continue;
+      }
+      searches++;
+      occupied.delete(a.cell);
+      occupied.delete(a.next);
       a.cell = nearest(
         game,
         a.home ?? data.pasture ?? tile(starts[a.id % starts.length]),
-        blocked(herd, a.id),
+        occupied,
         now,
         cartRow,
         a,
@@ -374,6 +404,7 @@ export function stepHerd(
         a.action = a.zone ? "Needs grass" : "In the barn";
         continue;
       }
+      occupied.add(a.cell);
       Object.assign(a, center(a.cell));
     }
     if (
@@ -396,10 +427,30 @@ export function stepHerd(
         continue;
       }
       if (!a.called && !a.route.length && !night && now >= (a.nextVisit || 0)) {
-        a.nextVisit = now + 7000;
+        a.nextVisit = now + 7000 + (a.id % 9) * 390;
         for (const n of area(a.cell, 6)) {
           const p = game.plots[n];
-          if (!p || p.until || distance(n, a.cell) > rank(p) + 3) continue;
+          if (
+            !p ||
+            p.until ||
+            distance(n, a.cell) > rank(p) + 3 ||
+            (a.zone && !a.zone.has(n))
+          )
+            continue;
+          if (a.kind === 7) {
+            if (
+              (p.building >= 33 &&
+                p.building <= 38 &&
+                p.fruit > now &&
+                !p.pollinated) ||
+              p.building === 26
+            ) {
+              a.targetStation = n;
+              a.called = true;
+              break;
+            }
+            continue;
+          }
           if (
             (p.building === 6 && p.feed && !(data.treated > now)) ||
             (p.building === 7 && a.kind && !(data.drank > now))
@@ -410,7 +461,25 @@ export function stepHerd(
           }
         }
       }
-      const occupied = blocked(herd, a.id);
+      if (!a.route.length && herd.length > 16 && searches >= 10) {
+        a.pause = 0.04 + (a.id % 9) * 0.015;
+        continue;
+      }
+      if (!a.route.length) searches++;
+      if (a.kind === 8 && !a.called && !a.route.length) {
+        for (const n of area(a.cell, 3)) {
+          if (
+            paths.includes(game.plots[n]?.building) &&
+            n !== a.cell &&
+            (!a.zone || a.zone.has(n)) &&
+            !occupied.has(n)
+          ) {
+            a.targetStation = n;
+            a.called = true;
+            break;
+          }
+        }
+      }
       if (!a.route.length)
         a.route = choosePath(game, a, occupied, now, cartRow, rng);
       const next = a.route.pop();
@@ -430,12 +499,15 @@ export function stepHerd(
           !station.until &&
           distance(a.cell, a.targetStation) === 1
         ) {
-          if (station.building === 7) {
+          if (a.kind === 7) {
+            a.action = "Pollinating";
+            if (station.fruit > now) station.pollinated = true;
+          } else if (station.building === 7) {
             data.drank = now + 180000;
             a.action = "Drinking";
           }
-          if (station.building === 6 && station.feed) {
-            station.feed--;
+          if (a.kind !== 7 && station.building === 6 && station.feed) {
+            if (data.trait !== 2) station.feed--;
             applyFeed(data, now);
             a.action = "Eating";
           }
@@ -454,13 +526,21 @@ export function stepHerd(
         a.route = [];
         continue;
       }
+      occupied.add(next);
       a.next = next;
+      a.hauling = a.kind === 8 && paths.includes(game.plots[next]?.building);
       a.face = center(next).x > a.x ? 1 : -1;
-      a.action = a.targetStation
-        ? "Foraging"
-        : a.called
-          ? "Coming home"
-          : "Walking";
+      a.action = a.hauling
+        ? "Hauling"
+        : a.kind === 5
+          ? "Hopping"
+          : a.kind === 7
+            ? "Flying"
+            : a.targetStation
+              ? "Foraging"
+              : a.called
+                ? "Coming home"
+                : "Walking";
     }
     const destination = center(a.next);
     const dx = destination.x - a.x,
@@ -477,12 +557,34 @@ export function stepHerd(
     } else {
       a.x = destination.x;
       a.y = destination.y;
+      occupied.delete(a.cell);
       a.cell = a.next;
       a.next = null;
+      if (a.hauling && !(data.born + maturity > now))
+        game.valley.cartUntil = now + 30000;
       if (!a.route.length && !a.called) {
         a.pause = 1.8 + rng() * 3.2;
         a.action =
-          a.kind === 0 ? "Pecking" : rng() < 0.8 ? "Grazing" : "Resting";
+          a.kind === 0
+            ? "Pecking"
+            : a.kind === 3
+              ? a.home !== undefined && distance(a.cell, a.home) < 3
+                ? "Swimming"
+                : "Preening"
+              : a.kind === 4
+                ? "Browsing"
+                : a.kind === 5
+                  ? "Nibbling"
+                  : a.kind === 6
+                    ? "Rooting"
+                    : a.kind === 7
+                      ? "Hovering"
+                      : rng() < 0.8
+                        ? "Grazing"
+                        : "Resting";
+        if (a.kind === 6) data.dug = true;
+        if (a.kind === 4 && rng() < 0.4) a.action = "Climbing";
+        if (a.kind === 5 && rng() < 0.4) a.action = "Burrowing";
       }
     }
   }
@@ -490,19 +592,22 @@ export function stepHerd(
 export function onProductBadge(a, point) {
   return (
     !(a.reaction > 0) &&
-    Math.hypot(a.x - point.x, a.y - point.y - [44, 65, 52][a.kind]) <= 14
+    Math.hypot(
+      a.x - point.x,
+      a.y - point.y - [44, 65, 52, 47, 55, 46, 45, 50, 69][a.kind],
+    ) <= 14
   );
 }
 export function animalAt(herd, point, game, now) {
   let hit = null;
   for (const a of herd) {
     if (a.cell < 0) continue;
-    const height = [33, 56, 44][a.kind];
+    const height = [33, 56, 44, 41, 49, 39, 37, 43, 64][a.kind];
     const above = a.y - point.y;
     if (
       above >= -5 &&
       above < height + (game.animals[a.id].ready <= now ? 25 : 0) &&
-      Math.abs(a.x - point.x) < [21, 39, 29][a.kind] &&
+      Math.abs(a.x - point.x) < [21, 39, 29, 24, 30, 19, 27, 20, 39][a.kind] &&
       (!hit || hit.y < a.y)
     )
       hit = a;

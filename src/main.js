@@ -439,6 +439,7 @@ function details(i) {
       treeFor(p).name +
       " · " +
       treeStage(p, gameNow()) +
+      (p.watered ? " · Watered +50%" : "") +
       (p.fruit > gameNow() ? " · " + remainingTime(p.fruit) : "")
     );
   if (p?.building !== undefined)
@@ -476,6 +477,7 @@ function details(i) {
     return "Grass · " + ((i % tiles) + 1) + ", " + (Math.floor(i / tiles) + 1);
   if (p.item !== undefined) return decor[p.item].name;
   if (p.id === undefined) return "Plowed · Ready to plant";
+  if (p.dry) return crops[p.id].name + " · Needs water to grow";
   const left = remaining(p);
   return (
     crops[p.id].name +
@@ -654,6 +656,13 @@ function act(i) {
   }
   if (i === game.mailbox) return ui.open("mail");
   if (reserved(i)) return ui.open("barn");
+  if (state.tool === "water") {
+    const error = tend(game, i, "water");
+    if (error) return ui.say(error);
+    commit();
+    effect(i, "Watered");
+    return;
+  }
   if (
     state.tool === "harvest" &&
     (treeFor(game.plots[i]) || game.plots[i]?.building === 15)
@@ -877,6 +886,7 @@ function finishDrag() {
     plow: "Plowed",
     unplow: "Restored",
     harvest: "Harvested",
+    water: "Watered",
   }[stroke.tool];
   let message =
     action + " " + stroke.count + (stroke.count === 1 ? " tile" : " tiles");
@@ -983,6 +993,7 @@ canvas.onpointerup = (e) => {
       Collect: "No animals ready",
       Feed: "No animals need feeding",
       Harvest: "No crops to harvest",
+      Water: "No dry crops or growing trees here",
       Plant: "Select plowed land",
       Plow: "Select open grass",
       Pick: "No ripe fruit",

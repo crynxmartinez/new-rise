@@ -1,3 +1,4 @@
+import { performRanch, spareWheat, refillWheat } from "./breeding.js";
 import { orderJobs } from "./jobs.js";
 import {
   fitsMove,
@@ -41,6 +42,7 @@ import {
   reserved,
   remaining,
   tend,
+  waterPlot,
   startClearing,
   clearingPlan,
   center,
@@ -345,8 +347,8 @@ export function updateValley(s, now = gameNow()) {
     const p = s.plots[i];
     if (!p) continue;
     if (p.id !== undefined) {
-      if (!p.watered && remaining(p, now) > 0 && (c.wet || watered(s, i))) {
-        p.watered = true;
+      if (p.dry && (c.wet || watered(s, i))) {
+        waterPlot(p, now);
         v.dirty = true;
       }
       continue;
@@ -355,7 +357,7 @@ export function updateValley(s, now = gameNow()) {
       if (p.upgrading) {
         p.rank = rank(p) + 1;
         delete p.upgrading;
-      } else if (p.building === 15) p.fruit = p.until + 120000;
+      } else if (p.building === 15) p.fruit = p.until + 600000;
       delete p.started;
       delete p.until;
       waterChanged(s, p);
@@ -365,6 +367,13 @@ export function updateValley(s, now = gameNow()) {
       }
       notify(i, buildings[p.building].name + " ready");
     }
+    if (
+      p.fruit > now &&
+      !p.watered &&
+      (c.wet || watered(s, i)) &&
+      waterPlot(p, now)
+    )
+      v.dirty = true;
     if (p.auto || p.queue?.length) machines.push(i);
     if (p.queue?.[0] <= now) {
       const [n, , amount] = recipeFor(p);
@@ -506,6 +515,8 @@ export function command(s, k, action, i, choice = 0, batch = false) {
 }
 function perform(s, w, job, now) {
   const { i, action, choice } = job;
+  if (action === "Breed" || action === "Welcome")
+    return performRanch(s, job, now);
   if (action === "Refill") {
     const p = s.plots[i];
     if (!ready(p) || p.building !== 6) return { error: "Station moved" };
@@ -513,7 +524,7 @@ function perform(s, w, job, now) {
     while ((p.feed || 0) < 3) {
       const ok =
         (s.valley.stock[3] > held(s, "stock", 3) && fill(s, i, "stock")) ||
-        (s.produce[1] > held(s, "produce", 1) && fill(s, i, "produce"));
+        (refillWheat(s) && fill(s, i, "produce"));
       if (!ok) break;
       added++;
     }
@@ -521,6 +532,7 @@ function perform(s, w, job, now) {
       ? { message: "Station refilled" }
       : { error: "Need wheat or feed" };
   }
+  if (action === "Water") return { error: tend(s, i, "water", 0, now) };
   if (job.auto && action === "Plow" && s.restored?.[i])
     return { error: "Grass restored" };
   if (["Plant", "Plow", "Harvest"].includes(action)) {
@@ -528,8 +540,10 @@ function perform(s, w, job, now) {
       action === "Harvest" &&
       s.plots[i]?.id !== undefined &&
       remaining(s.plots[i], now)
-    )
+    ) {
+      if (s.plots[i].dry) waterPlot(s.plots[i], now);
       return { wait: Math.max(s.plots[i].planted, now + 1000) };
+    }
     if (action === "Plant" && !crops[choice]) return { error: "Pick seeds" };
     if (action === "Harvest" && s.plots[i]?.id === undefined)
       return { error: "Crop gone" };
@@ -564,10 +578,25 @@ function perform(s, w, job, now) {
     return { working: s.clearing[i] };
   }
   if (action === "Feed" || action === "Collect") {
-    if (action === "Feed" && job.auto && held(s, "produce", 1) >= s.produce[1])
-      return { error: "Wheat reserved for visitors" };
+    const animal = s.animals[choice];
+    if (!animal) return { error: "Animal moved" };
+    const policy = s.plots[animal.home]?.ranch;
+    if (
+      job.auto &&
+      (action === "Feed" ? policy?.feed === false : policy?.collect === false)
+    )
+      return { error: "Ranch care paused" };
+    if (
+      action === "Feed" &&
+      job.auto &&
+      animal.trait !== 2 &&
+      spareWheat(s, animal.home) <= 0
+    )
+      return { error: "Wheat reserved for ranch care or visitors" };
     const ok =
-      action === "Feed" ? feed(s, choice, now) : collect(s, choice, now);
+      action === "Feed"
+        ? feed(s, choice, now)
+        : collect(s, choice, now, job.auto ? w : undefined);
     return { error: ok ? "" : "No wheat or animal not ready" };
   }
   return { error: "Unknown task" };
@@ -678,8 +707,8 @@ export function stepWorkers(
       w.cargo &&
       assignment !== scanning &&
       (!w.queue.length ||
-        (loadOf(w) >= capacityOf(w) &&
-          ["Harvest", "Pick"].includes(w.queue[0].action))) &&
+        (loadOf(w) >= capacityOf(w, s, now) &&
+          ["Harvest", "Pick", "Collect"].includes(w.queue[0].action))) &&
       w.queue.length < MAX_ORDERS
     )
       w.queue.unshift({ action: "Deliver", i: entrance, choice: 0 });
@@ -717,7 +746,11 @@ export function stepWorkers(
       Object.assign(a, center(w.cell));
     }
     if (!job) continue;
-    const range = ["Plant", "Plow", "Harvest"].includes(job.action) ? 0 : 1;
+    const range =
+      ["Plant", "Plow", "Harvest"].includes(job.action) ||
+      (job.action === "Water" && s.plots[job.i]?.id !== undefined)
+        ? 0
+        : 1;
     const finish = (error) => {
       w.queue.shift();
       completeWork(w, job, error, now);

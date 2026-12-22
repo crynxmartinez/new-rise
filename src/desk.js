@@ -1,5 +1,11 @@
 import { claimChapter, questPage, questProgress } from "./quests.js";
-import { breed, nurseryPage, welcome } from "./breeding.js";
+import {
+  breed,
+  nurseryPage,
+  welcome,
+  ranchPage,
+  saveRanch,
+} from "./breeding.js";
 import { buildings } from "./land.js";
 import { crops, owned, canPlace } from "./farm.js";
 import { workerNames, workerType, professions } from "./catalog.js";
@@ -66,6 +72,7 @@ export function farmDesk(state, dialog, actions) {
       title = "",
       foot = b("Farm tools", "farmTools"),
       tabs = [];
+    if (view === "ranch") return ranchPage(s, state.ranchHome, b, line);
     if (view === "nursery") return nurseryPage(s, b, line);
     if (view === "quests" || view === "farmTools") {
       const alerts = report(s).issues.length;
@@ -503,6 +510,21 @@ export function farmDesk(state, dialog, actions) {
     }
     let view = dialog.dataset.view;
     switch (cmd) {
+      case "ranch":
+        state.ranchHome = n;
+        open("ranch");
+        return true;
+      case "saveRanch":
+        if (!saveRanch(s, n, dialog)) {
+          alert(
+            "Choose a whole number within home capacity and a wheat reserve between 0 and 9999.",
+          );
+          return true;
+        }
+        commit();
+        refresh();
+        open("nursery");
+        return true;
       case "breed":
       case "welcome": {
         const ok = cmd === "breed" ? breed(s, n, +q) : welcome(s, n);

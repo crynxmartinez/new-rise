@@ -10,6 +10,7 @@ let allocated = 0;
 export const layerBytes = () => allocated * pixels * pixels * 4;
 const fieldCode = (p, now) => {
   if (p.id === undefined) return 1;
+  if (p.dry) return 500;
   const progress = (now - p.planted) / duration(p);
   const age = p.picks ? 0.58 + 0.42 * progress : progress;
   const stage =

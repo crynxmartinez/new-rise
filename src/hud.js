@@ -119,7 +119,7 @@ function icon(canvas, level) {
   } else if (kind.startsWith("pet")) {
     const id = +kind.slice(3),
       type = id < 5 ? [0, 0, 1, 2, 2][id] : id - 5;
-    const size = [1.17, 0.67, 0.86][type];
+    const size = [1.17, 0.67, 0.86, 1, 0.78, 1, 0.78, 1, 0.6][type];
     g.translate(-2, 16);
     g.scale(size, size);
     animalArt(g, { id, kind: type, face: 1 }, 0.7);
@@ -202,6 +202,18 @@ function icon(canvas, level) {
       g.fillStyle = color;
       g.fillRect(x, y, w, h);
     }
+  } else if (kind === "water") {
+    g.beginPath();
+    g.moveTo(0, -21);
+    g.bezierCurveTo(3, -14, 16, -1, 16, 6);
+    g.arc(0, 6, 16, 0, Math.PI);
+    g.bezierCurveTo(-16, -1, -3, -14, 0, -21);
+    g.fillStyle = "#54c8fa";
+    g.fill();
+    g.strokeStyle = "#d6f7ff";
+    g.lineWidth = 2;
+    g.stroke();
+    oval(g, -6, 3, 3, 6, "#eefbff");
   } else if (kind === "plow") {
     g.rotate(0.72);
     g.fillStyle = "#f8b454";
@@ -500,7 +512,10 @@ export function hud(state, commit) {
           : cmd === "seedQuantity"
             ? 1
             : Number(amount);
-        button.disabled = full || s.coins < stock[current][id].cost * units;
+        button.disabled =
+          full ||
+          (stock[current][id].level || 1) > s.level ||
+          s.coins < stock[current][id].cost * units;
       }
     }
   }
@@ -517,7 +532,11 @@ export function hud(state, commit) {
     $("badge").textContent = "Lv. " + s.level;
     $("coins").textContent = s.coins.toLocaleString();
     $("stock").textContent =
-      total(s.produce) + total(s.goods) + total(s.valley.stock);
+      total(s.produce) +
+      total(s.goods) +
+      total(s.valley.stock) +
+      (s.wax || 0) +
+      (s.fertilizer || 0);
     state.ready = readyCount(s);
     $("mailCount").textContent = state.ready
       ? state.ready + " ready"
@@ -571,6 +590,8 @@ export function hud(state, commit) {
         demolish: "Drag to preview",
         unplow: "Restore grass · Free · Drag over empty soil",
         plow: "Plow · " + PLOW_COST + " gold per tile · Drag across grass",
+        water:
+          "Water · Drag across dry crops and trees · Rain and sprinklers help",
         harvest: "Harvest · Drag over crops or trees · Alt + drag for a box",
         construct:
           state.design === FENCE
@@ -631,6 +652,11 @@ export function hud(state, commit) {
     if (current !== "animals") return;
     const nursery = dialog.querySelector('[data-do="nursery"]');
     if (nursery) nursery.textContent = babies ? "Breed · " + babies : "Breed";
+    if (
+      dialog.querySelectorAll(".animal-list article").length !==
+      s.animals.length
+    )
+      return open("animals");
     $("wheatCount").textContent = s.produce[1] + " wheat in barn";
     for (const [i, data] of s.animals.entries()) {
       const sec = Math.max(0, Math.ceil((data.ready - now) / 1000));
@@ -651,8 +677,15 @@ export function hud(state, commit) {
         spec.product +
         (sec ? " in " + clockText(sec) : " ready");
       const btn = $("care" + i);
-      btn.textContent = sec ? (data.fed ? "Fed" : "Feed wheat") : spec.action;
-      btn.disabled = sec > 0 && (data.fed || !s.produce[1]);
+      btn.textContent = sec
+        ? data.fed
+          ? "Fed"
+          : data.trait === 2
+            ? "Forage"
+            : "Feed wheat"
+        : spec.action;
+      btn.disabled =
+        sec > 0 && (data.fed || (data.trait !== 2 && !s.produce[1]));
     }
   }
   function visitAnimal(id, quick = false) {
@@ -762,13 +795,15 @@ export function hud(state, commit) {
               return (
                 "<article>" +
                 portrait("pet" + (i < 5 ? i : 5 + a.kind)) +
-                "<div><b>" +
+                '<div><button class="family-link" title="Family, traits and rehoming" data-do="family:' +
+                i +
+                '"><b>' +
                 (a.rare ? "★ " : "") +
                 animalName(i, s) +
                 (a.born && gameNow() - a.born < maturity ? " · Young" : "") +
                 " · " +
                 spec.name +
-                '</b><small><span id="activity' +
+                '</b> ↗</button><small><span id="activity' +
                 i +
                 '"></span><span class="yield" id="yield' +
                 i +
@@ -812,16 +847,21 @@ export function hud(state, commit) {
                   "pet" + (5 + i),
                   a.name,
                   s.animals.filter((b) => b.kind === i).length,
-                  a.product +
+                  (a.home ? buildings[a.home].name + " · " : "") +
+                    a.product +
                     " every " +
                     a.seconds +
                     "s · " +
                     a.price +
                     " gold",
                   button(
-                    "Buy · " + a.cost + " gold",
+                    a.level > s.level
+                      ? "Barn Lv. " + a.level
+                      : "Buy · " + a.cost + " gold",
                     "adoptPet:" + i,
-                    s.coins < a.cost || s.animals.length >= capacity,
+                    a.level > s.level ||
+                      s.coins < a.cost ||
+                      s.animals.length >= capacity,
                     true,
                   ) +
                     (s.level >= 8
@@ -1025,7 +1065,8 @@ export function hud(state, commit) {
         portrait("materials1") +
         s.materials[1] +
         ' stone</div><div class="blueprints">' +
-        [COOP, PEN, FENCE, 0, 2, 3]
+        [COOP, PEN, FENCE, 0, 2, 3, 40, 41, 42, 43, 44]
+          .filter((id) => (buildings[id].level || 1) <= s.level)
           .map((i) => blueprint(s, buildings[i], i))
           .join("") +
         "</div>";
@@ -1112,7 +1153,11 @@ export function hud(state, commit) {
         ? button(
             p.building === COTTAGE ? "Housing overview" : "Add animals",
             p.building === COTTAGE ? "housing" : "adopt",
-          ) + button("Move", "shift")
+          ) +
+          (shelter(p.building)
+            ? button("Ranch care", "ranch:" + state.selected)
+            : "") +
+          button("Move", "shift")
         : p.until
           ? button("Farm journal", "almanac")
           : button("Move", "shift") +
@@ -1184,7 +1229,7 @@ export function hud(state, commit) {
             button("Pick fruit", "pickFruit", p.fruit > gameNow(), true),
           ),
         ) +
-        "<p>Drag Harvest across ripe trees. From Barn 5, assign a farmer to an Orchard zone for automatic picking.</p>";
+        "<p>Water once per cycle for 50% more fruit over time. Orchard farmers water and pick automatically.</p>";
       foot = button("Move", "shift") + button("Remove tree", "removeTree");
     } else if (view === "saplings") {
       title = "Fruit trees";
@@ -1202,7 +1247,9 @@ export function hud(state, commit) {
                 t.name,
                 1,
                 t.seconds +
-                  "s · " +
+                  "s between crops · " +
+                  t.first +
+                  "s first harvest · " +
                   price(s, t.price, 40 + t.product) +
                   " gold per fruit<br>" +
                   seasons[t.bonus] +
@@ -1235,7 +1282,7 @@ export function hud(state, commit) {
         crops.length +
         " varieties · " +
         s.coins.toLocaleString() +
-        " gold</div>" +
+        " gold</div><p>Plant on plowed soil. Use Water after planting and after each picking. Dry seeds wait until watered.</p>" +
         grid(
           crops
             .map((c, i) => {
@@ -1428,12 +1475,30 @@ export function hud(state, commit) {
         selling &&
         !total(s.produce) &&
         !total(s.goods) &&
+        !s.wax &&
+        !s.fertilizer &&
         !total(s.valley.stock)
       )
         html =
           '<div class="empty">' +
           portrait("harvest") +
           "<h2>No produce to sell</h2><small>Harvest a crop or collect goods from an animal.</small></div>";
+      if (selling) {
+        if (s.wax)
+          html += row(
+            "goods7",
+            "Beeswax",
+            s.wax + " stored · 18 gold each",
+            button("Sell all", "byproduct:wax"),
+          );
+        if (s.fertilizer)
+          html += row(
+            "goods6",
+            "Fertilizer",
+            s.fertilizer + " stored · 12 gold each",
+            button("Sell all", "byproduct:fertilizer"),
+          );
+      }
       if (selling)
         html =
           '<div class="courier">Daily prices · ' +
@@ -1487,6 +1552,8 @@ export function hud(state, commit) {
         quests: "barn",
         farmTools: "building3",
         nursery: "pet0",
+        family: "pet2",
+        ranch: "pet2",
         layouts: "building2",
         finder: "plant",
         automation: "worker0",
@@ -1650,6 +1717,14 @@ export function hud(state, commit) {
         refresh();
         tickAnimals(gameNow(), true);
       }
+      return;
+    }
+    if (cmd === "byproduct" && ["wax", "fertilizer"].includes(i) && s[i]) {
+      s.coins += s[i] * (i === "wax" ? 18 : 12);
+      s[i] = 0;
+      commit();
+      refresh();
+      open("sell");
       return;
     }
     if (cmd === "goods") {
@@ -1849,12 +1924,21 @@ export function hud(state, commit) {
   $("crew").onclick = () => open("crew");
   $("animals").onclick = () => open("animals");
   $("bank").onclick = () => open("sell");
-  for (const id of ["plant", "plow", "harvest", "sell", "place", "demolish"])
+  for (const id of [
+    "plant",
+    "plow",
+    "water",
+    "harvest",
+    "sell",
+    "place",
+    "demolish",
+  ])
     $(id).onclick = () => {
       if (state.tool === id) {
         tool("");
         if (id === "plant" || id === "place") open(id);
-      } else if (["plow", "harvest", "demolish"].includes(id)) tool(id);
+      } else if (["plow", "water", "harvest", "demolish"].includes(id))
+        tool(id);
       else open(id);
     };
   document.querySelectorAll("[data-icon]").forEach((c) => icon(c, s.level));

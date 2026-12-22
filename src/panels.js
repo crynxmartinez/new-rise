@@ -356,6 +356,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           html +=
             group(
               task("Plow", 0, "Plow · 1 gold") +
+                task("Water", 0, "Water crops and trees") +
                 task("Harvest") +
                 task("Pick", 0, "Pick fruit") +
                 task("Deliver", 0, "Deliver to barn"),

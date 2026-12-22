@@ -61,10 +61,10 @@ test("Breeding spends wheat once, waits through full homes and survives a frozen
   assert.equal(breed(s, 0, 2, now), false);
   assert.ok(breed(s, 0, 1, now));
   assert.equal(breed(s, 0, 1, now), false);
-  assert.equal(s.produce[1], 6);
+  assert.equal(s.produce[1], 5);
   const copy = unpack(partsOf(s, [], now)).game;
   assert.equal(nursery(copy, now).pending.length, 1);
-  const due = now + 120000;
+  const due = now + 480000;
   assert.equal(welcome(copy, 0, due - 1), false);
   const home = copy.animals[0].home;
   for (let i = 0; i < 2; i++)
@@ -80,7 +80,9 @@ test("Breeding spends wheat once, waits through full homes and survives a frozen
   assert.ok(baby.ready >= due + maturity);
   assert.ok(valid(copy));
   assert.equal(nursery(copy, due).pairs.length, 0);
-  assert.equal(nursery(copy, due + maturity).pairs.length, 1);
+  assert.ok(
+    nursery(copy, due + maturity).pairs.some((p) => p.id === 0 && p.mate === 1),
+  );
   copy.level = 3;
   assert.ok(questProgress(copy).rows.find((g) => g.key === "young").done);
   baby.parents = [0, 0];
@@ -104,7 +106,7 @@ test("Open fences block pairing. Sheep and cattle inherit rare coats from two ra
     fence.gate = "closed";
     invalidateYards(s);
     assert.ok(breed(s, 0, 1, now));
-    assert.ok(welcome(s, 0, now + 240000));
+    assert.ok(welcome(s, 0, now + 900000));
     assert.equal(s.animals.at(-1).rare, true);
     assert.equal(s.animals.at(-1).kind, kind);
   }

@@ -46,7 +46,8 @@ export function* crossedTiles(start, end) {
 }
 
 export function startStroke(game, tool, seed, start) {
-  if (!["plow", "unplow", "plant", "harvest"].includes(tool)) return null;
+  if (!["plow", "unplow", "plant", "harvest", "water"].includes(tool))
+    return null;
   const visited = new Set();
   let previous = start;
   return {

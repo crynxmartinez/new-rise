@@ -5,12 +5,12 @@ export const seasons = ["Spring", "Summer", "Autumn", "Winter"];
 export const unlocks = [
   "",
   "Husbandry · wells · grain mill · potato & onion",
-  "Irrigation · corn · seasonal seeds · cucumber & lettuce · apple & lemon trees",
-  "Dairy · bakery · feed mill · garlic & bell pepper · peach trees",
-  "Farmhands · zones · cottages · Seed Depot · preserves · rice & chili · cherry trees",
-  "Managed orchards · fishing · blueberry & lavender · pear trees",
-  "Loom · sawmill · workshop · cotton & sugarcane · orange trees",
-  "Roadside stall",
+  "Ducks · irrigation · corn · seasonal seeds · cucumber & lettuce · apple & lemon trees",
+  "Goats · dairy · bakery · feed mill · garlic & bell pepper · peach trees",
+  "Rabbits · farmhands · zones · cottages · Seed Depot · preserves · rice & chili · cherry trees",
+  "Pigs · managed orchards · fishing · blueberry & lavender · pear trees",
+  "Bees · loom · sawmill · workshop · cotton & sugarcane · orange trees",
+  "Horses · roadside stall",
   "Greenhouse · rare livestock",
   "Entire valley",
 ];

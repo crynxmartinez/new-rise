@@ -33,6 +33,8 @@ export function yardPlan(
     Y = Math.floor(to / SIZE);
   const kit = starterKit(s);
   if (shelter(id)) {
+    if ((buildings[id].level || 1) > s.level)
+      return fail("Upgrade the barn first");
     X = x + 2;
     Y = y + 2;
     x -= 2;

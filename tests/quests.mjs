@@ -59,7 +59,7 @@ try {
   await act("nursery");
   await act("breed:0:1");
   const copy = await checkpoint(page);
-  assert.equal(copy.produce[1], 6);
+  assert.equal(copy.produce[1], 5);
   assert.ok(copy.animals[0].nest);
   await page.reload();
   await page.click("#quests");
@@ -69,7 +69,7 @@ try {
   await fit();
   await page.evaluate(async () => {
     const clock = await import("/src/clock.js");
-    clock.freezeClock(clock.gameNow() + 124000);
+    clock.freezeClock(clock.gameNow() + 484000);
     clock.resumeClock();
   });
   await page

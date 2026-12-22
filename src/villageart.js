@@ -215,7 +215,24 @@ export function person(g, a) {
   const gathering = a.working && a.job?.action === "Harvest";
   if (!striking && !picking && !gathering)
     line(g, 4, -22, 10, -14 + hand, 6, "#fac38a");
-  if (a.working && a.job?.action === "Plow") {
+  if (a.working && a.job?.action === "Water") {
+    g.save();
+    g.translate(11, -13 + hand * 0.3);
+    g.rotate(0.26);
+    line(g, -4, -3, 4, -3, 10, "#3f9297");
+    line(g, 2, 0, 13, -6, 3, "#84d2ce");
+    for (let d = 0; d < 3; d++)
+      oval(g, 14 + d * 2, -4 + ((a.step * 6 + d * 3) % 10), 1, 2, "#6ce6ff");
+    g.restore();
+  } else if (a.working && ["Breed", "Welcome"].includes(a.job?.action)) {
+    const y = -14 + hand * 0.45;
+    oval(g, 12, y, 9, 5, "#a75e30");
+    oval(g, 12, y - 2, 8, 3, "#f0bf54");
+    oval(g, 12, y - 4, 3, 4, "#fff5da");
+    const lift = (a.step * 4) % 13;
+    oval(g, 14, y - 14 - lift, 3, 5, "#e54254", -0.7);
+    oval(g, 18, y - 14 - lift, 3, 5, "#e54254", 0.7);
+  } else if (a.working && a.job?.action === "Plow") {
     const swing = Math.sin(a.step);
     line(g, 7, -20 + hand, 18 + 4 * swing, -9 + 9 * swing, 3, "#743719");
     line(
@@ -346,6 +363,48 @@ export function facility(g, id, t, p = {}, season = 0) {
   const live = !!p.queue?.length;
   const color = roofs[p.color ?? id % 4];
   oval(g, 4, 1, 32, 12, "#344c3540");
+  if (id >= 40) {
+    if (id === 43) {
+      box(-0.27, -0.27, 0, 0.54, 0.54, 0.2, wood);
+      for (let n = 0; n < 4; n++)
+        box(
+          -0.31,
+          -0.31,
+          0.2 + n * 0.17,
+          0.62,
+          0.62,
+          0.15,
+          n % 2 ? gold : ivory,
+        );
+      box(-0.39, -0.39, 0.9, 0.78, 0.78, 0.11, slate);
+      box(-0.15, 0.31, 0.34, 0.28, 0.1, 0.08, wood);
+      return;
+    }
+    const roof = ["#41899b", "#b6563d", "#995254", "#f3c050", "#316a62"][
+      id - 40
+    ];
+    const h = id === 44 ? 1.16 : id === 41 ? 0.62 : 0.82;
+    box(-0.38, -0.35, 0, 0.76, 0.65, h, wood);
+    box(-0.21, 0.3, 0, 0.38, 0.03, h * 0.76, ["#402619", "#402619", "#271b20"]);
+    face(
+      roof,
+      [-0.5, 0.42, h],
+      [0.5, 0.42, h],
+      [0.5, 0, h + 0.36],
+      [-0.5, 0, h + 0.36],
+    );
+    face("#783e28", [0.5, 0.42, h], [0.5, -0.42, h], [0.5, 0, h + 0.36]);
+    box(-0.5, 0.39, h - 0.03, 1, 0.055, 0.09, ivory);
+    if (id === 40 || id === 42) {
+      oval(g, -7, 5, 25, 10, id === 40 ? "#479db7" : "#90533b");
+      oval(g, -8, 5, 20, 7, id === 40 ? "#7cdadf" : "#b98059");
+      oval(g, -15, 3, 7, 1, "#ffffff77");
+    } else {
+      box(0.13, 0.34, 0.04, 0.24, 0.18, 0.25, gold);
+      box(0.18, 0.33, 0.26, 0.15, 0.18, 0.17, ivory);
+    }
+    return;
+  }
   if (id === SEED_DEPOT) {
     box(-0.45, -0.36, 0, 0.9, 0.76, 0.12, slate);
     box(-0.4, -0.33, 0.12, 0.8, 0.66, 0.69, ivory);

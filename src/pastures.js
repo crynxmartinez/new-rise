@@ -3,8 +3,10 @@ import { tiles } from "./world.js";
 export const FENCE = 1,
   COOP = 4,
   PEN = 5;
-export const shelter = (id) => id === COOP || id === PEN;
-export const accepts = (id, kind) => id === (kind === 0 ? COOP : PEN);
+export const animalHomes = [COOP, PEN, 40, 41, 42, 43, 44];
+export const shelter = (id) => animalHomes.includes(id);
+export const accepts = (id, kind) =>
+  id !== undefined && id === [COOP, PEN, PEN, 40, PEN, 41, 42, 43, 44][kind];
 const allowance = { [FENCE]: 32, [COOP]: 1, [PEN]: 1 };
 export function validHomes(s) {
   const left = { ...allowance };
@@ -74,8 +76,13 @@ function enclosed(game, home, gates = null, known) {
   return region;
 }
 export function yardGates(game, home) {
-  const gates = new Set();
-  return enclosed(game, home, gates) ? [...gates] : [];
+  const layout = yards(game);
+  const key = layout.homes.get(home) || layout.outings.get(home) || home;
+  if (!layout.gates.has(key)) {
+    const gates = new Set();
+    layout.gates.set(key, enclosed(game, home, gates) ? [...gates] : []);
+  }
+  return layout.gates.get(key);
 }
 export function yards(game) {
   if (cache.has(game)) return cache.get(game);
@@ -95,7 +102,7 @@ export function yards(game) {
     }
     if (region && !visited) for (const tile of region) inside.add(tile);
   });
-  const result = { homes, inside, outings, openRegions };
+  const result = { homes, inside, outings, openRegions, gates: new Map() };
   cache.set(game, result);
   return result;
 }

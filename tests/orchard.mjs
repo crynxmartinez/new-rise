@@ -143,10 +143,10 @@ try {
         drawBuilding(
           g,
           { game: {} },
-          { building: 33, fruit: 120000 },
+          { building: 33, fruit: 600000 },
           2,
-          n / 1000,
-          n,
+          (n * 5) / 1000,
+          n * 5,
         ),
       ),
       unique((n) => drawField(g, { id: 18, planted: 0 }, 0, 0, 1, n / 1000, n)),

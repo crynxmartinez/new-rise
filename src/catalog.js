@@ -1,3 +1,4 @@
+import { gameNow } from "./clock.js";
 import { trees } from "./orchard.js";
 export const extra = [
   ["Feed station", 1, 2, 0, "Stock wheat or feed for nearby animals."],
@@ -9,7 +10,13 @@ export const extra = [
   ["Dairy", 3, 3, 2, "Turn fresh milk into cheese."],
   ["Feed mill", 3, 2, 2, "Make nourishing feed from wheat and corn."],
   ["Preserves", 4, 3, 1, "Cook strawberries into jam."],
-  ["Orchard", 5, 3, 1, "Pick apples every two minutes."],
+  [
+    "Orchard",
+    5,
+    3,
+    1,
+    "First crop in 10 min, then every 5 min. Water for extra fruit.",
+  ],
   ["Loom", 6, 4, 1, "Weave wool into fabric."],
   ["Sawmill", 6, 3, 3, "Saw timber into planks."],
   ["Workshop", 6, 4, 4, "Craft building supplies for upgrades."],
@@ -178,11 +185,15 @@ export const professions = [
   {
     name: "Farmer",
     cost: 75,
-    tasks: ["Plow", "Plant", "Harvest", "Deliver", "Pick"],
+    tasks: ["Plow", "Plant", "Water", "Harvest", "Deliver", "Pick"],
   },
   { name: "Lumberjack", cost: 60, tasks: ["Chop"] },
   { name: "Miner", cost: 65, tasks: ["Mine"] },
-  { name: "Rancher", cost: 75, tasks: ["Feed", "Collect", "Refill"] },
+  {
+    name: "Rancher",
+    cost: 75,
+    tasks: ["Feed", "Collect", "Refill", "Breed", "Welcome", "Deliver"],
+  },
 ];
 // Original worker IDs are permanent save keys. New hires store their job separately.
 const defaults = [0, 1, 2, 3, 0, 0, 1, 2, 3, 0];
@@ -203,7 +214,8 @@ export function candidate(s, role, home) {
   );
 }
 export const levelOf = (w) => 1 + Math.min(4, Math.floor((w.xp || 0) / 10));
-export const capacityOf = (w) => 4 + 2 * (w.pack || 0) + levelOf(w) - 1;
+export const capacityOf = (w, s, now = gameNow()) =>
+  (s?.valley.cartUntil > now ? 2 : 0) + 4 + 2 * (w.pack || 0) + levelOf(w) - 1;
 export const buildTime = (id) =>
   id === undefined ||
   (id >= 33 && id < 33 + trees.length) ||

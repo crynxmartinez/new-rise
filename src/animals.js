@@ -1,6 +1,19 @@
-import { species, animalName, validName, maturity } from "./livestock.js";
+import {
+  familyPage,
+  rehome,
+  rehomeBlock,
+  priceFor,
+  describeGenes,
+} from "./family.js";
+import {
+  traits,
+  species,
+  animalName,
+  validName,
+  maturity,
+} from "./livestock.js";
 import { buildings } from "./land.js";
-import { yards, homeCapacity, homeSpace } from "./pastures.js";
+import { yards, homeCapacity, homeSpace, accepts } from "./pastures.js";
 import { gameNow } from "./clock.js";
 import { gaps, moveGroup, penStats } from "./operations.js";
 export function herdPanel(
@@ -10,10 +23,12 @@ export function herdPanel(
 ) {
   const s = state.game,
     selected = new Set();
-  let bySpecies = "",
+  let availableOnly = false,
+    bySpecies = "",
     age = "",
     status = "",
     home = "",
+    filter = "",
     sort = "name",
     message = "";
   const pos = (i) => (i % 100) + 1 + ", " + (Math.floor(i / 100) + 1);
@@ -29,6 +44,10 @@ export function herdPanel(
       }))
       .filter(
         ({ a, young, product }) =>
+          (!filter ||
+            (filter === "star"
+              ? a.favorite
+              : String(a.trait || 0) === filter)) &&
           (!age || young === age) &&
           (!bySpecies || +bySpecies === a.kind) &&
           (!status || product === status) &&
@@ -75,6 +94,9 @@ export function herdPanel(
     const el = e.target,
       value = el.value;
     switch (el.dataset.herd) {
+      case "trait":
+        filter = value;
+        break;
       case "species":
         bySpecies = value;
         break;
@@ -102,6 +124,22 @@ export function herdPanel(
     open("herdDesk");
   });
   function page(view) {
+    if (view === "family")
+      return familyPage(
+        s,
+        state.familyId,
+        b,
+        (icon, name, desc, buttons = "") =>
+          '<div class="desk-line">' +
+          (icon ? portrait(icon) : "") +
+          "<div><b>" +
+          name +
+          "</b><small>" +
+          desc +
+          "</small></div>" +
+          buttons +
+          "</div>",
+      );
     if (view !== "herdDesk") return;
     const homes = [...yards(s).homes.keys()].map((i) => [
       i,
@@ -116,6 +154,10 @@ export function herdPanel(
         bySpecies,
         species.map((p, i) => [i, p.name]),
       ) +
+      select("trait", "Trait", filter, [
+        ["star", "Favorites"],
+        ...traits.map((name, i) => [i, name]),
+      ]) +
       select("age", "Age", age, [
         ["Young", "Young"],
         ["Adult", "Adult"],
@@ -143,13 +185,42 @@ export function herdPanel(
       html += '<p class="desk-note">' + message + "</p>";
       message = "";
     }
-    html += "<h2>Move selected animals</h2>";
+    html +=
+      "<h2>Move selected animals</h2>" +
+      b(availableOnly ? "Show all homes" : "Find room", "availableHomes");
     html +=
       homes
         .map(([i, name]) => {
           const stats = penStats(s, i),
             slots = homeCapacity(s.plots[i]),
             free = homeSpace(s, i);
+          const pending = s.animals.filter(
+            (a) => a.home === i && a.nest,
+          ).length;
+          const zone = yards(s).homes.get(i);
+          const moving = [...selected].filter(
+            (id) => s.animals[id]?.home !== i,
+          );
+          if (
+            availableOnly &&
+            (!zone ||
+              free - pending < Math.max(1, moving.length) ||
+              (bySpecies !== "" && !accepts(s.plots[i].building, +bySpecies)) ||
+              moving.some(
+                (id) => !accepts(s.plots[i].building, s.animals[id].kind),
+              ) ||
+              stats.space -
+                stats.count -
+                s.animals.filter((a) => a.nest && zone.has(a.home)).length <
+                Math.max(
+                  1,
+                  moving.filter(
+                    (id) =>
+                      !zone.has(s.animals[id].home ?? s.animals[id].pasture),
+                  ).length,
+                ))
+          )
+            return "";
           return (
             '<div class="desk-line">' +
             portrait("building" + s.plots[i].building) +
@@ -160,6 +231,8 @@ export function herdPanel(
             " / " +
             slots +
             " home · " +
+            pending +
+            " pending · " +
             stats.count +
             (stats.space
               ? " / " + stats.space + " comfortable spaces"
@@ -175,7 +248,8 @@ export function herdPanel(
             "</div>"
           );
         })
-        .join("") || "<p>Build a fenced home before moving animals.</p>";
+        .join("") ||
+      "<p>No matching space. Check the species, close gates, upgrade or build a fenced home.</p>";
     html +=
       "<h2>Animals</h2>" +
       list()
@@ -190,6 +264,7 @@ export function herdPanel(
             ">" +
             portrait("pet" + (i < 5 ? i : 5 + a.kind)) +
             "</label><div><b>" +
+            (a.favorite ? "★ " : "") +
             name +
             " · " +
             species[a.kind].name +
@@ -198,8 +273,11 @@ export function herdPanel(
             " · " +
             product +
             " · " +
+            describeGenes(a) +
+            " · " +
             (a.home === undefined ? "Free range" : pos(a.home)) +
             "</small></div>" +
+            b("Family", "family:" + i) +
             b("Rename", "renamePet:" + i) +
             b("Find", "findPet:" + i) +
             "</div>",
@@ -220,6 +298,32 @@ export function herdPanel(
   }
   function handle(cmd, id) {
     switch (cmd) {
+      case "family":
+        state.familyId = id;
+        open("family");
+        return true;
+      case "starPet":
+        s.animals[id].favorite = !s.animals[id].favorite;
+        commit();
+        open("family");
+        return true;
+      case "rehome":
+        if (
+          rehomeBlock(s, id, gameNow()) ||
+          !confirm(
+            "Send " +
+              animalName(id, s) +
+              " to a neighboring farm for " +
+              priceFor(s.animals[id]) +
+              " gold? This is permanent.",
+          )
+        )
+          return true;
+        if (rehome(state, id)) {
+          selected.clear();
+          message = "Animal rehomed.";
+        }
+        break;
       case "findPet":
         tool("");
         state.locateAnimal(id);
@@ -242,6 +346,10 @@ export function herdPanel(
         }
         break;
       }
+      case "availableHomes":
+        availableOnly = !availableOnly;
+        open("herdDesk");
+        return true;
       case "markPets":
         for (const { i } of list()) selected.add(i);
         break;

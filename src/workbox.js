@@ -2,6 +2,7 @@ import { reservations, orderJobs } from "./jobs.js";
 import { gameNow } from "./clock.js";
 import {
   pickings,
+  needsWater,
   canPlace,
   index,
   owned,
@@ -40,8 +41,12 @@ function matches(s, i, action, now, previous) {
         p.wing === undefined &&
         p.item === undefined
       );
+    case "Water":
+      return previous ? previous === "Plant" : needsWater(p, now);
     case "Harvest":
-      return previous ? previous === "Plant" : p?.id !== undefined;
+      return previous
+        ? ["Plant", "Water"].includes(previous)
+        : p?.id !== undefined;
     case "Pick":
       return fruitReady(p, now);
 

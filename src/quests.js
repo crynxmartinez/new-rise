@@ -152,7 +152,7 @@ export const chapters = [
       "harvest",
       4,
       "Harvest your first crops",
-      "Drag Harvest over ripe carrots or wheat.",
+      "Water new seeds first. Drag Harvest over ripe crops.",
       "harvest",
       "Harvest",
       "questHarvest",

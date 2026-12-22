@@ -64,7 +64,7 @@ try {
   await click("animals");
   await action("care:2");
   await action("care:3");
-  assert.deepEqual((await readSave()).goods, [1, 1, 1]);
+  assert.deepEqual((await readSave()).goods, [1, 1, 1, ...Array(6).fill(0)]);
   await action("find:2");
   await page.waitForTimeout(800);
   await page.screenshot({ path: "tests/cow.png" });

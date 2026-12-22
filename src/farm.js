@@ -25,7 +25,7 @@ import {
   MAX_ORDERS,
   COTTAGE,
 } from "./catalog.js";
-import { addLivestock, validLivestock } from "./livestock.js";
+import { addLivestock, validLivestock, species } from "./livestock.js";
 import { newVisit, validVisit } from "./merchant.js";
 import {
   buildings,
@@ -72,7 +72,15 @@ export const crops = [
     level: 2,
   })),
   ...fieldCrops,
-];
+].map((c) => {
+  const delay = Math.min(60, 25 + c.level * 5);
+  return {
+    ...c,
+    seconds: c.seconds + delay,
+    regrow: c.regrow ? c.regrow + delay : c.regrow,
+    delay,
+  };
+});
 export const supplies = [
   { name: "Timber", cost: 8 },
   { name: "Stone", cost: 10 },
@@ -281,6 +289,11 @@ function validValley(s) {
       w.queue.length > MAX_ORDERS
     )
       return false;
+    if (
+      w.goodsCargo !== undefined &&
+      (!w.cargo || !bag(w.goodsCargo, species.length))
+    )
+      return false;
     if (w.cargo !== undefined && !bag(w.cargo, crops.length)) return false;
     if (
       w.fruitCargo !== undefined &&
@@ -305,8 +318,11 @@ function validValley(s) {
       )
         return false;
       if (
+        (job.action === "Breed" &&
+          (!count(job.mate) || !s.animals[job.mate])) ||
         (job.action === "Plant" && !crops[job.choice]) ||
-        (["Feed", "Collect"].includes(job.action) && !s.animals[job.choice])
+        (["Feed", "Collect", "Breed", "Welcome"].includes(job.action) &&
+          !s.animals[job.choice])
       )
         return false;
     }
@@ -314,6 +330,25 @@ function validValley(s) {
   return true;
 }
 function validProject(p) {
+  if (
+    p.ranch !== undefined &&
+    (!shelter(p.building) ||
+      !count(p.ranch?.target) ||
+      p.ranch.target > 8 ||
+      !count(p.ranch.reserve) ||
+      p.ranch.reserve > 9999 ||
+      !["select", "welcome", "feed", "collect"].every(
+        (k) => typeof p.ranch[k] === "boolean",
+      ))
+  )
+    return false;
+  if (
+    (p.dry !== undefined &&
+      (p.dry !== true || p.id === undefined || p.watered || !p.cycle)) ||
+    (p.cycle !== undefined &&
+      (p.cycle !== true || p.id === undefined || (!p.watered && !p.dry)))
+  )
+    return false;
   if (p.variant !== undefined && (!count(p.variant) || !recipeFor(p)))
     return false;
   if (
@@ -376,6 +411,8 @@ function validProject(p) {
 export function valid(s) {
   return (
     s?.version === 5 &&
+    optionalCount(s.wax) &&
+    optionalCount(s.fertilizer) &&
     validLivestock(s) &&
     validValley(s) &&
     validVisit(s.merchant) &&
@@ -429,9 +466,44 @@ export function valid(s) {
     )
   );
 }
-export function duration(p) {
+export function needsWater(p, now = gameNow()) {
   return (
-    (p.picks ? crops[p.id].regrow : crops[p.id].seconds) *
+    (!!p &&
+      (p.dry ||
+        ((treeFor(p) || p.building === 15) &&
+          !p.until &&
+          !p.watered &&
+          p.fruit > now))) ||
+    false
+  );
+}
+export function waterPlot(p, now) {
+  if (!needsWater(p, now)) return false;
+  if (p.dry) {
+    delete p.dry;
+    p.planted = now;
+  }
+  p.watered = true;
+  return true;
+}
+function planting(s, i, id, now, picks = 0) {
+  const wet = watered(s, i) || calendar(s, now).wet;
+  return {
+    id,
+    planted: now,
+    watered: wet,
+    ...(!wet ? { dry: true } : {}),
+    ...(picks ? { picks } : {}),
+    cycle: true,
+  };
+}
+export function duration(p) {
+  if (p.dry) return Infinity;
+  if (p.cycle)
+    return (p.picks ? crops[p.id].regrow : crops[p.id].seconds) * 1000;
+  // Legacy plots keep their original deadlines, including the old water speed bonus.
+  return (
+    ((p.picks ? crops[p.id].regrow : crops[p.id].seconds) - crops[p.id].delay) *
     1000 *
     (p.watered === true ? 0.75 : 1)
   );
@@ -452,7 +524,11 @@ export function plantTree(s, i, id, convert = false, now = gameNow()) {
   const cost = tree.cost - (convert ? decor[2].cost : 0);
   if (s.coins < cost) return "Not enough gold for this tree";
   s.coins -= cost;
-  setPlot(s, i, { building: id, fruit: now + tree.seconds * 1000 });
+  setPlot(s, i, {
+    building: id,
+    fruit: now + tree.first * 1000,
+    watered: watered(s, i) || calendar(s, now).wet,
+  });
   return "";
 }
 export function removeTree(s, i, confirmed = false) {
@@ -466,6 +542,8 @@ export function tend(s, i, tool, seed, now = gameNow()) {
     return "Outside your fence. Upgrade the barn for more land.";
   if (i === s.mailbox) return "Move the mailbox first";
   const p = s.plots[i];
+  if (tool === "water")
+    return waterPlot(p, now) ? "" : "Choose dry crops or a growing fruit tree";
   if (tool === "harvest" && (treeFor(p) || p?.building === 15))
     return pickFruit(s, i, now) ? "" : "Fruit isn't ripe yet";
   if (p?.building !== undefined || p?.wing !== undefined)
@@ -494,25 +572,15 @@ export function tend(s, i, tool, seed, now = gameNow()) {
     if (!crops[seed] || crops[seed].level > s.level || !s.seeds[seed])
       return "Choose an available seed";
     s.seeds[seed]--;
-    s.plots[i] = {
-      id: seed,
-      planted: now,
-      watered: watered(s, i) || calendar(s, now).wet,
-    };
+    s.plots[i] = planting(s, i, seed, now);
   } else if (tool === "harvest") {
     if (p?.id === undefined) return "Choose a ripe crop";
+    if (p.dry) return "Water this crop to start growing";
     if (remaining(p, now)) return "Ready in " + remaining(p, now) + "s";
     s.valley.harvests = (s.valley.harvests || 0) + 1;
     s.produce[p.id] += watered(s, i, true) ? 2 : 1;
     s.plots[i] =
-      pickings(p) > 1
-        ? {
-            id: p.id,
-            planted: now,
-            picks: (p.picks || 0) + 1,
-            watered: watered(s, i) || calendar(s, now).wet,
-          }
-        : {};
+      pickings(p) > 1 ? planting(s, i, p.id, now, (p.picks || 0) + 1) : {};
   } else return "Choose a tool";
   return "";
 }
@@ -664,6 +732,8 @@ function growInventory(s) {
 export function migrateFarmData(s) {
   const v = s?.valley;
   if (!v) return s;
+  if (Array.isArray(s.goods) && s.goods.length === 3)
+    s.goods = [...s.goods, ...species.slice(3).map(() => 0)];
   // Old five-minute trip IDs could otherwise block trading for many farm days.
   if (s.merchant && !s.merchant.calendarTrips) {
     const m = s.merchant;

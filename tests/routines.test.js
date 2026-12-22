@@ -127,7 +127,7 @@ test("rancher visits the designated animal, collects and feeds, and leaves other
   s.produce[1] = 1;
   assignZone(s, 3, createZone(s, 3, field, field));
   run(s, 17000);
-  assert.deepEqual(s.goods, [1, 0, 0]);
+  assert.deepEqual(s.goods, [1, ...Array(8).fill(0)]);
   assert.equal(s.produce[1], 0);
   assert.ok(s.animals[0].fed);
 });

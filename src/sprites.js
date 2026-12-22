@@ -114,17 +114,38 @@ export function prepareSprites(state) {
 // cadence. Positions, depth order, paths and hit testing still update every frame.
 const actorIds = new WeakMap();
 let nextActor = 0;
-export function drawPose(g, a, t, draw, highlight = false) {
-  if (!reduced && !far && scale >= 2) return draw(g);
+export function drawPose(
+  g,
+  a,
+  t,
+  draw,
+  highlight = false,
+  crowdedHerd = false,
+) {
+  if (!crowdedHerd && !reduced && !far && scale >= 2) return draw(g);
   let id = actorIds.get(a);
   if (id === undefined) {
     id = ++nextActor;
     actorIds.set(a, id);
   }
   const moving = a.walking || a.working || a.next != null || a.reaction > 0;
-  const rate = moving ? (far ? 15 : 24) : far ? 6 : 12;
+  // Keep movement smooth, but share the redraw budget across a crowded pasture.
+  const rate = crowdedHerd
+    ? moving
+      ? 14
+      : 6
+    : moving
+      ? far
+        ? 15
+        : 24
+      : far
+        ? 6
+        : 12;
   const frame = Math.floor(t * rate + ((id * 0.618) % 1));
-  const density = far ? 1 : Math.min(reduced ? 1.5 : 2, scale);
+  const density =
+    far || (crowdedHerd && reduced && scale <= 1.5)
+      ? 1
+      : Math.min(reduced ? 1.5 : 2, scale);
   const pose = [frame, rate, highlight, a.face, a.action, a.job?.action].join();
   const image = images.get(
     "actor" + id,
@@ -160,7 +181,8 @@ export function drawField(g, p, x, y, i, t, now) {
   const phase = planted
     ? Math.floor((((t + i) % Math.PI) * count) / Math.PI)
     : 0;
-  const key = "p" + [species, stage, phase, count, +!!p.watered].join();
+  const key =
+    "p" + [species, stage, phase, count, p.dry ? 2 : +!!p.watered].join();
   const image = images.get(key, scale, 90, 84, 52, (ctx) => {
     soil(ctx);
     if (p.watered) oval(ctx, 0, -5, 29, 12, "#4bacc335");
@@ -174,6 +196,10 @@ export function drawField(g, p, x, y, i, t, now) {
               ? 1
               : 0.8;
       crop(ctx, p.id, growth, (phase * Math.PI) / count);
+      if (p.dry) {
+        oval(ctx, 0, -24, 7, 7, "#254553");
+        oval(ctx, 0, -24, 4, 5, "#6edcff");
+      }
     }
   });
   g.drawImage(image, x - 45, y - 52, 90, 84);
@@ -201,6 +227,7 @@ export function drawBuilding(g, state, p, i, t, now) {
       fruitTree(ctx, tree, stage / steps, p.picked, (phase * Math.PI) / count),
     );
     g.drawImage(image, -38, -84, 76, 96);
+    if (p.watered && !far) oval(g, 0, -2, 15, 4, "#44bbff88");
     return;
   }
   const neighbors = id === FENCE ? links(game.plots, i) : null;

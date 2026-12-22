@@ -1,15 +1,17 @@
+import { ranchTask, spareWheat, refillWheat } from "./breeding.js";
+import { yards } from "./pastures.js";
 import { fruitReady } from "./orchard.js";
 import { held, farmFacilities } from "./village.js";
 import { gameNow } from "./clock.js";
 import { reservations, jobTiles } from "./jobs.js";
 import { distance as dist } from "./navigation.js";
-import { SIZE, owned, canPlace, remaining, crops } from "./farm.js";
+import { SIZE, owned, canPlace, remaining, crops, needsWater } from "./farm.js";
 import { resource, obstacles } from "./land.js";
 import { calendar } from "./seasons.js";
 import { workerType, ready, COTTAGE, capacityOf, levelOf } from "./catalog.js";
 
 export const zones = [
-  ["Field", "#238fbd", 0, "Plow, sow, harvest and replant."],
+  ["Field", "#238fbd", 0, "Plow, sow, water, harvest and replant."],
   ["Woodlot", "#368350", 1, "Cut trees until the barn has enough timber."],
   ["Quarry", "#7960bd", 2, "Mine rocks until the barn has enough stone."],
   [
@@ -23,7 +25,7 @@ export const zones = [
     "Orchard",
     "#c04880",
     0,
-    "Barn 5 · Pick ripe trees and deliver fruit to the barn.",
+    "Barn 5 · Water trees, pick fruit and deliver it to the barn.",
   ],
   ["Vegetable garden", "#548b23", 0, "Grow and replant the crop you select."],
 ];
@@ -114,6 +116,7 @@ export function train(s, k, key) {
   return true;
 }
 export const loadOf = (w) =>
+  (w.goodsCargo?.reduce((a, b) => a + b, 0) || 0) +
   (w.cargo?.reduce((a, b) => a + b, 0) || 0) +
   (w.fruitCargo?.reduce((a, b) => a + b, 0) || 0);
 export const atHome = (w) => w.home !== undefined && w.cell === w.home;
@@ -130,7 +133,9 @@ function taskAt(s, z, i, now) {
   const p = s.plots[i];
   if (z.kind === 5) {
     if (fruitReady(p, now)) return "Pick";
+    if (needsWater(p, now)) return "Water";
   } else if (p?.id !== undefined) {
+    if (p.dry) return "Water";
     if (!remaining(p, now)) return "Harvest";
   } else if (
     p &&
@@ -200,8 +205,25 @@ function choose(s, k, w, z, herd, now) {
     !(w.blocked === i && w.retry > now) && !busy.some((tiles) => tiles.has(i));
   const job = (action, i, choice = 0) => ({ action, i, choice, auto: true });
   if (z.kind === 3) {
+    let blocker = "";
+    for (const home of yards(s).homes.keys()) {
+      if (
+        !contains(z, home) ||
+        !s.plots[home]?.ranch?.target ||
+        !available(home)
+      )
+        continue;
+      const plan = ranchTask(s, home, now);
+      if (plan.action) return { ...plan, i: home, auto: true };
+      blocker ||= plan.reason;
+    }
     for (const type of ["Collect", "Feed"])
       for (const [id, a] of s.animals.entries()) {
+        const policy = s.plots[a.home]?.ranch;
+        if (
+          type === "Feed" ? policy?.feed === false : policy?.collect === false
+        )
+          continue;
         const here =
           herd[id]?.cell >= 0 ? herd[id].cell : (a.lastCell ?? a.home);
         const i = here >= 0 ? here : a.home;
@@ -216,14 +238,15 @@ function choose(s, k, w, z, herd, now) {
         if (
           type === "Collect"
             ? a.ready <= now
-            : a.ready > now && !a.fed && s.produce[1] > held(s, "produce", 1)
+            : a.ready > now &&
+              !a.fed &&
+              (a.trait === 2 || spareWheat(s, a.home) > 0)
         )
           return job(type, i, id);
       }
     if (
       s.valley.refill &&
-      (s.produce[1] > held(s, "produce", 1) ||
-        s.valley.stock[3] > held(s, "stock", 3))
+      (refillWheat(s) || s.valley.stock[3] > held(s, "stock", 3))
     ) {
       for (const i of farmFacilities(s).feeders) {
         const p = s.plots[i];
@@ -237,7 +260,7 @@ function choose(s, k, w, z, herd, now) {
           return job("Refill", i);
       }
     }
-    w.note = "Waiting for animals or wheat";
+    w.note = blocker || "Waiting for animals or wheat";
     return;
   }
   const gather = z.kind === 1 || z.kind === 2;
@@ -264,7 +287,15 @@ function choose(s, k, w, z, herd, now) {
   }
   const tasks = zoneTasks(s, z, now);
   if (!tasks) return checking(w, now);
-  for (const action of ["Chop", "Mine", "Pick", "Harvest", "Plant", "Plow"]) {
+  for (const action of [
+    "Chop",
+    "Mine",
+    "Pick",
+    "Harvest",
+    "Water",
+    "Plant",
+    "Plow",
+  ]) {
     const rows = tasks.get(action);
     if (
       !rows ||
@@ -322,7 +353,7 @@ export function planWork(s, k, w, herd, now) {
     w.checkAt > now
   )
     return false;
-  if (w.cargo && (!w.on || loadOf(w) >= capacityOf(w))) return false;
+  if (w.cargo && (!w.on || loadOf(w) >= capacityOf(w, s, now))) return false;
   const night = calendar(s, now).night;
   w.checkAt = now + 10000;
   if (w.home !== undefined && night) {
@@ -366,7 +397,10 @@ export function planWork(s, k, w, herd, now) {
       break;
     }
   }
-  if (!next || (w.cargo && !["Pick", "Harvest"].includes(next.action)))
+  if (
+    !next ||
+    (w.cargo && !["Pick", "Harvest", "Collect"].includes(next.action))
+  )
     return false;
   w.queue.push(next);
   delete w.checkAt;

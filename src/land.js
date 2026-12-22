@@ -21,7 +21,7 @@ export const buildings = [
     name: "Water well",
     wood: 2,
     stone: 3,
-    description: "New crops within two tiles grow in 25% less time.",
+    description: "Automatically waters crops and fruit trees within two tiles.",
   },
   {
     name: "Grain mill",
@@ -39,7 +39,7 @@ export const buildings = [
     name: "Livestock pen",
     wood: 4,
     stone: 0,
-    description: "Adds 4 spaces for cows and sheep. Upgrade to 6 or 8.",
+    description: "Houses cows, sheep and goats. Upgrade to 6 or 8.",
   },
   ...extra,
   ...trees,
@@ -51,6 +51,29 @@ export const buildings = [
     description:
       "Order seeds for your fields and vegetable gardens. Choose how many plantings to keep in stock.",
   },
+  ...[
+    ["Duck pond", 2, 5, "Ducks swim, preen and lay eggs."],
+    [
+      "Rabbit hutch",
+      4,
+      7,
+      "Rabbits grow soft fiber and hop around their yard.",
+    ],
+    ["Pigsty", 5, 8, "Pigs root for truffles and produce fertilizer."],
+    [
+      "Apiary",
+      6,
+      9,
+      "Colonies visit blossoms, pollinate trees and yield honey and wax.",
+    ],
+    ["Stable", 7, 12, "Horses haul carts along roads and earn delivery fares."],
+  ].map(([name, level, wood, description]) => ({
+    name,
+    level,
+    wood,
+    stone: 0,
+    description,
+  })),
 ];
 export const MILL_TIME = 30000;
 export const MILL_GOLD = 90;

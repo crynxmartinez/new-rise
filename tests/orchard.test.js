@@ -55,6 +55,7 @@ test("new seeds unlock by level and regrowth needs no spare seeds", () => {
     let time = t;
     for (let left = c.regrow ? 3 : 1; left > 0; left--) {
       assert.equal(pickings(s.plots[i]), left);
+      if (s.plots[i].dry) assert.equal(tend(s, i, "water", 0, time), "");
       time += remaining(s.plots[i], time) * 1000;
       assert.ok(tend(s, i, "harvest", 0, time - 1));
       assert.equal(tend(s, i, "harvest", 0, time), "");
@@ -80,9 +81,7 @@ test("tree stages, exact ripeness across moves, repeated picks and explicit remo
     const p = s.plots[i],
       end = p.fruit;
     assert.deepEqual(
-      [0, 0.3, 0.6, 0.8, 1].map((f) =>
-        treeStage(p, t + tree.seconds * 1000 * f),
-      ),
+      [0, 0.3, 0.6, 0.8, 1].map((f) => treeStage(p, t + tree.first * 1000 * f)),
       ["Sapling", "Young tree", "In bloom", "Ripening", "Ready to pick"],
     );
     assert.ok(relocate(s, i, i + 1));
@@ -109,7 +108,7 @@ test("convert only by choice, keep decorative apples safe, reject lumberjacks", 
   assert.ok(!pickFruit(s, i, t));
   assert.equal(plantTree(s, i, 33, true, t), "");
   assert.equal(workBox(s, 1, { action: "Chop" }, i, i, [], t).jobs.length, 0);
-  assert.equal(s.plots[i].fruit, t + 120000);
+  assert.equal(s.plots[i].fruit, t + 600000);
 });
 test("automatic farmer visits ripe fruit, carries it to the barn, and repeats after regrowth", () => {
   let s = farm();
@@ -149,7 +148,7 @@ test("automatic farmer visits ripe fruit, carries it to the barn, and repeats af
   assert.deepEqual(s.valley.stock.slice(13), [1, 1, 1, 1, 1]);
   assert.equal(s.plots[start + 7].fruit, t);
   s.valley.workerTime = t + 60000;
-  resumeWorkers(s, t + 260000);
+  resumeWorkers(s, t + 590000);
   assert.ok(s.valley.stock.slice(13).every((n) => n >= 2));
   assert.ok(valid(s));
 });
@@ -158,11 +157,11 @@ test("field automation delivers three picks then replants only after the last", 
   hire(s, 0);
   s.seeds[13] = 1;
   assignZone(s, 0, createZone(s, 0, i, i, 13));
-  resumeWorkers(s, t + 180000);
+  resumeWorkers(s, t + 410000);
   assert.equal(s.produce[13], 3);
   assert.deepEqual(s.plots[i], {});
   s.seeds[13] = 1;
-  resumeWorkers(s, t + 210000);
+  resumeWorkers(s, t + 445000);
   assert.equal(s.plots[i].id, 13);
 });
 test("upgrade old browser and database saves, including worker loads, prices and pending orders", () => {

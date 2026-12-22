@@ -254,7 +254,7 @@ export function workControls(s, k, b, tab) {
         (workerType(k, w) === 0 ? upgrade("pack", "Bag") : ""),
     ) +
     (workerType(k, w) === 0
-      ? "<p>Bag · " + loadOf(w) + " / " + capacityOf(w) + " items</p>"
+      ? "<p>Bag · " + loadOf(w) + " / " + capacityOf(w, s) + " items</p>"
       : "") +
     "<h2>Change job</h2><p>" +
     (w.queue.length || w.cargo

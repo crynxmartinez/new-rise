@@ -1937,6 +1937,30 @@ dialog[data-view="manage"][open]:has([data-do="residence:building"]) {
   }
 }
 
+@media (max-width: 1100px) {
+  nav > button:not(#mode) {
+    width: clamp(54px, 7vw, 75px);
+    font-size: 14px;
+  }
+}
+@media (max-width: 540px) {
+  main nav.plate {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 94vw;
+  }
+  main nav.plate > button:not(#mode) {
+    min-width: 0;
+    width: 100%;
+    flex-direction: row;
+    gap: 3px;
+    padding: 4px 0;
+  }
+  main nav.plate canvas {
+    width: 22px;
+    height: 22px;
+  }
+}
 nav > #demolish {
   min-width: 98px;
 }
@@ -2734,5 +2758,68 @@ dialog:not([data-view="review"]) footer {
   }
   .chapter h2 {
     font-size: 18px;
+  }
+}
+
+.family-link {
+  background: none;
+  color: var(--gold);
+  padding: 0;
+  text-align: left;
+  display: inline;
+  border: none;
+}
+.family-link:hover b {
+  text-decoration: underline;
+}
+.ranch-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #244d47;
+}
+.ranch-settings label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.ranch-settings input[type="number"] {
+  width: 75px;
+  background: #163739;
+  color: #fff4cd;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #b8a170;
+}
+.ranch-settings input[type="checkbox"],
+dialog[data-view="ranch"] input {
+  accent-color: #e7ad48;
+}
+#body .care {
+  grid-template-columns: 1.35fr 1fr 0.9fr 2.35fr;
+}
+#body .care button {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.1;
+  height: 38px;
+  padding-inline: 2px;
+}
+#body .animal-list .yield,
+#body .animal-list [id^="activity"] {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 660px) {
+  #body .care button {
+    font-size: 12px;
+  }
+  dialog[data-view="herdDesk"] .desk-line {
+    flex-wrap: wrap;
   }
 }

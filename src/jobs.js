@@ -46,7 +46,12 @@ export function reservations(queue, manual = false) {
     if (manual && j.auto && !j.done) continue;
     if (j.action === "Home" || j.action === "Deliver") continue;
     work.add(j.i);
-    if (j.action === "Plant" || j.action === "Plow" || j.action === "Harvest") {
+    if (
+      j.action === "Plant" ||
+      j.action === "Water" ||
+      j.action === "Plow" ||
+      j.action === "Harvest"
+    ) {
       previous.set(j.i, j.action);
       continue;
     }

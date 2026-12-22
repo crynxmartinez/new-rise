@@ -241,11 +241,12 @@ export function animalArt(g, a, t, wool = 1) {
   const eating = a.dip || 0;
   g.save();
   g.scale(a.face || 1, 1);
-  const scale = [1.06, 1, 0.84][a.kind];
+  const scale = [1.06, 1, 0.84, 1, 0.94, 0.96, 0.95, 1, 0.97][a.kind];
   g.scale(scale, scale);
   const time = t + a.id * 1.47;
   oval(g, 0, 0, a.kind === 0 ? 14 : 27, a.kind === 0 ? 5 : 8, "#34472551");
-  if (!a.kind) hen(g, a.id, time, phase, walking, eating);
+  if (a.kind >= 3) newAnimal(g, a, time, phase, walking, eating);
+  else if (!a.kind) hen(g, a.id, time, phase, walking, eating);
   else
     grazer(
       g,
@@ -258,9 +259,20 @@ export function animalArt(g, a, t, wool = 1) {
       a.kind === 2,
       wool,
     );
+  if ((a.coat || a.rare) && a.kind < 3)
+    oval(
+      g,
+      -5,
+      a.kind === 0 ? -14 : -27,
+      6,
+      4,
+      a.rare ? "#f9bd34" : ["", "#ad5b33", "#8199a6", "#e2c295"][a.coat],
+      0.25,
+    );
   g.restore();
 }
 export function goodArt(g, id) {
+  if (id >= 3) return ranchGood(g, id);
   if (id === 0) {
     shape(
       g,
@@ -306,15 +318,26 @@ export function drawAnimal(g, a, game, t, now, highlight) {
       0.53 + 0.47 * Math.min(1, Math.max(0, (now - data.born) / maturity));
     g.scale(size, size);
   }
-  if (data.rare) g.filter = "sepia(0.8) saturate(2)";
+
   animalArt(g, a, t, wool);
   g.restore();
+  if (data.rare) {
+    g.save();
+    g.translate(-16, -26);
+    shape(
+      g,
+      "M0 -9 L2 -3 L8 -2 L4 2 L5 8 L0 5 L-5 8 L-4 2 L-8 -2 L-2 -3Z",
+      "#ffd355",
+      "#934b1d",
+    );
+    g.restore();
+  }
   if (a.action === "Sleeping") {
     g.fillStyle = "#fff";
     g.font = "bold 15px Georgia";
     g.fillText("z Z", 12, -35 + Math.sin(t) * 3);
   }
-  const top = [40, 61, 48][a.kind];
+  const top = [40, 61, 48, 43, 51, 42, 41, 46, 65][a.kind];
   g.translate(0, -top + Math.sin(t * 3 + a.id) * 2);
   if (a.reaction > 0) {
     g.translate(0, -(2 - a.reaction) * 7);
@@ -333,4 +356,206 @@ export function drawAnimal(g, a, game, t, now, highlight) {
     goodArt(g, a.kind);
   }
   g.restore();
+}
+
+// Position joints from distance traveled so a slower animal's feet stay in sync.
+function newAnimal(g, a, t, phase, walking, dip) {
+  const k = a.kind,
+    step = walking ? Math.sin(phase) : 0;
+  const bob = walking ? Math.abs(step) * 2 : Math.sin(t * 2) * 0.5;
+  const coat = a.coat || 0;
+  const fur = a.rare ? "#f1b239" : ["", "#a86038", "#859aa4", "#f8edd4"][coat];
+  const ink = "#49312a";
+  if (k === 7) {
+    for (let j = 0; j < 3; j++) {
+      const angle = t * 2 + j * 2.094;
+      g.save();
+      g.translate(
+        11 * Math.cos(angle),
+        -22 + 5 * Math.sin(angle) + Math.sin(t * 7 + j) * 2,
+      );
+      oval(g, -2, -4, 4, 2 + Math.abs(Math.sin(t * 25)) * 2, "#d9faffde", -0.8);
+      oval(g, 1, -4, 4, 2, "#fffdec", 0.8);
+      oval(g, 0, 0, 6, 4, ink);
+      oval(g, -1, 0, 4, 3.6, "#ffbd26");
+      rod(g, -2, -3, -2, 3, ink, 1.8);
+      oval(g, 4, -1, 0.9, 0.9, "white");
+      g.restore();
+    }
+    return;
+  }
+  if (k === 3) {
+    const swim = a.action === "Swimming";
+    if (swim) {
+      oval(g, 0, 0, 21, 7, "#63c6d8");
+      oval(g, 0, 0, 18, 5, "#b3eff0");
+    } else
+      for (const d of [-1, 1]) {
+        rod(g, d * 4, -9, d * (4 + step * 5), -1, "#cb601d", 3);
+        oval(g, d * (4 + step * 5) + 2, -1, 4, 1.8, "#ffa629");
+      }
+    g.translate(0, (swim ? 6 : 0) - bob);
+    g.rotate(step * 0.12);
+    shape(g, "M-12 -12 L-23 -18 Q-20 -8 -10 -7Z", fur || "#916341");
+    oval(g, -1, -11, 16, 9, fur || "#fff4d9");
+    oval(g, -4, -12, 10, 6, "#a68766", step * 0.15);
+    rod(g, -9, -10, -3, -9, "#316877", 2);
+    g.translate(10 + dip * 4, -23 + dip * (13 + Math.sin(t * 8) * 2));
+    oval(g, 0, 0, 9, 9, "#206854");
+    oval(g, 1, -3, 7, 5, "#32866b");
+    oval(g, 10, 4, 7, 2.9, "#f89c21", 0.1);
+    eye(g, 4, -1, t, 1.5);
+    return;
+  }
+  const bunny = k === 5,
+    pig = k === 6,
+    horse = k === 8,
+    goat = k === 4;
+  const color =
+    fur ||
+    (bunny ? "#fff3df" : pig ? "#f69e99" : horse ? "#b96235" : "#e2c598");
+  const radius = bunny ? 12 : horse ? 23 : 18;
+  const height = bunny ? 11 : pig ? 16 : horse ? 30 : 23;
+  if (goat && a.action === "Climbing") oval(g, 0, 0, 20, 6, "#928c7a");
+  if (bunny && a.action === "Burrowing") oval(g, 1, 0, 16, 6, "#80523b");
+  const up =
+    a.action === "Climbing"
+      ? 6
+      : a.action === "Burrowing"
+        ? -6 + 3 * Math.sin(t * 9)
+        : bunny && walking
+          ? Math.max(0, Math.sin(phase)) * 10
+          : bob;
+  const y = -height - up + (a.settle || 0) * height * 0.5;
+  if (horse && a.hauling) {
+    rod(g, -12, -22, -43, -14, "#704320", 3);
+    g.fillStyle = "#aa602a";
+    g.fillRect(-55, -21, 25, 13);
+    for (let j = 0; j < 3; j++)
+      oval(g, -50 + j * 7, -21, 5, 5, j === 1 ? "#f7be34" : "#bdda58");
+    rod(g, -55, -17, -30, -17, "#ffbe62", 3);
+    oval(g, -43, -7, 8, 8, "#653e29");
+    rod(
+      g,
+      -43 - 6 * Math.cos(phase),
+      -7 - 6 * Math.sin(phase),
+      -43 + 6 * Math.cos(phase),
+      -7 + 6 * Math.sin(phase),
+      "#deb078",
+      2,
+    );
+  }
+  for (let j = 0; j < 4; j++) {
+    const front = j % 2,
+      far = j < 2;
+    const x = (front ? 1 : -1) * radius * 0.6 + (far ? 3 : 0);
+    const swing = step * (front === Number(far) ? -1 : 1);
+    const h =
+      (far ? -4 : -1) -
+      (walking
+        ? Math.max(0, Math.cos(phase) * (swing === step ? 1 : -1)) * 4
+        : 0) -
+      (bunny ? up * 0.85 : 0);
+    const reach = x + swing * (horse ? 8 : 4);
+    const joint = x + swing * 3 + (front ? 2 : -2);
+    const c = far ? "#875b49" : color;
+    rod(g, x, y + 4, joint, (y + h) * 0.5, c, 6);
+    rod(g, joint, (y + h) * 0.5, reach, h - 2, c, 4);
+    rod(g, reach - 1, h, reach + (bunny ? 5 : 2), h, bunny ? color : ink, 4);
+  }
+  g.translate(0, y);
+  g.save();
+  g.translate(-radius + 2, -3);
+  g.rotate(Math.sin(t * 4) * 0.38);
+  if (pig)
+    shape(g, "M0 0 Q-12 2 -8 -5 Q-4 -9 -4 -4 Q-4 0 -10 -4", null, "#b45654", 2);
+  else if (horse)
+    shape(g, "M2 -4 Q-16 -3 -10 22 L-6 19 L-4 22 Q-6 8 4 3Z", "#542e2b");
+  else oval(g, -3, -2, bunny ? 5 : 3, bunny ? 5 : 7, "#fff4d8", -0.6);
+  g.restore();
+  oval(g, 0, 0, radius + 1, bunny ? 10 : 12, ink);
+  oval(g, 0, -1, radius, bunny ? 9 : 11, color);
+  if (coat === 3 || goat) {
+    oval(g, -8, -3, 5, 6, "#845338");
+    oval(g, 2, 3, 3, 4, "#99653f");
+  }
+  if (horse) {
+    oval(g, 2, -6, 12, 7, "#533335");
+    rod(g, -7, -12, 10, -12, "#e1ac5b", 3);
+  }
+  g.translate(radius * 0.7, -4);
+  const bend = dip * (height - 4 + Math.sin(t * 7) * 2);
+  if (horse) {
+    rod(g, 0, 3, 8, -12 + bend, "#602d21", 16);
+    rod(g, 3, 3, 10, -12 + bend, color, 13);
+  }
+  g.translate(
+    (horse ? 12 : 5) + dip * 4,
+    (horse ? -12 : bunny ? -2 : 0) + bend,
+  );
+  g.rotate(dip * 0.35 + step * 0.05);
+  for (const d of [-1, 1]) {
+    if (bunny) {
+      const angle = d * 0.22 - 0.32 + 0.15 * Math.sin(t * 5);
+      oval(g, d * 4 - 3, -12, 4, 11, color, angle);
+      oval(g, d * 4 - 3, -12, 2, 8, "#efb09e", angle);
+    } else if (goat) {
+      rod(g, d * 5, -7, d * 7 - 3, -15, "#62453a", 3);
+      oval(g, d * 9, -5, 5, 2.5, color, d * 0.5);
+    } else oval(g, d * 6, -8, 4, 6, pig ? "#dc7773" : color, d * 0.5);
+  }
+  if (goat) shape(g, "M0 4 L5 15 L9 4Z", ivory);
+  oval(g, 0, 0, 11, 10, ink);
+  oval(g, 0, -0.6, 10, 9, color);
+  if (horse) shape(g, "M-10 -3 Q-13 -16 5 -10 L-3 -4 L-4 -7Z", "#48271e");
+  oval(
+    g,
+    7,
+    5,
+    pig ? 7 : horse ? 8 : 5,
+    pig ? 5 : 4,
+    pig ? "#e16e77" : horse ? "#f4c288" : ivory,
+  );
+  if (pig) {
+    oval(g, 5, 5, 1, 1.6, ink);
+    oval(g, 10, 5, 1, 1.6, ink);
+  } else oval(g, 10, 4, 1.6, 1.3, ink);
+  eye(g, 2, -2, t, 1.6);
+}
+
+function ranchGood(g, id) {
+  if (id === 3) {
+    oval(g, 0, 0, 12, 16, "#bcded7");
+    oval(g, -4, -6, 4, 6, "#e2f4ec");
+    return;
+  }
+  if (id === 4) {
+    rod(g, 0, -15, 0, 12, "#e4fcff", 18);
+    oval(g, 0, -15, 10, 4, "#57a869");
+    oval(g, 0, 4, 7, 5, "#78b775");
+    return;
+  }
+  if (id === 5) {
+    for (let i = 0; i < 8; i++)
+      oval(g, 8 * Math.sin(i), 8 * Math.cos(i), 8, 8, "#f4d8ce");
+    oval(g, 0, 0, 10, 10, "#fff2e2");
+    return;
+  }
+  if (id === 6) {
+    oval(g, 0, 1, 16, 12, "#5f3b33");
+    for (let i = 0; i < 8; i++)
+      oval(g, 10 * Math.sin(i * 4), 7 * Math.cos(i), 3, 2, "#916750");
+    return;
+  }
+  if (id === 7) {
+    rod(g, 0, -6, 0, 9, "#ec8d18", 24);
+    rod(g, -10, -14, 10, -14, "#a35a35", 6);
+    oval(g, 0, 0, 10, 6, "#ffe89f");
+    rod(g, 0, -4, 0, 4, "#83522b", 3);
+    return;
+  }
+  shape(g, "M-16 -12 H16 V12 H-16 Z", "#e6b469");
+  rod(g, -15, -11, 0, 2, "#a36435", 2);
+  rod(g, 15, -11, 0, 2, "#a36435", 2);
+  oval(g, 5, 5, 7, 7, "#ffd746");
 }

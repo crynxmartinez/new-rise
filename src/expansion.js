@@ -5,7 +5,9 @@ import { resource, obstacles, buildings } from "./land.js";
 import { gameNow } from "./clock.js";
 
 // Only the anchor runs production. Extra tiles point to it and share its lifetime.
-const growing = new Set([3, 4, 5, 11, 12, 13, 14, 16, 17, 18, 20]);
+const growing = new Set([
+  3, 4, 5, 40, 41, 42, 43, 44, 11, 12, 13, 14, 16, 17, 18, 20,
+]);
 const directions = [-1, 1, -tiles, tiles];
 const squares = [-1, 1].flatMap((x) =>
   [-tiles, tiles].map((y) => [x, y, x + y]),

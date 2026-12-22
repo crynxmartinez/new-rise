@@ -142,13 +142,15 @@ test("stall proceeds are only available after the sale", () => {
   assert.equal(s.coins, 30);
   assert.ok(valid(s));
 });
-test("rain during a break shortens a waiting harvest", () => {
+test("a waiting harvest finishes only after watering and growth", () => {
   const s = farm();
   s.merchant.start = t - DAY / 3 + 4000;
   tend(s, field, "plow", 0, t);
   tend(s, field, "plant", 0, t);
   command(s, 0, "Harvest", field);
   resumeWorkers(s, t + 19000);
+  assert.equal(s.produce[0], 0);
+  resumeWorkers(s, t + 80000);
   assert.equal(s.produce[0], 1);
   assert.ok(!hasWork(s));
 });

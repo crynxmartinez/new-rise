@@ -49,11 +49,11 @@ test("production waits for collection and optional wheat speeds up one cycle", (
   assert.equal(feed(game, 2, now + 30000), false);
   assert.equal(collect(game, 2, now + 30000), true);
   assert.equal(collect(game, 3, now + 9000000), true);
-  assert.deepEqual(game.goods, [1, 1, 1]);
+  assert.deepEqual(game.goods, [1, 1, 1, ...Array(6).fill(0)]);
   assert.equal(sellGoods(game, 0, 2), false);
   assert.equal(sellGoods(game, 1, -1), false);
   for (let i = 0; i < 3; i++) assert.equal(sellGoods(game, i, 1), true);
-  assert.deepEqual(game.goods, [0, 0, 0]);
+  assert.deepEqual(game.goods, Array(9).fill(0));
   assert.equal(game.coins, 219);
   assert.ok(valid(JSON.parse(JSON.stringify(game))));
 });
@@ -68,7 +68,10 @@ test("adoption respects gold and herd size", () => {
     const before = game.coins;
     assert.ok(buyAnimal(game, kind, now));
     assert.equal(game.coins, before - species[kind].cost);
-    assert.equal(game.animals[i].ready, now + species[kind].seconds * 1000);
+    assert.equal(
+      game.animals[i].ready,
+      now + Math.max(300, species[kind].seconds) * 1000,
+    );
   }
   const balance = game.coins;
   assert.equal(buyAnimal(game, 0, now), false);

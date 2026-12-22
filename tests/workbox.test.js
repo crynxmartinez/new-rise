@@ -72,7 +72,7 @@ test("a farm box covers interior tiles, supports plow then sow then harvest and 
     b = index(48, 54);
   s.regrowth[index(46, 54)] = t + 200000;
   s.plots[b] = { building: 27 };
-  for (const action of ["Plow", "Plant", "Harvest"]) {
+  for (const action of ["Plow", "Plant", "Water", "Harvest"]) {
     const box = workBox(s, 0, { action }, a, b, [], t);
     assert.equal(box.jobs.length, 8);
     assert.ok(box.jobs.some((j) => j.i === index(47, 53)));

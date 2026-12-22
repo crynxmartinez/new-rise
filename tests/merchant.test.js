@@ -57,8 +57,9 @@ test("rare stock is saved, usable, and unavailable for regular purchase", () => 
   assert.equal(place(s, index(42, 42), 3), "");
   const i = index(52, 49);
   assert.equal(tend(s, i, "plant", 5, parked), "");
-  assert.equal(tend(s, i, "harvest", 0, parked + 60000), "");
-  assert.ok(trade(s, "sell", 5, 1, parked + 60000));
+  assert.equal(tend(s, i, "water", 0, parked), "");
+  assert.equal(tend(s, i, "harvest", 0, parked + 90000), "");
+  assert.ok(trade(s, "sell", 5, 1, parked + 90000));
   assert.equal(s.coins, 72);
   const restored = migrateSave(JSON.parse(JSON.stringify(s)));
   assert.ok(valid(restored));

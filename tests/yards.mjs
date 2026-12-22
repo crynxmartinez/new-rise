@@ -103,7 +103,7 @@ try {
   await page.clock.setFixedTime(new Date(saved.merchant.start + 130000));
   await tile(51, 43);
   await action("basket");
-  assert.deepEqual((await readSave()).goods, [0, 1, 2]);
+  assert.deepEqual((await readSave()).goods, [0, 1, 2, ...Array(6).fill(0)]);
   await page.setViewportSize({ width: 390, height: 844 });
   await click("construct");
   await page.screenshot({ path: "tests/mobile-yard.png" });

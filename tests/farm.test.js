@@ -46,8 +46,10 @@ test("only plowed land accepts seeds. Exactly one crop is stored and sold", () =
   assert.ok(tend(s, i, "plant", 2));
   assert.equal(tend(s, i, "plant", 0, 100000), "");
   assert.equal(s.seeds[0], 11);
-  assert.ok(tend(s, i, "harvest", 0, 119999));
-  assert.equal(tend(s, i, "harvest", 0, 120000), "");
+  assert.match(tend(s, i, "harvest", 0, 800000), /Water/);
+  assert.equal(tend(s, i, "water", 0, 800000), "");
+  assert.ok(tend(s, i, "harvest", 0, 849999));
+  assert.equal(tend(s, i, "harvest", 0, 850000), "");
   assert.ok(tend(s, i, "harvest"));
   assert.deepEqual(s.produce, [1, ...Array(22).fill(0)]);
   assert.equal(trade(s, "sell", 0, 2), false);
