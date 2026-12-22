@@ -1,5 +1,11 @@
 # New Rise
 
+## Farm guide
+
+Open **Guide** on the farm or in a menu, or press **/** on the map. Try **bread** to find the bakery plan, **carrot** to open the exact seed card, or **sprinkler** to find both the plan and sprinklers on your farm. Use **Manage** to open a building directly or **Find** to move the camera. The back arrow returns to your previous page and restores your search.
+
+Building plans show materials, unlock levels and utility requirements. Open a workshop to check ingredients, batch time, delivery rules and utilities. The ingredient buttons take you to sources for missing goods. For a powered workshop, manual batches can still run when the automatic production line is offline.
+
 ## Underground utilities
 
 Try the [level 2 utilities farm](http://127.0.0.1:5230/?utilities). This separate save starts with a wind generator, river pump, sprinkler and dry crops. Open **Utilities** beside Build or press **U**. Choose **Cable**, drag from Wind to Pump and confirm 5 gold. Choose **Main**, drag from Pump to Sprinkler and confirm 8 gold. Press **Q** to see both goals.

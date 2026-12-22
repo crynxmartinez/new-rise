@@ -51,7 +51,7 @@ const choice = (cmd, title, options, current) =>
     )
     .join("") +
   "</select></label>";
-function status(s, i) {
+export function serviceStatus(s, i) {
   const g = power(s),
     p = s.plots[i],
     id = p?.building;
@@ -87,7 +87,7 @@ export function utilityTip(s, i) {
     w = g.lines.w[i];
   return [
     name(s, i) + " · " + coords(i),
-    status(s, i),
+    serviceStatus(s, i),
     c ? (closed(c) ? "Switch off" : "Cable") : "",
     w
       ? closed(w)
@@ -113,7 +113,7 @@ function inspect(s, i) {
     " · " +
     coords(i) +
     "</strong><p>" +
-    status(s, i) +
+    serviceStatus(s, i) +
     "</p>";
   if (g.lines.c[i])
     html +=

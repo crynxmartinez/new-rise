@@ -103,6 +103,8 @@ export const bag = (s, key) => (key === "stock" ? s.valley.stock : s[key]);
 export const batchSize = (p) => rank(p) + 1;
 export const speed = (p) =>
   Math.round((recipeFor(p)[1] * 1000) / (1 + (rank(p) - 1) * 0.35));
+export const batchDuration = (s, i) =>
+  Math.ceil(speed(s.plots[i]) * (cleanWater(s, i) ? 0.85 : 1));
 export const remainingTime = (end, now = gameNow()) =>
   Math.max(0, Math.ceil((end - now) / 1000)) + "s";
 export function enqueue(s, i, now = gameNow()) {
@@ -113,10 +115,7 @@ export function enqueue(s, i, now = gameNow()) {
   if (r[3].some(([key, n, q]) => bag(s, key)[n] < q)) return false;
   for (const [key, n, q] of r[3]) bag(s, key)[n] -= q;
   p.queue ??= [];
-  p.queue.push(
-    Math.max(p.queue.at(-1) || 0, now) +
-      Math.ceil(speed(p) * (cleanWater(s, i) ? 0.85 : 1)),
-  );
+  p.queue.push(Math.max(p.queue.at(-1) || 0, now) + batchDuration(s, i));
   return true;
 }
 export function cancelBatch(s, i) {

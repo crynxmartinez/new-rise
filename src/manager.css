@@ -311,7 +311,22 @@
     position: static;
   }
 }
-@media (min-width: 541px) and (max-width: 780px) {
+/* Leave the bottom row clear for all nine farm tools on small laptops. */
+@media (min-width: 771px) and (max-width: 1080px) {
+  main nav.plate {
+    left: 50%;
+    gap: 3px;
+  }
+  main nav.plate > button:not(#mode) {
+    width: clamp(65px, 7.2vw, 78px);
+    font-size: 14px;
+  }
+  main aside,
+  main #zoom {
+    bottom: calc(var(--inset) + 98px);
+  }
+}
+@media (min-width: 541px) and (max-width: 770px) {
   main nav.plate {
     width: 96vw;
     gap: 2px;

@@ -6,6 +6,7 @@
     <title>New Rise • Homestead</title>
     <link rel="stylesheet" href="./src/map.css" />
     <link rel="stylesheet" href="./src/manager.css" />
+    <link rel="stylesheet" href="./src/guide.css" />
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -75,6 +76,9 @@
         >
           <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
         >Manage
+      </button>
+      <button id="farmGuide" class="plate" title="Farm guide and search (/)">
+        Guide
       </button>
       <section
         class="plate"
@@ -162,8 +166,15 @@
       <div id="status" role="status" hidden></div>
       <dialog class="plate" aria-labelledby="title">
         <header>
+          <button id="returnPage" type="button" hidden></button>
           <canvas id="headingIcon" data-icon="barn" aria-hidden="true"></canvas>
           <h1 id="title"></h1>
+          <button
+            id="openGuide"
+            type="button"
+            aria-label="Farm guide and search"
+            title="Farm guide and search (/)"
+          ></button>
           <button id="close" aria-label="Close">×</button>
         </header>
         <div id="tabs"></div>

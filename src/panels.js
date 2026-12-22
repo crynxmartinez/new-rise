@@ -1,3 +1,12 @@
+import {
+  groups as district,
+  constructionTabs,
+  mark,
+  serviceNeeds,
+  connectionIssue,
+} from "./guide.js";
+import { trees } from "./orchard.js";
+import { serviceStatus } from "./gridview.js";
 import { hireOptions } from "./residences.js";
 import { bed } from "./community.js";
 import { expansionPlan } from "./expansion.js";
@@ -30,7 +39,7 @@ import {
   upgradeCost,
   remainingTime,
   batchSize,
-  speed,
+  batchDuration,
   hireRole,
   command,
   fill,
@@ -57,22 +66,6 @@ export const views = [
   "garden",
   "dispatch",
 ];
-const district = {
-  utilityBuild: [52, 57, 10, 8, 2, 60, 9, 7, 53, 54, 59, 61, 62, 56],
-  villageBuild: Array.from({ length: 18 }, (_, n) => n + 45),
-  workshops: [3, 11, 12, 13, 14, 16, 17, 18, 19],
-  facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 15, 20],
-  garden: [21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
-};
-export const constructionTabs = [
-  ["construct", "Farm"],
-  ["facilities", "Fields"],
-  ["workshops", "Production"],
-  ["garden", "Garden"],
-  ["villageBuild", "Village"],
-  ["utilityBuild", "Utilities"],
-  ["directory", "My buildings"],
-];
 const dayTabs = [
   ["almanac", "Today"],
   ["crew", "Workers"],
@@ -96,6 +89,25 @@ const safeNote = (w) =>
     .replaceAll(">", "&gt;");
 const jobName = (j) =>
   j.action + (j.action === "Plant" ? " " + crops[j.choice].name : "");
+function utilityHelp(id, fault) {
+  if (fault === "Missing cable and pipe")
+    return id === 57
+      ? "Connect a generator, then run a main from the pump to a water user."
+      : "Connect a generator by cable and a water source by pipe.";
+  if (fault === "Missing cable")
+    return [52, 53, 62].includes(id)
+      ? "Drag a cable from here to a device."
+      : "Drag a cable from a generator to this building.";
+  if (fault === "Missing pipe")
+    return [8, 57, 59, 60].includes(id)
+      ? "Run a water main from here to a water user."
+      : "Run a pipe from a well, tank or powered pump.";
+  if (fault.includes("overload"))
+    return "Add generation or lower another building’s priority.";
+  if (fault.includes("pressure"))
+    return "Upgrade the long section to a water main.";
+  return "Inspect the connection and supply on the utility map.";
+}
 export function panels(state, { button: b, row, portrait, blueprint }) {
   const s = state.game,
     v = s.valley;
@@ -250,9 +262,17 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           : "Choose a role to hire. Open Tasks on your team to assign work.") +
         "</p>";
       html += group(
-        b("Housing · " + vacant(s).length + " vacant", "housing") +
-          b("Automation", "automation") +
-          b("Zones & routines", "zones", s.level < 4, true) +
+        b(
+          portrait("building27") + "Housing · " + vacant(s).length + " vacant",
+          "housing",
+        ) +
+          b(portrait("building3") + "Automation", "automation") +
+          b(
+            portrait("plant") + "Zones & routines",
+            "zones",
+            s.level < 4,
+            true,
+          ) +
           b(
             "Build cottage",
             "design:27",
@@ -297,7 +317,9 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         tab = state.workerTab || "tasks";
       const current = w.queue[0];
       const status = current
-        ? jobName(current) + " · " + safeNote(w)
+        ? safeNote(w).startsWith(jobName(current))
+          ? safeNote(w)
+          : jobName(current) + " · " + safeNote(w)
         : w.note === "Sleeping"
           ? "Sleeping inside"
           : state.people[k]?.activity || safeNote(w);
@@ -373,15 +395,31 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
 
         foot += b("Clear waiting", "emptyQueue", !w.queue.some((j) => !j.done));
       } else {
-        const task = (action, n = 0, text = action) =>
-          b(text, "order:" + action + ":" + n, false, true);
+        const task = (action, n = 0, text = action) => {
+          const image = {
+            Plow: "plow",
+            Water: "water",
+            Harvest: "harvest",
+            Pick: "stock5",
+            Deliver: "barn",
+            Feed: "produce1",
+            Collect: "goods0",
+            Plant: "seeds" + n,
+          };
+          return b(
+            (image[action] ? portrait(image[action]) : "") + text,
+            "order:" + action + ":" + n,
+            false,
+            true,
+          );
+        };
         html +=
           "<p>Choose a task, then click a tile or drag a box. Press Esc to finish assigning.</p>";
         if (role === 0) {
           html +=
             group(
               task("Plow", 0, "Plow · 1 gold") +
-                task("Water", 0, "Water crops and trees") +
+                task("Water", 0, "Water") +
                 task("Harvest") +
                 task("Pick", 0, "Pick fruit") +
                 task("Deliver", 0, "Deliver to barn"),
@@ -526,6 +564,20 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
     }
     return { html, title, tabs, foot };
   }
+  function ingredientSource(key, id) {
+    if (key === "goods") return ["Animals", "animals"];
+    if (key === "materials") return ["Market", "materials"];
+    if (key === "produce") return ["Seeds", "guideItem:seeds:" + id];
+    const tree = trees.find((t) => t.product === id);
+    if (tree) return ["Fruit trees", "guideItem:saplings:" + tree.building];
+    const maker = { 0: 3, 7: 17 }[id];
+    if (!maker) return ["Production", "workshops"];
+    const site = s.plots.findIndex((p) => p?.building === maker && !p.until);
+    return [
+      buildings[maker].name,
+      site === -1 ? "guideBuild:" + maker : "manageSite:" + site,
+    ];
+  }
   function management(i) {
     const p = s.plots[i],
       id = p.building,
@@ -545,20 +597,42 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         '" max="1"></progress>'
       );
     let html = "";
-    if (freightSite(p))
-      html += row(
-        "building" + id,
-        "Freight",
-        routeStatus(s, i),
-        b("Delivery rules", "townSite:freight", false, true),
+    let services = "";
+    if (appliance(p)) {
+      const grid = power(s),
+        fault = connectionIssue(grid, id, i);
+      const note = grid.sleep.has(i)
+        ? "Outside watering hours"
+        : fault ||
+          serviceStatus(s, i).replace(/^Online · .*$/, "Online") ||
+          "Utility connection";
+      const help = fault ? utilityHelp(id, fault) : "";
+      services +=
+        '<section class="service ' +
+        (fault ? "warn" : "") +
+        '">' +
+        portrait(
+          [2, 7, 8, 9, 10, 59, 60].includes(id) ? "building10" : "building52",
+        ) +
+        "<div><b>" +
+        note +
+        "</b>" +
+        serviceNeeds(id) +
+        (help ? "<small>" + help + "</small>" : "") +
+        "</div>" +
+        b("Utilities", "townSite:power", false, !!fault) +
+        "</section>";
+    }
+    if (freightSite(p)) {
+      services += row(
+        "building45",
+        "Deliveries · " + routeStatus(s, i),
+        p.route
+          ? "Haulers move goods along this route."
+          : "Set a route to use haulers instead of barn stock.",
+        b("Delivery rules", "townSite:freight", false, !!p.route),
       );
-    if (appliance(p))
-      html += row(
-        "building52",
-        "Utilities",
-        power(s).faults.get(i) || "Inspect circuits and priorities",
-        b("Utilities", "townSite:power"),
-      );
+    }
     if ([49, 50, 51, 55, 58].includes(id))
       html += b(
         id === 55 ? "Trade contracts" : "Manage village",
@@ -631,39 +705,73 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         if (q.length)
           html += "<p>Finish or refund the queue to switch recipes.</p>";
       }
-      html += row(
-        "stock" + n,
-        qty +
-          " × " +
-          products[n].name +
-          " · " +
-          Math.ceil(speed(p) / 1000) +
-          "s",
-        needs
-          .map(
-            ([key, id, a]) =>
-              names[key][id].name + " " + bag(s, key)[id] + "/" + a,
-          )
-          .join(" · "),
-        b(
-          "Queue",
-          "batch",
-          !!p.finish ||
-            q.length >= batchSize(p) ||
-            needs.some(([key, id, a]) => bag(s, key)[id] < a),
-          true,
-        ),
+      const missing = needs.filter(
+        ([key, id, amount]) => bag(s, key)[id] < amount,
       );
+      const full = q.length >= batchSize(p);
+      const inputs = needs
+        .map(([key, id, amount]) => {
+          const count = bag(s, key)[id],
+            enough = count >= amount;
+          const [label, source] = enough ? [] : ingredientSource(key, id);
+          return (
+            '<div class="ingredient">' +
+            portrait(key + id) +
+            "<div><b>" +
+            amount +
+            " × " +
+            names[key][id].name +
+            '</b><small class="' +
+            (enough ? "ready" : "missing") +
+            '">' +
+            count +
+            " in barn</small></div>" +
+            (enough ? mark("check") : b(label, source)) +
+            "</div>"
+          );
+        })
+        .join("");
       html +=
-        "<p>Queue " +
+        '<h2>Make a batch</h2><div class="recipe-flow"><div>' +
+        inputs +
+        "</div>" +
+        mark("right") +
+        '<div class="result">' +
+        portrait("stock" + n) +
+        "<div><b>" +
+        qty +
+        " × " +
+        products[n].name +
+        "</b><small>" +
+        mark("time") +
+        Math.ceil(batchDuration(s, i) / 1000) +
+        "s per batch</small></div></div></div>" +
+        '<div class="queue-info"><div><b>Queue ' +
         q.length +
         " / " +
         batchSize(p) +
-        " · " +
-        (q.length
-          ? q.map(clock).join(" → ")
-          : "Goods go directly to storage.") +
-        "</p>";
+        "</b><small>" +
+        (p.finish
+          ? "Finish milling before queuing a batch."
+          : full
+            ? "Queue full · " + q.map(clock).join(" → ")
+            : missing.length
+              ? "Missing " +
+                missing
+                  .map(
+                    ([key, id, a]) =>
+                      a -
+                      bag(s, key)[id] +
+                      " " +
+                      names[key][id].name.toLowerCase(),
+                  )
+                  .join(", ")
+              : q.length
+                ? q.map(clock).join(" → ")
+                : "Finished goods go to barn storage.") +
+        "</small></div>" +
+        b("Queue", "batch", !!p.finish || full || !!missing.length, true) +
+        "</div>";
       if (q.length)
         html += p.auto
           ? "<p>Turn off automatic production to refund a batch.</p>"
@@ -718,6 +826,10 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
                 )
                 .join("") || "Harvest crops or fruit to stock your stall.",
           );
+    if (services) html += "<h2>Connections</h2>" + services;
+    if (r && !p.route && power(s).faults.has(i))
+      html +=
+        "<p>You can queue batches by hand. Automatic production needs the connections above.</p>";
     html += autoPanel(p, b);
     if (id === 1)
       html += group(
@@ -755,6 +867,10 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
                                 id >= 28
                               ? ""
                               : "Increases water coverage by one tile.";
+      html +=
+        '<h2 class="site-upgrades" tabindex="-1">' +
+        (perk ? "Building & upgrades" : "Appearance") +
+        "</h2>";
       if (perk && lv < 3) html += "<p>" + perk + "</p>";
       const plan = expansionPlan(s, i);
       if (plan)
@@ -770,6 +886,16 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
               : "Choose the new tiles on your farm before paying.") +
           "</small></div>";
       const cost = v.stock[8] ? "1 supply" : upgradeCost(p) + " gold";
+      if (perk && lv < 3) {
+        if (p.finish || p.queue?.length || p.listing)
+          html +=
+            '<p class="missing">Finish the current work or sale before upgrading.</p>';
+        else if (!v.stock[8] && s.coins < upgradeCost(p))
+          html +=
+            '<p class="missing">Need ' +
+            (upgradeCost(p) - s.coins) +
+            " more gold or one building supply.</p>";
+      }
       html += group(
         b(
           "Repaint · " + colors[(p.color || 0) % 4],
@@ -781,7 +907,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
               ? plan
                 ? b("Preview · " + cost, "previewUpgrade", false, true)
                 : b(
-                    "Lv. " + (lv + 1) + " · " + cost,
+                    "Upgrade to Lv. " + (lv + 1) + " · " + cost,
                     "improve",
                     !!p.finish ||
                       !!p.queue?.length ||

@@ -1,0 +1,659 @@
+/* Dialog navigation, field guide and building workbench. */
+dialog[data-view] {
+  --cream: #fff0c9;
+  --soft: #d0e2d5;
+  --edge: #b4d2aa3d;
+}
+dialog[data-view] :focus-visible {
+  outline: 2px solid #ffde88;
+  outline-offset: -3px;
+}
+.sign {
+  width: 17px;
+  height: 17px;
+  display: inline-block;
+  vertical-align: -0.23em;
+  flex: none;
+  margin-right: 5px;
+  pointer-events: none;
+}
+#openGuide:not([hidden]),
+#returnPage:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border: 1px solid #b79861;
+  background: #284e49;
+  color: var(--cream);
+  padding: 0 11px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+#returnPage:not([hidden]) {
+  padding: 0;
+  width: 36px;
+}
+#returnPage .sign {
+  margin: 0;
+}
+#openGuide:not([hidden]):hover,
+#returnPage:not([hidden]):hover {
+  background: #406a57;
+}
+dialog[data-view] #close,
+dialog[data-view] #headingIcon,
+#returnPage,
+#openGuide {
+  flex: none;
+}
+dialog[data-view] #title {
+  line-height: 1.08;
+  min-width: 0;
+}
+dialog[data-view] #body {
+  min-height: 0;
+  padding-right: 5px;
+}
+dialog[data-view]:not([data-view="review"]) #tabs {
+  flex-wrap: wrap;
+  position: relative;
+  overflow: visible;
+  margin-bottom: 12px;
+}
+dialog[data-view] #tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 39px;
+  padding: 6px 8px;
+  text-align: center;
+}
+#tabs button canvas,
+#body .action canvas {
+  width: 27px;
+  height: 27px;
+  flex: none;
+  vertical-align: middle;
+  pointer-events: none;
+}
+#body .action canvas {
+  margin-right: 6px;
+}
+dialog.plate.plans[open] {
+  width: min(850px, 95vw);
+}
+dialog.plans #tabs button {
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px 6px;
+}
+dialog.plans #tabs button canvas {
+  height: 32px;
+  width: 32px;
+}
+dialog.plans .blueprints {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+dialog.plans .blueprints article {
+  background: linear-gradient(112deg, #325851, #1d3e3d);
+  align-items: stretch;
+  padding: 13px;
+  gap: 12px;
+  min-width: 0;
+}
+dialog.plans .blueprints article > div + div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+dialog.plans .blueprints .illustration {
+  height: 92px;
+  width: 88px;
+  flex: none;
+  align-self: center;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    #a6c57555,
+    #8db78719 88%,
+    transparent
+  );
+}
+dialog.plans .blueprints h2 {
+  font-size: 19px;
+  line-height: 1.12;
+  margin: 0 0 4px;
+  color: var(--cream);
+}
+dialog.plans .blueprints small {
+  font-size: 13px;
+  color: var(--soft);
+  line-height: 1.36;
+}
+dialog.plans .blueprints strong {
+  margin: 8px 0 3px;
+  color: #ffe3a2;
+}
+dialog.plans #body .blueprints .choices {
+  margin: auto 0 0;
+  padding-top: 6px;
+  gap: 5px;
+}
+dialog.plans .blueprints .choices button {
+  min-height: 35px;
+}
+dialog.plans .supplies {
+  margin: 0 0 12px;
+  justify-content: center;
+}
+dialog[data-view] #body .chosen-plan {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+#body .missing,
+.service.warn b {
+  color: #ffc5a0;
+}
+#body .ready,
+#body .ingredient > .sign {
+  color: #adeda6;
+}
+#body .needs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #dfedde;
+}
+.needs .power {
+  color: #ffcf61;
+}
+.needs .water {
+  color: #82dfff;
+}
+.needs .sign {
+  width: 15px;
+  height: 15px;
+  margin-right: 3px;
+}
+dialog.plate[data-view="manage"][open]:not(
+    :has([data-do="residence:residents"])
+  ),
+dialog.plate[data-view="upgrade"][open] {
+  width: min(628px, 95vw);
+}
+dialog.plate[data-view="manage"] #body h2,
+dialog[data-view="finder"] #body h2 {
+  font: bold 18px Georgia;
+  color: #ffe2a1;
+  margin: 16px 0 8px;
+}
+.site-intro,
+.service,
+.ingredient,
+.result,
+.queue-info {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.site-intro,
+.service,
+.queue-info {
+  background: #254b44;
+  border: 1px solid var(--edge);
+  padding: 10px 13px;
+  border-radius: 10px;
+}
+.site-intro {
+  background: linear-gradient(112deg, #406648, #245250 70%);
+  border-color: #82a96885;
+}
+.service.warn {
+  background: linear-gradient(125deg, #544333, #382f29);
+  border-color: #d8a5669c;
+}
+.site-intro canvas {
+  width: 64px;
+  height: 64px;
+}
+.ingredient canvas,
+.result canvas,
+.service canvas {
+  width: 43px;
+  height: 43px;
+}
+.site-intro canvas,
+.ingredient canvas,
+.result canvas,
+.service canvas {
+  flex: none;
+  filter: drop-shadow(0 3px 2px #10282b55);
+}
+.site-intro > div,
+.service > div,
+.ingredient > div,
+.result > div,
+.queue-info > div {
+  flex: 1;
+  min-width: 0;
+}
+.site-intro small,
+.service small,
+.ingredient small,
+.result small,
+.queue-info small,
+.guide-links small,
+#body .desk-grid small {
+  color: var(--soft);
+  line-height: 1.35;
+  margin-top: 3px;
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+dialog[data-view="manage"] .row {
+  padding: 11px 0;
+}
+dialog[data-view="manage"] #body .choices {
+  margin-top: 8px;
+}
+.recipe-flow {
+  display: grid;
+  grid-template-columns: 1.35fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px 10px 0 0;
+  border: 1px solid var(--edge);
+  background: #0e282b;
+}
+.recipe-flow > .sign {
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+  margin: 0;
+}
+.ingredient + .ingredient {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge);
+}
+.ingredient .action {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.result canvas {
+  width: 55px;
+  height: 55px;
+}
+.queue-info {
+  border-radius: 0 0 10px 10px;
+  border-top: none;
+}
+#foot .refund {
+  flex: 1;
+  text-align: center;
+  color: var(--soft);
+}
+#foot [data-do="remove"] {
+  background: #523a34;
+  border-color: #c08062;
+  color: #ffdfc2;
+}
+#foot [data-do="remove"]:enabled:hover {
+  background: #804635;
+}
+dialog[data-view="upgrade"] #body progress {
+  height: 8px;
+  width: 100%;
+  margin-top: 5px;
+  accent-color: #90d78b;
+}
+#body .desk-grid .action:has(canvas),
+#body [data-do^="order:"]:has(canvas),
+dialog[data-view="crew"] #body .choices button:has(canvas) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+dialog[data-view="farmTools"] #body .desk-grid button {
+  text-align: left;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 10px;
+}
+dialog[data-view="farmTools"] #body .desk-grid canvas {
+  width: 36px;
+  height: 36px;
+}
+dialog[data-view="layouts"] #body .desk-grid button {
+  text-align: left;
+  justify-content: flex-start;
+}
+dialog[data-view="worker"] #body .choices:has([data-do="order:Plow:0"]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+}
+#body [data-do^="order:"]:has(canvas) {
+  padding: 8px;
+}
+#body .choices:has([data-do="order:Plow:0"]) button {
+  flex-direction: column;
+  gap: 4px;
+}
+#body .choices:has([data-do="order:Plow:0"]) canvas {
+  margin: 0;
+  width: 36px;
+  height: 36px;
+}
+dialog.plate[data-view="finder"][open] {
+  width: min(725px, 95vw);
+  height: min(760px, 91dvh);
+}
+dialog.plate[data-view="finder"] #body {
+  flex: 1;
+}
+#farmGuide {
+  left: var(--inset);
+  top: calc(var(--inset) + 330px);
+  font: bold 16px Georgia;
+  gap: 6px;
+  padding: 10px 17px;
+}
+#farmGuide .sign {
+  color: var(--gold);
+  width: 19px;
+  height: 19px;
+}
+.managing #farmGuide {
+  display: none;
+}
+.quick-jump {
+  text-align: right;
+  margin-top: 7px;
+}
+.quick-jump .action {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.issue {
+  color: #ffc399;
+  display: block;
+  margin-top: 4px;
+  font-weight: 600;
+}
+#body .issue .sign {
+  width: 15px;
+  height: 15px;
+}
+#body .choices button[data-do^="order:Plant:"] {
+  background: #315449;
+  color: #fff0cc;
+  border-color: #91ab7a;
+  white-space: normal;
+}
+#body .choices button[data-do^="order:Plant:"]:hover {
+  background: #486d53;
+}
+#body .choices button[data-do^="order:"] {
+  white-space: normal;
+}
+#body .choices button[data-do^="order:"] canvas {
+  pointer-events: none;
+}
+#body .choices:has([data-do="order:Plant:0"]) {
+  gap: 7px;
+}
+@media (max-width: 770px) {
+  #farmGuide {
+    top: 437px;
+    font-size: 14px;
+    padding: 8px 11px;
+  }
+}
+@media (max-width: 635px) {
+  #farmGuide {
+    top: 377px;
+  }
+}
+@media (min-width: 771px) and (max-width: 1080px) and (max-height: 640px) {
+  #farmGuide {
+    display: none;
+  }
+}
+@media (max-height: 580px), (max-width: 770px) and (max-height: 645px) {
+  #farmGuide {
+    display: none;
+  }
+}
+.guide-query {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #173436;
+  padding-bottom: 6px;
+}
+#farmSearch {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 16px;
+  border-radius: 9px;
+  background: #0e282b;
+}
+#farmSearch::placeholder {
+  color: #b1c6bf;
+}
+#farmSearch:focus-visible {
+  outline-offset: -2px;
+}
+.guide-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.guide-links button {
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: linear-gradient(115deg, #30564b, #244644);
+  border: 1px solid #afbf8d60;
+  border-radius: 10px;
+  font-size: 15px;
+  color: var(--cream);
+}
+.guide-links button:hover {
+  border-color: #ebc67d;
+  background: #385d4b;
+}
+.guide-links canvas {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  pointer-events: none;
+}
+.guide-links span {
+  flex: 1;
+}
+.guide-links i {
+  font: 24px Georgia;
+  color: var(--gold);
+}
+dialog[data-view="finder"] #body .desk-line canvas {
+  display: block;
+  flex: none;
+}
+@media (max-width: 820px) {
+  dialog.plans #tabs button {
+    flex-direction: row;
+    flex: 1 0 22%;
+  }
+  dialog.plans #tabs button canvas {
+    width: 25px;
+    height: 25px;
+  }
+  dialog.plans .blueprints {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 635px) {
+  #openGuide span {
+    display: none;
+  }
+  #openGuide:not([hidden]) {
+    width: 34px;
+    padding: 0;
+  }
+  #openGuide .sign {
+    margin: 0;
+  }
+  dialog[data-view] header {
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+  dialog[data-view] #body {
+    padding-right: 2px;
+  }
+  dialog[data-view] #tabs button {
+    padding: 5px 7px;
+    font-size: 12px;
+    gap: 4px;
+    min-height: 35px;
+  }
+  dialog[data-view] #tabs button canvas {
+    width: 21px;
+    height: 21px;
+  }
+  dialog[data-view="worker"] #tabs button,
+  dialog[data-view="crew"] #tabs button {
+    flex: 1 0 40%;
+  }
+  #body .choices:has([data-do="order:Plow:0"]) button:last-child {
+    grid-column: 1/-1;
+    flex-direction: row;
+  }
+  dialog.plans #tabs button {
+    flex: 1 1 22%;
+    flex-direction: column;
+    gap: 1px;
+    white-space: normal;
+  }
+  dialog.plans #tabs button canvas {
+    width: 23px;
+    height: 23px;
+  }
+  dialog.plans .blueprints article {
+    gap: 7px;
+    padding: 10px;
+  }
+  dialog.plans .blueprints .illustration {
+    width: 66px;
+    height: 75px;
+  }
+  dialog.plans .blueprints .illustration canvas {
+    width: 64px;
+    height: 64px;
+  }
+  .guide-links {
+    grid-template-columns: 1fr;
+  }
+  .guide-links button {
+    padding: 7px 9px;
+  }
+  .guide-links canvas {
+    width: 37px;
+    height: 37px;
+  }
+  #body .desk-grid:has(canvas) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #body .desk-grid .action:has(canvas) {
+    padding: 6px;
+    font-size: 12px;
+  }
+  dialog[data-view="farmTools"] #body .desk-grid canvas {
+    width: 27px;
+    height: 27px;
+    margin: 0;
+  }
+  .queue-info,
+  .ingredient,
+  .result,
+  .service,
+  .site-intro {
+    gap: 6px;
+    padding: 8px;
+  }
+  .site-intro canvas,
+  .service canvas {
+    width: 38px;
+    height: 38px;
+  }
+  .recipe-flow {
+    grid-template-columns: 1fr;
+    padding: 4px 8px;
+    gap: 0;
+  }
+  .recipe-flow > .sign {
+    display: none;
+  }
+  .result {
+    border-top: 1px solid var(--edge);
+    color: var(--gold);
+  }
+  .result canvas,
+  .ingredient canvas {
+    width: 38px;
+    height: 38px;
+  }
+  #body .row:has(.action + .action) {
+    flex-wrap: wrap;
+  }
+  #body .row:has(.action + .action) > div:first-of-type {
+    flex: 1 1 70%;
+  }
+  dialog[data-view="manage"] #body .row canvas {
+    width: 35px;
+    height: 35px;
+  }
+  #foot .sign {
+    display: none;
+  }
+  #foot .action {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #body .action:has(.sign) {
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 560px) {
+  dialog[data-view] #tabs button canvas,
+  dialog[data-view] #headingIcon {
+    display: none;
+  }
+  dialog.plans #tabs button {
+    flex: 1 0 auto;
+  }
+  dialog[data-view] #tabs button {
+    min-height: 31px;
+  }
+  dialog[data-view]:not([data-view="review"]) #tabs {
+    margin-bottom: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  dialog[data-view] footer {
+    margin-top: 6px;
+  }
+}

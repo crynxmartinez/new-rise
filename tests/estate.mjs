@@ -89,7 +89,13 @@ try {
   assert.equal(await page.locator('[data-do^="moveIn:"]').count(), 2);
   await capture("cottage-options");
   await act("residence:hire");
-  assert.equal(await page.locator('[data-do^="resident:"]').count(), 4);
+  assert.deepEqual(
+    await page
+      .locator('[data-do^="resident:"]')
+      .evaluateAll((nodes) => nodes.map((n) => n.dataset.do)),
+    ["resident:0", "resident:1", "resident:2", "resident:3", "resident:4"],
+  );
+  assert.match(await page.locator(".residents").innerText(), /Hauler/);
   await act("residence:residents");
   await act("moveIn:1");
   assert.equal((await checkpoint(page)).valley.workers[1].home, home);

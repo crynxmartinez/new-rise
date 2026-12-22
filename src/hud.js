@@ -1,3 +1,14 @@
+import { power } from "./grid.js";
+import { navigation } from "./trail.js";
+import {
+  mark,
+  actionMark,
+  tabIcon,
+  serviceNeeds,
+  connectionIssue,
+  constructionTabs,
+  groups as buildingGroups,
+} from "./guide.js";
 import { seedOrder } from "./seedorder.js";
 import { tracked, footprintIds } from "./layout.js";
 import { barnCountdown, barnProgress } from "./quests.js";
@@ -12,11 +23,12 @@ import { community } from "./community.js";
 import { garden } from "./village.js";
 import { refreshField } from "./management.js";
 import { gameNow } from "./clock.js";
-import { panels, views, constructionTabs, interact } from "./panels.js";
+import { panels, views, interact } from "./panels.js";
 import { calendar, price, seasons, unlocks } from "./seasons.js";
 import {
   buildTime,
   products,
+  recipeFor,
   rank,
   workerNames,
   workerType,
@@ -34,8 +46,6 @@ import {
   shelter,
   homeCapacity,
   FENCE,
-  COOP,
-  PEN,
 } from "./pastures.js";
 import { animalArt, goodArt } from "./animalart.js";
 import { ringBell, react } from "./herd.js";
@@ -270,6 +280,7 @@ const button = (label, act, disabled = false, primary = false) =>
   '" ' +
   (disabled ? "disabled" : "") +
   ">" +
+  actionMark(act) +
   label +
   "</button>";
 const cropInfo = (c) =>
@@ -403,25 +414,44 @@ function blueprint(s, b, i) {
       : "Free starter home"
     : requirements(b);
   const yardCost = (kit[i] ? 0 : b.wood) + Math.max(0, 16 - kit[FENCE]);
+  const locked = b.level > s.level;
+  const short = kit[i]
+    ? []
+    : [b.wood - s.materials[0], b.stone - s.materials[1]]
+        .map((n, id) => (n > 0 ? n + (id ? " stone" : " timber") : ""))
+        .filter(Boolean);
   return (
-    '<article class="goods"><div class="illustration">' +
+    '<article class="goods" data-plan="' +
+    i +
+    '"><div class="illustration">' +
     portrait("building" + i) +
     "</div><div><h2>" +
     b.name +
     "</h2><small>" +
     b.description +
-    "</small><strong>" +
-    ((b.level || 1) > s.level ? "Barn Lv. " + b.level : cost || "Free") +
+    "</small>" +
+    serviceNeeds(i) +
+    "<strong>" +
+    (cost || "Free") +
     (buildTime(i) ? " · " + buildTime(i) + "s" : "") +
-    '</strong><div class="choices">' +
-    (shelter(i)
-      ? button(
-          "5×5 yard" + (yardCost ? " · " + yardCost + " timber" : ""),
-          "yard:" + i,
-          s.materials[0] < yardCost,
-          true,
-        ) + button("Home only", "design:" + i, !canBuild(s, i))
-      : button("Build", "design:" + i, !canBuild(s, i), true)) +
+    "</strong>" +
+    (locked
+      ? '<small class="missing">Unlock at Barn Lv. ' + b.level + "</small>"
+      : short.length
+        ? '<small class="missing">Need ' + short.join(" and ") + " more</small>"
+        : "") +
+    '<div class="choices">' +
+    (locked
+      ? button("View upgrade", "upgrade")
+      : shelter(i)
+        ? button(
+            "5×5 yard" + (yardCost ? " · " + yardCost + " timber" : ""),
+            "yard:" + i,
+            locked || s.materials[0] < yardCost,
+            true,
+          ) + button("Home only", "design:" + i, !canBuild(s, i))
+        : button("Build", "design:" + i, !canBuild(s, i), true)) +
+    (!locked && short.length ? button("Get materials", "materials") : "") +
     "</div></div></article>"
   );
 }
@@ -449,7 +479,26 @@ export function hud(state, commit) {
     say,
     commit,
   });
+  // Reuse artwork in long lists and repeated search results without retaining detached DOM.
+  const art = new Map();
+  function drawIcons(root) {
+    for (const canvas of root.querySelectorAll("canvas[data-icon]")) {
+      const kind = canvas.dataset.icon;
+      const key = kind === "barn" ? kind + s.level : kind;
+      let tile = art.get(key);
+      if (!tile) {
+        tile = document.createElement("canvas");
+        tile.dataset.icon = kind;
+        icon(tile, s.level);
+        if (art.size >= 96) art.delete(art.keys().next().value);
+        art.set(key, tile);
+      }
+      canvas.width = canvas.height = tile.width;
+      canvas.getContext("2d").drawImage(tile, 0, 0);
+    }
+  }
   const desk = farmDesk(state, dialog, {
+    drawIcons,
     button,
     portrait,
     open,
@@ -721,7 +770,9 @@ export function hud(state, commit) {
       .closest("article")
       .classList.add("chosen");
   }
+  const trail = navigation(dialog, state, open);
   function open(view, initialTab) {
+    trail.refresh(current, view);
     if (state.management) state.closeManager();
     clearTimeout(millTimer);
     if (view !== "review" && state.review) review.clear();
@@ -730,6 +781,9 @@ export function hud(state, commit) {
       !dialog.open || current !== view || dialog.dataset.zone !== zoneKey;
     dialog.dataset.zone = zoneKey;
     const scrollTop = changed ? 0 : $("body").scrollTop;
+    const highlighted = !changed
+      ? $("body").querySelector(".chosen-plan canvas")?.dataset.icon
+      : null;
     if (changed) receipt = "";
     current = view;
     $("status").hidden = true;
@@ -1031,6 +1085,7 @@ export function hud(state, commit) {
       tabs = constructionTabs;
       const groups = ["Homes & shelters", "Production & facilities"];
       const lists = ["", ""];
+      const grid = power(s);
       s.plots.forEach((p, i) => {
         if (!p || !buildTime(p.building) || garden(p)) return;
         const home = p.building === COTTAGE || shelter(p.building);
@@ -1043,8 +1098,11 @@ export function hud(state, commit) {
                 ([, w]) => w.home === i,
               )?.[0] ?? null)
             : null;
-        const resident =
-          p.building === COTTAGE && !p.until
+        const resident = p.until
+          ? p.upgrading
+            ? "Upgrading"
+            : "Under construction"
+          : p.building === COTTAGE && !p.until
             ? status === null
               ? "Vacant"
               : workerNames[status]
@@ -1054,10 +1112,15 @@ export function hud(state, commit) {
                 homeCapacity(p) +
                 " assigned"
               : "";
+        const fault = connectionIssue(grid, p.building, i);
         lists[home ? 0 : 1] += row(
           "building" + p.building,
           buildings[p.building].name + " · Lv. " + rank(p),
-          place + (resident ? " · " + resident : ""),
+          place +
+            (resident ? " · " + resident : "") +
+            (!p.until && fault
+              ? '<span class="issue">' + mark("alert") + fault + "</span>"
+              : ""),
           button("Manage", "manageSite:" + i) +
             (home && !p.until
               ? button("Upgrades", "manageSite:" + i + ":building", false, true)
@@ -1082,8 +1145,7 @@ export function hud(state, commit) {
         portrait("materials1") +
         s.materials[1] +
         ' stone</div><div class="blueprints">' +
-        [COOP, PEN, FENCE, 0, 2, 3, 40, 41, 42, 43, 44]
-          .filter((id) => (buildings[id].level || 1) <= s.level)
+        buildingGroups.construct
           .map((i) => blueprint(s, buildings[i], i))
           .join("") +
         "</div>";
@@ -1098,15 +1160,34 @@ export function hud(state, commit) {
       const p = s.plots[state.selected],
         b = buildings[p.building];
       title = b.name + (buildTime(p.building) ? " · Lv. " + rank(p) : "");
-      html = row("building" + p.building, b.name, b.description);
+      const location =
+        "Tile " +
+        ((state.selected % 100) + 1) +
+        ", " +
+        (Math.floor(state.selected / 100) + 1);
+      html =
+        '<div class="site-intro">' +
+        portrait("building" + p.building) +
+        "<div><b>" +
+        location +
+        "</b><small>" +
+        b.description +
+        "</small></div>" +
+        button("Find", "locate:" + state.selected) +
+        "</div>";
+      if (!p.until && recipeFor(p))
+        html +=
+          '<div class="quick-jump">' +
+          button("Building & upgrades", "jumpUpgrade") +
+          "</div>";
       if (p.building === 3 && !p.route) {
         const left = p.finish
           ? Math.max(0, Math.ceil((p.finish - gameNow()) / 1000))
           : 0;
         html += row(
           "produce1",
-          "Wheat in barn",
-          s.produce[1] + " available",
+          "Mill for a direct sale",
+          s.produce[1] + " wheat in barn · 3 wheat earns 90 gold",
           button(
             !p.finish
               ? "Mill 3 wheat"
@@ -1179,8 +1260,13 @@ export function hud(state, commit) {
           ? button("Farm journal", "almanac")
           : button("Move", "shift") +
             (garden(p) ? button("Store", "storeDecor") : "") +
-            "Refund · " +
-            (p.starter ? "Starter kit" : requirements(b)) +
+            '<small class="refund">' +
+            (p.starter
+              ? "Refund · Starter kit"
+              : requirements(b)
+                ? "Refund · " + requirements(b)
+                : "No materials to refund") +
+            "</small>" +
             button("Dismantle", "remove", !canDismantle(s, state.selected));
     } else if (view === "barn" || view === "upgrade") {
       title = "Barn · Level " + s.level;
@@ -1224,9 +1310,43 @@ export function hud(state, commit) {
               button("Open storage", "barn", false, true);
           } else {
             html +=
-              row("coin", "Gold", s.coins + " / " + next.coins) +
-              row("materials0", "Timber", s.materials[0] + " / " + next.wood) +
-              row("materials1", "Stone", s.materials[1] + " / " + next.stone);
+              "<h2>Upgrade materials</h2>" +
+              [
+                ["coin", "Gold", s.coins, next.coins, "sell", "Sell goods"],
+                [
+                  "materials0",
+                  "Timber",
+                  s.materials[0],
+                  next.wood,
+                  "materials",
+                  "Buy",
+                ],
+                [
+                  "materials1",
+                  "Stone",
+                  s.materials[1],
+                  next.stone,
+                  "materials",
+                  "Buy",
+                ],
+              ]
+                .map(([icon, name, have, need, cmd, label]) =>
+                  row(
+                    icon,
+                    name + " · " + have + " / " + need,
+                    '<progress max="' +
+                      need +
+                      '" value="' +
+                      Math.min(have, need) +
+                      '" aria-label="' +
+                      name +
+                      '"></progress>',
+                    have >= need
+                      ? '<span class="ready">' + mark("check") + "Ready</span>"
+                      : button(label + " · " + (need - have) + " short", cmd),
+                  ),
+                )
+                .join("");
             foot =
               button("Quests", "quests") +
               button("Buy materials", "materials") +
@@ -1588,7 +1708,9 @@ export function hud(state, commit) {
         family: "pet2",
         ranch: "pet2",
         layouts: "building2",
-        finder: "plant",
+        finder: "mail",
+        utilityBuild: "building52",
+        villageBuild: "building49",
         automation: "worker0",
         schedule: "worker0",
         herdDesk: "pet2",
@@ -1618,14 +1740,33 @@ export function hud(state, commit) {
           '" aria-pressed="' +
           (active ?? id === view) +
           '">' +
+          tabIcon(id, portrait) +
           label +
           "</button>",
       )
       .join("");
+    dialog.classList.toggle(
+      "plans",
+      !!buildingGroups[view] || view === "directory",
+    );
     $("body").innerHTML = html;
+    if (highlighted)
+      $("body")
+        .querySelector('.goods canvas[data-icon="' + highlighted + '"]')
+        ?.closest(".goods")
+        ?.classList.add("chosen-plan");
     $("foot").innerHTML = foot;
-    dialog.querySelectorAll("canvas").forEach((c) => icon(c, s.level));
+    drawIcons(dialog);
     if (!dialog.open) dialog.showModal();
+    if (changed) {
+      const tabs = $("tabs"),
+        active = tabs.querySelector('[aria-pressed="true"]');
+      if (active)
+        tabs.scrollLeft =
+          active.offsetLeft -
+          tabs.offsetLeft -
+          (tabs.clientWidth - active.offsetWidth) / 2;
+    }
     if (view === "review") review.start();
     if (view === "animals" || view === "manage") tickAnimals(gameNow(), true);
     updateShop();
@@ -1646,6 +1787,19 @@ export function hud(state, commit) {
     const act = e.target.closest("[data-do]")?.dataset.do;
     if (!act) return;
     const [cmd, i, q] = act.split(":");
+    if (cmd === "guideBuild") return trail.plan(+i);
+    if (cmd === "guideItem") return trail.item(i, +q);
+    if (cmd === "jumpUpgrade") {
+      const section = $("body").querySelector(".site-upgrades");
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (cmd === "manageSite" && current === "manage") {
+      if (s.plots[+i]?.building === undefined) return open("directory");
+      trail.visitSite(+i);
+      return;
+    }
     if (cmd === "seedQuantity") return order.show(+i);
     if (review.handle(cmd, i)) return;
     if (desk.handle(cmd, i, q)) return;
@@ -1946,6 +2100,8 @@ export function hud(state, commit) {
           : "favors",
       );
   };
+  $("farmGuide").innerHTML = mark("search") + "Guide";
+  $("farmGuide").onclick = () => open("finder");
   $("crew").onclick = () => open("crew");
   $("animals").onclick = () => open("animals");
   $("bank").onclick = () => open("sell");
@@ -2033,6 +2189,8 @@ export function hud(state, commit) {
           "facilities",
           "workshops",
           "garden",
+          "utilityBuild",
+          "villageBuild",
         ].includes(current))
     ) {
       open(current);

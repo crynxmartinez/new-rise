@@ -1,3 +1,4 @@
+import { destinations } from "./guide.js";
 import { claimChapter, questPage, questProgress } from "./quests.js";
 import {
   breed,
@@ -159,14 +160,24 @@ export function farmDesk(state, dialog, actions) {
           .join("") || "<p>All clear. No outstanding alerts.</p>") +
         '<h2>Farm tools</h2><div class="desk-grid">' +
         [
-          ["Layouts", "layouts"],
-          ["Automation", "automation"],
-          ["Manage herd", "herdDesk"],
-          ["Shopping cart", "shopping"],
-          ["Sell excess", "surplus"],
-          ["Profit report", "accounts"],
+          ["Layouts", "layouts", "building1", "Move or copy an area"],
+          ["Automation", "automation", "worker0", "Check worker routines"],
+          ["Manage herd", "herdDesk", "pet2", "Care for groups"],
+          ["Shopping cart", "shopping", "seeds1", "Buy in bulk"],
+          ["Sell excess", "surplus", "sell", "Keep a reserve"],
+          ["Profit report", "accounts", "coin", "Track earnings"],
         ]
-          .map(([n, id]) => b(n, id))
+          .map(([n, id, icon, detail]) =>
+            b(
+              portrait(icon) +
+                "<span>" +
+                n +
+                "<small>" +
+                detail +
+                "</small></span>",
+              id,
+            ),
+          )
           .join("") +
         "</div><p>Q · Quests &nbsp; / · Search &nbsp; H · Hide interface &nbsp; Alt · See through buildings<br>Shift + 1–9 saves a view. Press its number to return.</p>";
       foot =
@@ -194,7 +205,7 @@ export function farmDesk(state, dialog, actions) {
         buildings
           .map((obj, id) =>
             !treeFor({ building: id }) && (obj.level || 1) <= s.level
-              ? b(obj.name, "draftDesign:" + id)
+              ? b(portrait("building" + id) + obj.name, "draftDesign:" + id)
               : "",
           )
           .join("") +
@@ -280,12 +291,16 @@ export function farmDesk(state, dialog, actions) {
         b("Zones", "zones") +
         b("Tasks", "worker:" + selectedWorker);
     } else if (view === "finder") {
-      title = "Find on the farm";
+      title = "Farm guide";
       html =
-        '<input type="search" id="farmSearch" aria-label="Search farm" placeholder="Building, animal, worker or crop"><div id="foundItems"></div>';
+        '<div class="guide-query"><input type="search" id="farmSearch" aria-label="Search farm" placeholder="Try sprinkler, hire, bread or a name…" autocomplete="off" maxlength="64"></div><div id="foundItems"></div>';
+      foot =
+        b("Quests", "quests") +
+        b("Farm tools", "farmTools") +
+        b("My buildings", "directory");
       records = [];
-      const add = (name, detail, cmd, icon) =>
-        records.push({ name, detail, cmd, icon });
+      const add = (name, detail, cmd, icon, site) =>
+        records.push({ name, detail, cmd, icon, site });
       add("Barn", "Level " + s.level, "goTile:4949", "barn");
       if (s.mailbox >= 0)
         add("Mailbox", at(s.mailbox), "goTile:" + s.mailbox, "mail");
@@ -313,6 +328,7 @@ export function farmDesk(state, dialog, actions) {
             at(i),
             "goTile:" + i,
             treeFor(p) ? "sapling" + p.building : "building" + p.building,
+            treeFor(p) ? undefined : i,
           );
         if (p?.id !== undefined)
           add(crops[p.id].name, at(i), "goTile:" + i, "produce" + p.id);
@@ -322,28 +338,41 @@ export function farmDesk(state, dialog, actions) {
   }
   function find() {
     const text = $("farmSearch").value.toLowerCase().trim();
-    const results = records.filter((row) =>
-      (row.name + " " + row.detail).toLowerCase().includes(text),
-    );
+    const words = text.split(/\s+/);
+    const shortcuts = destinations(text, s.level, portrait);
+    const results = records.filter((row) => {
+      const entry = (row.name + " " + row.detail).toLowerCase();
+      return words.every((word) => entry.includes(word));
+    });
     $("foundItems").innerHTML =
-      "<p>" +
-      results.length +
-      " matches" +
-      (results.length > 60
-        ? " · Showing first 60. Narrow your search with a coordinate."
-        : "") +
-      "</p>" +
-      results
-        .slice(0, 60)
-        .map((r) =>
-          line(
-            "",
-            r.name,
-            r.detail,
-            b(r.cmd.startsWith("follow") ? "Follow" : "Find", r.cmd),
-          ),
-        )
-        .join("");
+      shortcuts +
+      (!results.length
+        ? shortcuts
+          ? ""
+          : "<p>No match. Try a shorter word, like water, seeds or animals.</p>"
+        : "<h2>On your farm · " +
+          results.length +
+          "</h2><p>" +
+          (results.length > 60
+            ? "Showing the first 60. Add a name or tile number to narrow the list."
+            : "") +
+          "</p>" +
+          results
+            .slice(0, 60)
+            .map((r) =>
+              line(
+                r.icon,
+                r.name,
+                r.detail,
+                (r.site !== undefined
+                  ? b("Manage", "manageSite:" + r.site)
+                  : "") +
+                  b(r.cmd.startsWith("follow") ? "Follow" : "Find", r.cmd),
+              ),
+            )
+            .join(""));
+    actions.drawIcons($("foundItems"));
+    $("body").scrollTop = 0;
   }
   function mounted(view) {
     if (view === "finder") {
