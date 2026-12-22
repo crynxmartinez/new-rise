@@ -231,3 +231,103 @@
     flex-wrap: wrap;
   }
 }
+
+#management .netButtons {
+  display: flex;
+  gap: 4px;
+  margin: 5px 0;
+}
+#management .netButtons button {
+  min-width: 0;
+  flex: 1 auto;
+  padding: 4px 5px;
+  font-size: 12px;
+}
+#management .netButtons.c button {
+  border-color: #f0c36a;
+  color: #ffe694;
+}
+#management .netButtons.w button {
+  border-color: #73cbde;
+  color: #b6f2ff;
+}
+#management .netButtons.w button.chosen {
+  background: #147397;
+  color: white;
+}
+#management .netControls {
+  position: sticky;
+  top: 0;
+  background: #153334;
+  padding: 2px 0;
+  z-index: 2;
+}
+#management .netControls p {
+  margin: 4px 0;
+  font-size: 12px;
+}
+#management .netControls .quote {
+  border: 1px solid #d7b468;
+  background: #24494b;
+  border-radius: 6px;
+  padding: 6px 9px;
+  color: #ffdf86;
+}
+#management .netMeter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  margin: 9px 0;
+  color: #ffdf76;
+}
+#management .netMeter:last-child,
+.netLegend span {
+  color: #75e3fc;
+}
+#management .netMeter i {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  background: linear-gradient(
+    to right,
+    currentColor var(--fill),
+    #0a2025 var(--fill)
+  );
+}
+.netLegend {
+  font: 600 12px system-ui;
+  color: #ffda4e;
+}
+.netLegend b {
+  color: #ffa040;
+}
+.netLegend em {
+  color: #ff7660;
+  font-style: normal;
+}
+@media (max-height: 720px), (max-width: 640px) {
+  #management .netControls {
+    position: static;
+  }
+}
+@media (min-width: 541px) and (max-width: 780px) {
+  main nav.plate {
+    width: 96vw;
+    gap: 2px;
+  }
+  main nav.plate > button:not(#mode) {
+    min-width: 0;
+    flex: 1;
+    font-size: 11px;
+  }
+}
+@media (max-width: 540px) {
+  main nav.plate {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  main nav.plate > button:not(#mode) {
+    min-height: 30px;
+    padding: 2px 0;
+  }
+}

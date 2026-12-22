@@ -278,6 +278,7 @@ export function moveAnimal(game, herd, id, i, cartRow, now = gameNow()) {
   if (a.zone) a.gates = yardGates(game, animal.home ?? i);
   return "";
 }
+import { piped } from "./grid.js";
 export function stepHerd(
   game,
   herd,
@@ -453,7 +454,10 @@ export function stepHerd(
           }
           if (
             (p.building === 6 && p.feed && !(data.treated > now)) ||
-            (p.building === 7 && a.kind && !(data.drank > now))
+            (p.building === 7 &&
+              piped(game, n) &&
+              a.kind &&
+              !(data.drank > now))
           ) {
             a.targetStation = n;
             a.called = true;
@@ -502,7 +506,7 @@ export function stepHerd(
           if (a.kind === 7) {
             a.action = "Pollinating";
             if (station.fruit > now) station.pollinated = true;
-          } else if (station.building === 7) {
+          } else if (station.building === 7 && piped(game, a.targetStation)) {
             data.drank = now + 180000;
             a.action = "Drinking";
           }

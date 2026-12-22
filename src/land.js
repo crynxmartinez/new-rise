@@ -1,4 +1,5 @@
-import { sites, PUMP } from "./sites.js";
+import { power, refreshGrid, piped, appliance } from "./grid.js";
+import { sites } from "./sites.js";
 import { trees } from "./orchard.js";
 import { gameNow } from "./clock.js";
 import { extra, rank, ready } from "./catalog.js";
@@ -147,9 +148,7 @@ export function resource(s, i, now = gameNow()) {
 }
 export function radius(p) {
   const id = p.building;
-  if (id === PUMP) return rank(p) + 2;
   if (id === 2 || id === 10 || id === 20) return rank(p) + 1;
-  if (id === 8) return rank(p) + 3;
   if (id === 9) return 1;
   return 0;
 }
@@ -160,55 +159,34 @@ export function* area(i, r) {
     for (let x = Math.max(0, u - r); x <= Math.min(tiles - 1, u + r); x++)
       yield y * tiles + x;
 }
-// Flood outward from all water tanks once. Each channel is visited at most
-// once, even in a connected network with no nearby sprinklers.
 const networks = new WeakMap();
 export function waterChanged(s, p) {
-  if (radius(p) > 0) networks.delete(s.plots);
+  if (radius(p) > 0) networks.delete(s);
+  if (appliance(p)) refreshGrid(s);
 }
 export const nearWater = (i) => [...area(i, 2)].some((j) => waterAt(j));
 function irrigation(s) {
-  const { plots } = s;
-  if (networks.has(plots)) return networks.get(plots);
-  const supply = new Uint8Array(plots.length);
-  const wet = new Uint8Array(plots.length);
-  const green = new Uint8Array(plots.length);
-  const channels = [];
-  const connect = (i, r) => {
-    for (const n of area(i, r)) {
-      if (supply[n]) continue;
-      supply[n] = 1;
-      const p = plots[n];
-      if (p?.building === 9 && ready(p)) channels.push(n);
-    }
-  };
-  plots.forEach((p, i) => {
-    if (p?.building === 8 && ready(p)) connect(i, radius(p));
-  });
-  plots.forEach((p, i) => {
-    if (p?.building === PUMP && ready(p) && nearWater(i)) {
-      connect(i, radius(p));
-      for (const j of area(i, radius(p))) wet[j] = 1;
-    }
-  });
-  for (const i of channels) connect(i, 1);
-  plots.forEach((p, i) => {
-    if (!ready(p)) return;
-    const id = p.building;
-    if (id !== 2 && id !== 20 && !((id === 9 || id === 10) && supply[i]))
-      return;
+  const grid = power(s),
+    prior = networks.get(s);
+  if (prior?.revision === grid.revision) return prior;
+  const wet = new Uint8Array(s.plots.length),
+    green = new Uint8Array(s.plots.length);
+  for (const i of grid.sites) {
+    const p = s.plots[i],
+      id = p.building;
+    if (!ready(p) || ![2, 9, 10, 20].includes(id)) continue;
+    if ((id !== 2 && !grid.water.lit.has(i)) || (id === 20 && !grid.lit.has(i)))
+      continue;
     for (const n of area(i, radius(p))) {
       wet[n] = 1;
       if (id === 20) green[n] = 1;
     }
-  });
-  const result = { supply, wet, green };
-  networks.set(plots, result);
+  }
+  const result = { wet, green, revision: grid.revision };
+  networks.set(s, result);
   return result;
 }
-export function supplied(s, i) {
-  return !!irrigation(s).supply[i];
-}
+export const supplied = piped;
 export function watered(s, i, greenhouse = false) {
   const map = irrigation(s);
   return !!(greenhouse ? map.green : map.wet)[i];

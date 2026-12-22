@@ -1,3 +1,4 @@
+import { services } from "./networks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -218,6 +219,7 @@ test("new visitor and mailbox goods respect unlocks and recipes refund exactly",
   assert.equal(s.valley.stock[14], 1);
   assert.equal(s.valley.stock[13], 1);
   s.plots[i].auto = { target: 1, reserve: 0 };
+  services(s, i);
   updateValley(s, t);
   updateValley(s, t + 46000);
   assert.equal(s.valley.stock[4], 1);

@@ -5,8 +5,8 @@ export const seasons = ["Spring", "Summer", "Autumn", "Winter"];
 export const unlocks = [
   "",
   "Husbandry · wells · grain mill · potato & onion",
-  "Ducks · irrigation · corn · seasonal seeds · cucumber & lettuce · apple & lemon trees",
-  "Goats · dairy · bakery · feed mill · garlic & bell pepper · peach trees",
+  "Underground utilities · wind generator · river pump · sprinklers · ducks · corn · apple and lemon trees",
+  "Solar arrays · batteries · water towers · goats · dairy · bakery · feed mill · peach trees",
   "Rabbits · farmhands · zones · cottages · Seed Depot · preserves · rice & chili · cherry trees",
   "Pigs · managed orchards · fishing · blueberry & lavender · pear trees",
   "Bees · loom · sawmill · workshop · cotton & sugarcane · orange trees",

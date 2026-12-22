@@ -16,6 +16,7 @@ import {
 import { farmFacilities, held } from "./village.js";
 import { recipeFor, rank, ready } from "./catalog.js";
 import { retryPending } from "./dispatch.js";
+import { automated, cleanWater } from "./grid.js";
 import { rankAt, rule } from "./policy.js";
 import { price } from "./seasons.js";
 import { products } from "./catalog.js";
@@ -420,7 +421,7 @@ export function processRoutes(s, now, notify) {
       };
     }
     const recipe = recipeFor(p);
-    if (!recipe || p.queue?.length || p.finish) continue;
+    if (!recipe || p.queue?.length || p.finish || !automated(s, i)) continue;
     const [product, seconds, amount, ingredients] = recipe;
     if ((p.bin?.["stock." + product] || 0) >= r.target || room(s, i) < amount)
       continue;
@@ -430,7 +431,10 @@ export function processRoutes(s, now, notify) {
     p.queue = [
       now +
         Math.ceil(
-          (seconds * 1000 * (powered(s, i) ? (learned(s, 4) ? 0.6 : 0.8) : 1)) /
+          (seconds *
+            1000 *
+            (cleanWater(s, i) ? 0.85 : 1) *
+            (powered(s, i) ? (learned(s, 4) ? 0.6 : 0.8) : 1)) /
             (1 + 0.35 * (rank(p) - 1)),
         ),
     ];
@@ -443,6 +447,7 @@ export function routeStatus(s, i) {
   const p = s.plots[i];
   if (!ready(p)) return "Under construction";
   if (!p.route) return "Barn supply";
+  if (recipeFor(p) && !automated(s, i)) return "Utilities offline";
   if (rankAt(s, i) === 0) return "Suspended · change tile priority";
   if (
     [p.route.from, p.route.to].some(

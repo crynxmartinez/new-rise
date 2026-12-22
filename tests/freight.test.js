@@ -1,3 +1,4 @@
+import { lay, services } from "./networks.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -141,11 +142,14 @@ test("grid relays, batteries, night, power loss and water pump placement", () =>
   ])
     assert.equal(construct(s, i, id, false, t), "");
   tickTown(s, t, () => {});
+  assert.ok(!powered(s, 4349));
+  lay(s, "cable", 4340, 4349);
+  tickTown(s, t + 2000, () => {});
   assert.ok(powered(s, 4349));
   assert.equal(capacity(s, 4349), 40);
   assert.ok(power(s).charged > 0);
   s.valley.offset = contractLength / 2;
-  tickTown(s, t + 2000, () => {});
+  tickTown(s, t + 4000, () => {});
   assert.equal(power(s).generated, 0);
   assert.ok(powered(s, 4349));
   tickTown(s, t + 12000, () => {});
@@ -155,7 +159,8 @@ test("grid relays, batteries, night, power loss and water pump placement", () =>
     (p, i) => canPlace(s, i, t) && i !== s.mailbox && nearWater(i),
   );
   assert.equal(construct(s, i, 57, false, t), "");
-  assert.ok(watered(s, i));
+  assert.ok(!watered(s, i));
+  assert.ok(!powered(s, i));
 });
 test("research unlocks, regional shipments pay once and festival uses stored bread", () => {
   const s = demo(),
@@ -189,6 +194,7 @@ test("research unlocks, regional shipments pay once and festival uses stored bre
 test("scheduled meals require a walk and wheat, day hires leave without a housing penalty", () => {
   const s = start();
   assert.equal(construct(s, 4342, 50, false, t), "");
+  services(s, 4342);
   const m = {};
   assert.ok(townEdit(s, m, "temp:0", null, t));
   const w = s.valley.workers[m.hand];

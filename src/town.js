@@ -1,17 +1,8 @@
 import { farmFacilities, held } from "./village.js";
-import { ready, rank, recipeFor } from "./catalog.js";
+import { ready } from "./catalog.js";
 import { calendar, DAY } from "./seasons.js";
 
-import {
-  OFFICE,
-  SQUARE,
-  POST,
-  WIND,
-  SOLAR,
-  COLD,
-  RELAY,
-  BATTERY,
-} from "./sites.js";
+import { OFFICE, SQUARE, POST, WIND, SOLAR } from "./sites.js";
 export * from "./sites.js";
 export function places(s, id) {
   const list = [];
@@ -114,100 +105,8 @@ export function research(s, id, now) {
 export const distance = (a, b) =>
   Math.abs((a % 100) - (b % 100)) +
   Math.abs(Math.floor(a / 100) - Math.floor(b / 100));
-const networks = new WeakMap();
-export function power(s) {
-  return (
-    networks.get(s) || {
-      lit: new Set(),
-      links: [],
-      generated: 0,
-      demand: 0,
-      charged: 0,
-      capacity: 0,
-    }
-  );
-}
-export function powered(s, i) {
-  return networks.get(s)?.lit.has(i) ?? false;
-}
-export function updatePower(s, now) {
-  const facilities = farmFacilities(s);
-  if (!facilities.town.size && !networks.has(s)) return;
-  const prior = networks.get(s);
-  if (prior && now < prior.next) return;
-  const grid = {
-    next: now + 2000,
-    lit: new Set(),
-    links: [],
-    generated: 0,
-    demand: 0,
-    charged: 0,
-    capacity: 0,
-  };
-  networks.set(s, grid);
-  const anchors = [],
-    relays = [],
-    users = [],
-    batteries = [];
-  const night = calendar(s, now).night;
-  for (const i of places(s)) {
-    const p = s.plots[i],
-      id = p.building;
-    if (id === WIND || id === SOLAR) {
-      anchors.push(i);
-      grid.lit.add(i);
-      if (id === WIND || !night)
-        grid.generated +=
-          ((id === WIND ? 3 : 5) + (learned(s, 7) ? 2 : 0)) * rank(p);
-    } else if (id === RELAY) relays.push(i);
-    else if (id === BATTERY) batteries.push(i);
-    else if (id === COLD) users.push(i);
-  }
-  for (const i of facilities.work)
-    if (ready(s.plots[i]) && recipeFor(s.plots[i])) users.push(i);
-  grid.demand = users.length;
-  const parent = (i) => anchors.find((a) => distance(i, a) <= 6);
-  for (const a of anchors)
-    for (const r of relays)
-      if (!grid.lit.has(r) && distance(a, r) <= 6) {
-        anchors.push(r);
-        grid.lit.add(r);
-        grid.links.push([a, r]);
-      }
-  const banks = batteries.filter((i) => {
-    const from = parent(i);
-    if (from === undefined) return false;
-    grid.links.push([from, i]);
-    grid.capacity += 180 * rank(s.plots[i]);
-    grid.lit.add(i);
-    return true;
-  });
-  let supply = grid.generated;
-  const dt = Math.max(
-    1,
-    Math.min(10, Math.floor((now - (prior?.at ?? now)) / 1000)),
-  );
-  grid.at = now;
-  for (const i of users) {
-    const from = parent(i);
-    if (from === undefined) continue;
-    if (!supply) {
-      const battery = banks.find((j) => s.plots[j].charge >= dt);
-      if (battery === undefined) continue;
-      s.plots[battery].charge -= dt;
-    } else supply--;
-    grid.lit.add(i);
-    grid.links.push([from, i]);
-  }
-  let surplus = supply * dt;
-  for (const i of banks) {
-    const p = s.plots[i],
-      gain = Math.min(180 * rank(p) - (p.charge || 0), surplus);
-    p.charge = (p.charge || 0) + gain;
-    surplus -= gain;
-    grid.charged += p.charge;
-  }
-}
+import { updatePower } from "./grid.js";
+export { power, powered, updatePower } from "./grid.js";
 export const markets = [
   ["Brookside bakery", "stock", 1, 3, 435],
   ["Hillside dairy", "stock", 2, 3, 335],

@@ -43,7 +43,9 @@ import { depotLevel } from "./operations.js";
 import { schedule, buyChest } from "./merchant.js";
 
 import { freightSite, routeStatus } from "./freight.js";
+import { appliance, power } from "./grid.js";
 export const views = [
+  "utilityBuild",
   "villageBuild",
   "zones",
   "almanac",
@@ -56,7 +58,8 @@ export const views = [
   "dispatch",
 ];
 const district = {
-  villageBuild: Array.from({ length: 14 }, (_, n) => n + 45),
+  utilityBuild: [52, 57, 10, 8, 2, 60, 9, 7, 53, 54, 59, 61, 62, 56],
+  villageBuild: Array.from({ length: 18 }, (_, n) => n + 45),
   workshops: [3, 11, 12, 13, 14, 16, 17, 18, 19],
   facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 15, 20],
   garden: [21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
@@ -67,6 +70,7 @@ export const constructionTabs = [
   ["workshops", "Production"],
   ["garden", "Garden"],
   ["villageBuild", "Village"],
+  ["utilityBuild", "Utilities"],
   ["directory", "My buildings"],
 ];
 const dayTabs = [
@@ -548,7 +552,14 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         routeStatus(s, i),
         b("Delivery rules", "townSite:freight", false, true),
       );
-    if (id >= 49)
+    if (appliance(p))
+      html += row(
+        "building52",
+        "Utilities",
+        power(s).faults.get(i) || "Inspect circuits and priorities",
+        b("Utilities", "townSite:power"),
+      );
+    if ([49, 50, 51, 55, 58].includes(id))
       html += b(
         id === 55 ? "Trade contracts" : "Manage village",
         "townSite:" +
@@ -718,30 +729,32 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
       const perk =
         id >= 45 && id <= 48
           ? "Increases local storage capacity."
-          : id >= 52 && id <= 54
-            ? "Increases power generation or storage."
-            : id === SEED_DEPOT
-              ? "Unlock one more planting of seed reserves per field."
-              : r
-                ? "Adds a queue slot and speeds up production."
-                : id === 4 || id === 5
-                  ? "Adds 2 animal spaces and boosts production here by 25%."
-                  : id === 6
-                    ? "Holds more feed and attracts animals from farther away."
-                    : id === 7
-                      ? "Attracts animals from farther away."
-                      : id === 15
-                        ? "Harvest one more apple each cycle."
-                        : id === 19
-                          ? "Stock three more items per load."
-                          : id === COTTAGE ||
-                              id === 23 ||
-                              id === 24 ||
-                              id === 25 ||
-                              id === 26 ||
-                              id >= 28
-                            ? ""
-                            : "Increases water coverage by one tile.";
+          : [8, 57, 59, 60].includes(id)
+            ? "Increases water output or storage."
+            : (id >= 52 && id <= 54) || id === 62
+              ? "Increases power generation or storage."
+              : id === SEED_DEPOT
+                ? "Unlock one more planting of seed reserves per field."
+                : r
+                  ? "Adds a queue slot and speeds up production."
+                  : id === 4 || id === 5
+                    ? "Adds 2 animal spaces and boosts production here by 25%."
+                    : id === 6
+                      ? "Holds more feed and attracts animals from farther away."
+                      : id === 7
+                        ? "Attracts animals from farther away."
+                        : id === 15
+                          ? "Harvest one more apple each cycle."
+                          : id === 19
+                            ? "Stock three more items per load."
+                            : id === COTTAGE ||
+                                id === 23 ||
+                                id === 24 ||
+                                id === 25 ||
+                                id === 26 ||
+                                id >= 28
+                              ? ""
+                              : "Increases water coverage by one tile.";
       if (perk && lv < 3) html += "<p>" + perk + "</p>";
       const plan = expansionPlan(s, i);
       if (plan)

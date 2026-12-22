@@ -1,0 +1,228 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fresh, owned, valid, setPlot } from "../src/farm.js";
+import { utilityFarm } from "../src/tour.js";
+import {
+  quoteLine,
+  install,
+  runTiles,
+  lines,
+  components,
+} from "../src/lines.js";
+import {
+  gridStats,
+  powered,
+  piped,
+  power,
+  updatePower,
+  refreshGrid,
+  automated,
+  cleanWater,
+} from "../src/grid.js";
+import { watered } from "../src/land.js";
+import { lay } from "./networks.js";
+import { DAY } from "../src/seasons.js";
+import { partsOf, unpack } from "../src/snapshots.js";
+import { questProgress } from "../src/quests.js";
+import { updateValley } from "../src/valley.js";
+const t = Date.now();
+function farm(...pairs) {
+  const s = fresh(t);
+  s.level = 9;
+  s.coins = 5000;
+  for (const [id, building, attrs] of pairs)
+    setPlot(s, id, { building, ...attrs });
+  return s;
+}
+test("drag quotes use either elbow, reject unowned land, protect cash and never overwrite a surface plot", () => {
+  const s = utilityFarm(t),
+    before = structuredClone(s.plots);
+  assert.deepEqual(runTiles(49, 151), [49, 50, 51, 151]);
+  assert.deepEqual(runTiles(49, 151, true), [49, 149, 150, 151]);
+  assert.deepEqual(runTiles(-1, 90), []);
+  assert.ok(quoteLine(s, "main", 0, 99, owned).error);
+  const q = quoteLine(s, "cable", 4359, 4759, owned);
+  assert.equal(q.cost, 5);
+  s.coins = 4;
+  assert.ok(install(s, q, owned));
+  assert.equal(s.coins, 4);
+  assert.equal(lines(s).c[4359], 0);
+  s.coins = 60;
+  assert.equal(install(s, q, owned), "");
+  assert.ok(install(s, q, owned));
+  assert.equal(s.coins, 55);
+  assert.equal(lay(s, "pipe", 4359, 4759), 5);
+  assert.equal(lay(s, "main", 4359, 4759), 5);
+  assert.equal(lay(s, "cutCable", 4559), 0);
+  assert.equal(lines(s).w[4559], 2);
+  assert.deepEqual(s.plots, before);
+  assert.equal(lay(s, "cutPipe", 4559), 0);
+  assert.equal(lines(s).c[4459], 1);
+  assert.ok(valid(s));
+});
+test("an electric pump supplies crops, quests and channel outlets through independent switches", () => {
+  let s = utilityFarm(t);
+  assert.equal(powered(s, 4759), false);
+  assert.equal(watered(s, 4954), false);
+  lay(s, "cable", 4359, 4759);
+  lay(s, "main", 4759, 4756);
+  updateValley(s, t);
+  assert.equal(s.plots[4954].watered, true);
+  assert.equal(power(s).water.used, 4);
+  assert.equal(power(s).used, 2);
+  assert.ok(
+    questProgress(s)
+      .rows.filter((r) => ["pump", "spray"].includes(r.key))
+      .every((r) => r.done),
+  );
+  lay(s, "switch", 4559);
+  lay(s, "switch", 4559);
+  assert.equal(piped(s, 4756), false);
+  assert.equal(watered(s, 4954), false);
+  s = unpack(partsOf(s, [], t)).game;
+  assert.equal(powered(s, 4759), false);
+  lay(s, "switch", 4559);
+  assert.equal(watered(s, 4954), true);
+  lay(s, "valve", 4757);
+  lay(s, "valve", 4757);
+  assert.equal(piped(s, 4756), false);
+  assert.equal(powered(s, 4759), true);
+  lay(s, "valve", 4757);
+  assert.equal(piped(s, 4756), true);
+  assert.equal(
+    quoteLine(s, "switch", 4454, 4454, owned).error.length > 0,
+    true,
+  );
+});
+test("eight small pipes lose pressure at the ninth tile, upgrading the trunk fixes it", () => {
+  const s = farm([4340, 8], [4348, 10], [4349, 10]);
+  lay(s, "pipe", 4340, 4349);
+  assert.ok(piped(s, 4348));
+  assert.equal(piped(s, 4349), false);
+  assert.match(power(s).faults.get(4349), /pressure/);
+  lay(s, "main", 4340, 4344);
+  assert.ok(piped(s, 4349));
+  assert.equal(
+    components(
+      Uint8Array.from({ length: 10000 }, (_, i) =>
+        Number(i === 99 || i === 100),
+      ),
+    )[100],
+    2,
+  );
+});
+test("separate circuits never pool generation. Priority and network cuts reroute load", () => {
+  const s = farm(
+    [4300, 52],
+    [4301, 47],
+    [4302, 47, { priority: 3 }],
+    [4304, 52],
+  );
+  lay(s, "cable", 4300, 4302);
+  lay(s, "cable", 4304);
+  assert.ok(powered(s, 4302));
+  assert.ok(!powered(s, 4301));
+  assert.match(power(s).faults.get(4301), /overload/);
+  lay(s, "cable", 4303);
+  assert.ok(powered(s, 4301));
+  lay(s, "cutCable", 4303);
+  assert.ok(!powered(s, 4301));
+  setPlot(s, 4302, null);
+  assert.ok(powered(s, 4301));
+  assert.equal(power(s).demand, 6);
+});
+test("time, solar, wind, automatic backup and battery discharge respect fuel and farm time", () => {
+  const s = farm([4400, 53], [4401, 54], [4402, 3], [4403, 62]);
+  s.materials[0] = 3;
+  lay(s, "cable", 4400, 4403);
+  updatePower(s, t);
+  updatePower(s, t + 2000);
+  assert.equal(s.plots[4401].charge, 24);
+  s.valley.offset = DAY / 2;
+  updatePower(s, t + 4000);
+  assert.equal(power(s).generated, 0);
+  assert.equal(s.plots[4401].charge, 18);
+  assert.ok(powered(s, 4402));
+  updatePower(s, t + 14000);
+  assert.equal(s.materials[0], 2);
+  assert.ok(powered(s, 4402));
+  updatePower(s, t + 16000);
+  assert.equal(s.materials[0], 2);
+  const wind = farm([4400, 52]);
+  lay(wind, "cable", 4400);
+  assert.equal(updatePower(wind, t).generated, 10);
+  assert.equal(updatePower(wind, t + DAY / 6).generated, 15);
+});
+test("collector stores rain, tower reserves keep troughs filled, scheduled sprinklers respect their hours", () => {
+  const s = farm([4400, 60], [4401, 59], [4402, 7], [4403, 10, { hours: 3 }]);
+  lay(s, "main", 4400, 4403);
+  updatePower(s, t);
+  updatePower(s, t + DAY / 3);
+  assert.ok(s.plots[4400].volume > 0);
+  assert.ok(piped(s, 4402));
+  assert.ok(!piped(s, 4403));
+  s.plots[4400].volume = 0;
+  s.plots[4401].volume = 100;
+  s.plots[4403].hours = 1;
+  updatePower(s, t + DAY);
+  assert.ok(piped(s, 4402));
+  assert.ok(!piped(s, 4403));
+  assert.equal(s.plots[4401].volume, 70);
+  s.valley.waterReserve = 0;
+  refreshGrid(s);
+  assert.ok(piped(s, 4403));
+  updatePower(s, t + DAY + DAY / 3);
+  assert.ok(!piped(s, 4403));
+});
+test("water treatment and wired production respond to disconnection without spending ingredients", () => {
+  const s = farm(
+    [4400, 52],
+    [4401, 8],
+    [4402, 61],
+    [4403, 11, { auto: { target: 1, reserve: 0 } }],
+  );
+  s.valley.stock[0] = s.goods[0] = 1;
+  updateValley(s, t);
+  assert.equal(s.goods[0], 1);
+  lay(s, "cable", 4400, 4403);
+  assert.ok(!automated(s, 4403));
+  lay(s, "pipe", 4401, 4403);
+  assert.ok(automated(s, 4403));
+  assert.ok(cleanWater(s, 4403));
+  updateValley(s, t + 1000);
+  assert.equal(s.goods[0], 0);
+  assert.ok(s.plots[4403].queue[0] < t + 41000);
+  lay(s, "cutPipe", 4402);
+  assert.ok(!automated(s, 4403));
+  updateValley(s, t + 60000);
+  assert.equal(s.valley.stock[1], 1);
+});
+test("cache survives many cursor samples and ignores unrelated farm edits", () => {
+  const s = farm([4401, 52]);
+  power(s);
+  const before = gridStats(s);
+  for (let j = 0; j < 1000; j++) quoteLine(s, "main", 0, 9999 - j, owned);
+  setPlot(s, 4405, {});
+  power(s);
+  assert.deepEqual(gridStats(s), before);
+  lay(s, "main", 0, 9999);
+  power(s);
+  assert.equal(gridStats(s).builds, before.builds + 1);
+  for (let n = 0; n < 50; n++) updatePower(s, t + n * 2500);
+  assert.equal(gridStats(s).builds, before.builds + 1);
+});
+test("corrupt utility records are rejected on import", () => {
+  const s = utilityFarm(t);
+  for (const lines of [
+    { c: { 0: "1".repeat(100) } },
+    { w: { 49: "9".repeat(100) } },
+    { z: {} },
+    { c: { 47: "1" } },
+  ]) {
+    s.valley.lines = lines;
+    assert.ok(!valid(s));
+  }
+  delete s.valley.lines;
+  s.valley.waterReserve = 101;
+  assert.ok(!valid(s));
+});

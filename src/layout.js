@@ -178,6 +178,8 @@ export function selectLayout(s, a, b, copy) {
       p.feed ||
       p.bin ||
       p.order ||
+      p.volume ||
+      p.fuelUntil ||
       p.charge
     )
       return { error: "Finish work and empty stations first" };
@@ -234,6 +236,8 @@ export function quote(s, steps, now = gameNow()) {
         p.finish ||
         p.bin ||
         p.order ||
+        p.volume ||
+        p.fuelUntil ||
         p.charge ||
         p.listing ||
         p.feed ||

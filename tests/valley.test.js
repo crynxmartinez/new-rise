@@ -1,3 +1,4 @@
+import { lay } from "./networks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -151,6 +152,8 @@ test("irrigation needs a water source, greenhouse boosts yields, weather waters 
   assert.equal(construct(s, plot, 10), "");
   assert.ok(!supplied(s, plot));
   assert.equal(construct(s, index(46, 51), 8), "");
+  assert.ok(!supplied(s, plot));
+  lay(s, "pipe", 5146, plot);
   assert.ok(supplied(s, plot));
   assert.ok(watered(s, index(48, 52)));
   const field = index(47, 52);
@@ -158,6 +161,12 @@ test("irrigation needs a water source, greenhouse boosts yields, weather waters 
   assert.equal(tend(s, field, "plant", 0, now), "");
   assert.equal(remaining(s.plots[field], now), 50);
   assert.equal(construct(s, index(47, 51), 20), "");
+  assert.equal(watered(s, field, true), false);
+  s.regrowth[5145] = now + 600000;
+  assert.equal(construct(s, 5145, 52), "");
+  s.plots[5146].rank = 2;
+  lay(s, "cable", 5145, 5147);
+  lay(s, "pipe", 5146, 5147);
   assert.equal(tend(s, field, "harvest", 0, now + 50000), "");
   assert.equal(s.produce[0], 2);
   const far = index(40, 41);

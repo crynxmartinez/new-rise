@@ -1,3 +1,4 @@
+import { automated } from "./grid.js";
 import { calendar } from "./seasons.js";
 import { held } from "./village.js";
 import {
@@ -90,6 +91,7 @@ export function nextBreak(s, w, now, d, claims) {
   for (const i of places(s)) {
     if (
       !options.includes(s.plots[i].building) ||
+      !automated(s, i) ||
       retryPending(w, i, now) ||
       (claims && !claims.reachable(w, i, "Break"))
     )
@@ -115,7 +117,7 @@ export function nextBreak(s, w, now, d, claims) {
     if (planned)
       w.note =
         kind === 1
-          ? "Meal · need kitchen and wheat"
+          ? "Meal · connect power and water, stock wheat"
           : "Break · need lounge or cottage";
     return;
   }
@@ -133,6 +135,7 @@ export function takeBreak(s, w, j, now) {
   if (j.choice === 1) {
     if (
       p.building !== KITCHEN ||
+      !automated(s, j.i) ||
       s.produce[1] <= Math.max(rule(s, "wheatFloor"), held(s, "produce", 1))
     )
       return { error: "Meal unavailable" };

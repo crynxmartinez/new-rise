@@ -1,9 +1,10 @@
+import { power, automated } from "./grid.js";
 import { gameNow } from "./clock.js";
 import { upgrades } from "./farm.js";
 import { buildings } from "./land.js";
 import { treeFor } from "./orchard.js";
 import { yards } from "./pastures.js";
-import { unlocks } from "./seasons.js";
+import { calendar, unlocks } from "./seasons.js";
 import { recipes } from "./catalog.js";
 
 const goal = (key, target, title, hint, icon, label, action) => ({
@@ -144,6 +145,8 @@ const garden = (n) =>
     "garden",
   );
 
+const utility = (key, title, hint, id, n = 1) =>
+  goal(key, n, title, hint, "building" + id, "Utilities", "utilities");
 export const chapters = [
   null,
   [
@@ -162,6 +165,18 @@ export const chapters = [
   ],
   [
     "A place for the herd",
+    utility(
+      "pump",
+      "Power a river pump",
+      "Build a wind generator anywhere and a river pump within two tiles of water. Drag a cable between their center dots and confirm.",
+      57,
+    ),
+    utility(
+      "spray",
+      "Supply a sprinkler",
+      "Build a sprinkler. Drag a main from the powered pump to its center. Small pipes reach eight tiles.",
+      10,
+    ),
     build(5, "Choose 5×5 yard to house cows and sheep together."),
     yardsGoal(2),
     animals(5),
@@ -169,6 +184,18 @@ export const chapters = [
   ],
   [
     "From grain to bread",
+    utility(
+      "oven",
+      "Connect a bakery",
+      "Supply the bakery with both a cable and a water pipe to automate bread.",
+      11,
+    ),
+    utility(
+      "battery",
+      "Store spare power",
+      "Wire a battery into a circuit that generates more power than it uses.",
+      54,
+    ),
     field(30),
     build(3, "Mill wheat into flour."),
     build(11, "Turn flour and eggs into bread."),
@@ -177,6 +204,19 @@ export const chapters = [
   ],
   [
     "A helping hand",
+    utility(
+      "homes",
+      "Power the cottages",
+      "Run cable under two worker cottages to improve rest.",
+      27,
+      2,
+    ),
+    utility(
+      "tower",
+      "Store emergency water",
+      "Pipe surplus water into a water tower.",
+      59,
+    ),
     build(27, "One cottage per resident.", 2),
     workers(2),
     zones(2),
@@ -186,6 +226,19 @@ export const chapters = [
   ],
   [
     "Orchard lanes",
+    utility(
+      "spray",
+      "Irrigate the orchard",
+      "Supply three sprinklers and set their hours under Inspect.",
+      10,
+      3,
+    ),
+    utility(
+      "cold",
+      "Power the cold store",
+      "Wire a cold store to double its capacity.",
+      47,
+    ),
     trees(12),
     goal(
       "variety",
@@ -212,6 +265,19 @@ export const chapters = [
   ],
   [
     "The makers’ yard",
+    utility(
+      "industry",
+      "Power your workshops",
+      "Connect three production buildings. Food processors also need water.",
+      18,
+      3,
+    ),
+    utility(
+      "filter",
+      "Filter your water",
+      "Supply a treatment building with electricity and water.",
+      61,
+    ),
     build(16, "Weave wool at the loom."),
     build(17, "Cut timber into boards."),
     build(18, "Turn materials into supplies."),
@@ -223,6 +289,19 @@ export const chapters = [
   ],
   [
     "Market day",
+    utility(
+      "solar",
+      "Wire a solar array",
+      "Connect solar to a cable in daylight.",
+      53,
+    ),
+    utility(
+      "trough",
+      "Fill two animal troughs",
+      "Connect two troughs to a water main.",
+      7,
+      2,
+    ),
     build(19, "Put farm products up for sale."),
     paths(48),
     garden(10),
@@ -235,6 +314,19 @@ export const chapters = [
   ],
   [
     "A thriving estate",
+    utility(
+      "glass",
+      "Connect the greenhouse",
+      "Supply electricity and water to double nearby crop yields.",
+      20,
+    ),
+    utility(
+      "industry",
+      "Supply production",
+      "Power five workshops. Connect food processors to water too.",
+      18,
+      5,
+    ),
     build(20, "Add a greenhouse to your growing farm."),
     goal(
       "rare",
@@ -256,6 +348,20 @@ export const chapters = [
   ],
   [
     "Master of the valley",
+    utility(
+      "industry",
+      "Supply the whole production line",
+      "Keep seven workshops connected to their required utilities.",
+      18,
+      7,
+    ),
+    utility(
+      "spray",
+      "Automate irrigation",
+      "Supply six active sprinklers.",
+      10,
+      6,
+    ),
     field(200),
     paths(100),
     trees(50),
@@ -293,6 +399,29 @@ function counts(s) {
     rare: 0,
     fenced: 0,
   };
+  const g = power(s);
+  const add = (key) => (tally[key] = (tally[key] || 0) + 1);
+  for (const i of g.sites) {
+    const p = s.plots[i],
+      id = p.building;
+    if (p.until) continue;
+    if (id === 57 && g.lit.has(i)) add("pump");
+    if (id === 54 && p.charge > 0) add("battery");
+    if (id === 59 && p.volume > 0) add("tower");
+    if (id === 53 && g.lit.has(i) && !calendar(s).night) add("solar");
+    if (!automated(s, i)) continue;
+    if (recipes[id]) add("industry");
+    const key = {
+      7: "trough",
+      10: "spray",
+      11: "oven",
+      20: "glass",
+      27: "homes",
+      47: "cold",
+      61: "filter",
+    }[id];
+    if (key && (id !== 61 || g.water.lit.has(i))) add(key);
+  }
   for (const a of s.animals) {
     if (a.home !== undefined) tally.housed++;
     if (a.parents) tally.young++;
@@ -315,7 +444,7 @@ function counts(s) {
       tally.trees++;
       varieties.add(id);
     }
-    if (p.auto && recipes[id]) tally.auto++;
+    if ((p.auto || p.route) && recipes[id]) tally.auto++;
     if (p.rank >= 2) tally.ranks++;
   }
   tally.variety = varieties.size;
@@ -446,6 +575,9 @@ export function questPage(s, q, b, portrait) {
               (next.hours === 1 ? " hour" : " hours")) +
           ". Quests are optional.</p>"
         : "<p>The entire valley is yours. Complete your final farm goals at your own pace.</p>") +
+    (s.level === 1
+      ? "<p>At Barn 2, build a generator and river pump. Open Utilities to lay underground cables and pipes.</p>"
+      : "") +
     q.rows
       .map(
         (g) =>

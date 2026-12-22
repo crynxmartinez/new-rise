@@ -1,3 +1,4 @@
+import { services } from "./networks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, valid, construct, index, dismantle } from "../src/farm.js";
@@ -172,6 +173,7 @@ test("mill to bakery to stall honors reserves and settles each sale once during 
     assert.equal(construct(s, i, id), "");
     s.plots[i].auto = { target: 4, reserve: id === 11 ? 0 : 1, product: 41 };
   }
+  services(s, field, field + 1);
   run(s, 240000);
   assert.equal(s.produce[1], 1);
   assert.equal(s.goods[0], 1);
@@ -187,6 +189,7 @@ test("production counts promised batches and disabling it prevents additional co
     construct(s, i, 3);
     s.plots[i].auto = { target: 2, reserve: 0 };
   }
+  services(s, field, field + 1);
   updateValley(s, t);
   assert.equal(s.produce[1], 24);
   delete s.plots[field].auto;

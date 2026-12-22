@@ -1,6 +1,6 @@
 import { gameNow } from "./clock.js";
 import { assignZone, createZone, setHome } from "./routines.js";
-import { fresh, index, construct } from "./farm.js";
+import { fresh, index, construct, owned, tend } from "./farm.js";
 import { buildYard } from "./yard.js";
 import { enqueue, hire, command, stockStall, adopt } from "./valley.js";
 export function tourFarm(now = gameNow()) {
@@ -83,6 +83,7 @@ export function tourFarm(now = gameNow()) {
   return s;
 }
 
+import { install, quoteLine } from "./lines.js";
 import { connect } from "./freight.js";
 export function supplyFarm(now = gameNow()) {
   const s = tourFarm(now);
@@ -121,5 +122,39 @@ export function supplyFarm(now = gameNow()) {
   s.valley.town = { learned: [0] };
   hire(s, 6, 5142, 4);
   hire(s, 7, 5140, 4);
+  if (construct(s, 4244, 8, false, now)) throw Error("Demo tank");
+  for (const [tool, a, b] of [
+    ["cable", 4245, 4342],
+    ["cable", 4342, 4344],
+    ["cable", 4245, 4249],
+    ["cable", 4246, 4046],
+    ["cable", 4249, 4349],
+    ["pipe", 4244, 4344],
+  ]) {
+    const error = install(s, quoteLine(s, tool, a, b, owned), owned);
+    if (error) throw Error(error);
+  }
+  return s;
+}
+
+export function utilityFarm(now = gameNow()) {
+  const s = fresh(now);
+  s.level = 2;
+  s.coins = 2400;
+  s.materials = [80, 80];
+  for (let y = 40; y < 55; y++)
+    for (let x = 47; x < 64; x++) s.regrowth[y * 100 + x] = now + 86400000;
+  for (const [i, id] of [
+    [4359, 52],
+    [4759, 57],
+    [4756, 10],
+    [4559, 0],
+    [4757, 0],
+    [4758, 0],
+  ]) {
+    const error = construct(s, i, id, false, now);
+    if (error) throw Error(error);
+  }
+  for (const i of [4954, 4955]) tend(s, i, "plant", 0, now);
   return s;
 }

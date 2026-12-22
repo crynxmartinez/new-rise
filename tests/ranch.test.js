@@ -1,3 +1,4 @@
+import { lay } from "./networks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -69,6 +70,8 @@ test("Dry fields hold indefinitely. Irrigation starts the clock only once and wa
   updateValley(s, t + 20000);
   assert.ok(s.plots[4645].dry);
   assert.equal(construct(s, 4643, 8, false, t), "");
+  assert.ok(s.plots[4645].dry);
+  lay(s, "pipe", 4643, 4644);
   updateValley(s, t + 30000);
   assert.equal(remaining(s.plots[4645], t + 30000), 50);
   updateValley(s, t + 35000);

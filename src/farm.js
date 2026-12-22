@@ -1,3 +1,5 @@
+import { validLines } from "./lines.js";
+import { siteChanged, appliance } from "./grid.js";
 import { validPolicy } from "./policy.js";
 import { routesChanged } from "./routes.js";
 import { validFootprint, clearWings } from "./expansion.js";
@@ -55,6 +57,7 @@ export function setPlot(game, i, plot) {
   if (structureChanged) routesChanged(game);
   game.plots[i] = plot;
   updateSpot(game, i, plot);
+  if (appliance(previous) || appliance(plot)) siteChanged(game, i);
 }
 export const PLOW_COST = 1;
 export const barn = lot(SIZE / 2 - 2, SIZE / 2 - 2, 3);
@@ -249,7 +252,9 @@ function validRoute(p) {
   const r = p.route;
   if (
     p.charge !== undefined &&
-    (p.building !== BATTERY || !count(p.charge) || p.charge > 540)
+    (p.building !== BATTERY ||
+      !count(p.charge) ||
+      p.charge > 1800 * (p.rank || 1))
   )
     return false;
   if (!optionalCount(p.lastTrade)) return false;
@@ -290,6 +295,9 @@ function validValley(s) {
   const v = s.valley;
   if (
     !record(v) ||
+    !validLines(s, owned) ||
+    !optionalCount(v.waterReserve) ||
+    v.waterReserve > 100 ||
     !validTown(v.town) ||
     !bag(v.stock, products.length) ||
     !record(v.found) ||
@@ -446,6 +454,16 @@ function validValley(s) {
   return true;
 }
 function validProject(p) {
+  if (
+    ![p.volume, p.hours, p.priority, p.fuelUntil].every(optionalCount) ||
+    p.hours > 3 ||
+    p.priority > 3 ||
+    (p.volume !== undefined &&
+      (![59, 60].includes(p.building) ||
+        p.volume > (p.building === 59 ? 18000 : 3600) * (p.rank || 1))) ||
+    (p.standby !== undefined && typeof p.standby !== "boolean")
+  )
+    return false;
   if (!validRoute(p)) return false;
   if (
     p.ranch !== undefined &&

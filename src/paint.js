@@ -128,32 +128,25 @@ function drawSurvey(g, state) {
   g.drawImage(canvas, 0, 0);
   g.restore();
 }
-import { power } from "./town.js";
+import { drawGrid } from "./gridart.js";
 function drawRoutes(g, state) {
   g.save();
   const scale = Math.max(0.35, state.camera.z);
   g.lineWidth = 2.5 / scale;
   const m = state.management,
     s = state.game;
-  if (m.tab === "power" || m.tab === "freight") {
-    const links =
-      m.tab === "power"
-        ? power(s).links
-        : [
-            [s.plots[m.site]?.route?.from, m.site],
-            [m.site, s.plots[m.site]?.route?.to],
-          ];
+  if (m.tab === "freight") {
+    const links = [
+      [s.plots[m.site]?.route?.from, m.site],
+      [m.site, s.plots[m.site]?.route?.to],
+    ];
     for (const [from, to] of links) {
       if (!cells[from] || !cells[to]) continue;
-      g.strokeStyle = m.tab === "power" ? "#ffdb57" : "#70fddd";
+      g.strokeStyle = "#70fddd";
       g.beginPath();
       g.moveTo(cells[from].x, cells[from].y);
       g.lineTo(cells[to].x, cells[to].y);
       g.stroke();
-    }
-    if (m.tab === "power") {
-      g.restore();
-      return;
     }
   }
   for (const [k, w] of Object.entries(state.game.valley.workers)) {
@@ -740,7 +733,8 @@ export function paint(g, state, time) {
   if (state.tool === "draft" && state.draft)
     for (const p of state.draft)
       footprint(g, { ...cells[p.i], size: 1 }, "#2688b8b0", "#b6f7ff");
-  if (state.management) drawSurvey(g, state);
+  if (state.management && state.management.tab !== "power")
+    drawSurvey(g, state);
   zoneOverlays(g, state);
   const cell = cells[hover];
   if (cell && reserved(hover)) footprint(g, barn, "#ffe99280", "#fff5ab");
@@ -909,6 +903,10 @@ export function paint(g, state, time) {
     g.save();
     drawCart(g, state.cart, t, state.ivy);
     g.restore();
+  }
+  if (state.management?.tab === "power") {
+    drawGrid(g, state, cells, visible);
+    return;
   }
   ambience(g, state, t, now);
   zoneOverlays(g, state, true);

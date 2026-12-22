@@ -1,4 +1,6 @@
 import { townTabs, townPage, townEdit } from "./townpanel.js";
+import { utilityTip, gridAction } from "./gridview.js";
+import { quoteLine } from "./lines.js";
 import { retryNow } from "./dispatch.js";
 import { owned } from "./farm.js";
 import { workerNames, workerType, professions } from "./catalog.js";
@@ -193,6 +195,7 @@ export function farmManager(state, ui, commit) {
   const selected = () => v.zones?.find((z) => z.id === m.selected);
   function close() {
     if (!m) return;
+    document.getElementById("utilities").setAttribute("aria-pressed", "false");
     state.management = m = null;
     panel.hidden = true;
     document.body.classList.remove("managing");
@@ -220,8 +223,15 @@ export function farmManager(state, ui, commit) {
     panel.querySelector("button").focus({ preventScroll: true });
   }
   toggle.onclick = open;
+  document.getElementById("utilities").onclick = () =>
+    m?.tab === "power" ? close() : state.showTown("power");
   state.showTown = (tab, i, hand) => {
     if (!m) open();
+    if (tab === "power") {
+      m.lineTool = "inspect";
+      delete m.pending;
+      delete m.layerFilter;
+    }
     m.hand = hand;
     m.tab = tab;
     m.site = i;
@@ -299,8 +309,19 @@ export function farmManager(state, ui, commit) {
   function render() {
     const saved = body.scrollTop;
     const village = !!townTabs[m.tab];
+    document
+      .getElementById("utilities")
+      .setAttribute("aria-pressed", String(m.tab === "power"));
+    if (m.tab !== "power") {
+      delete m.pending;
+      delete m.preview;
+      delete m.art;
+      delete m.mini;
+    }
     panel.querySelector("header strong").textContent = village
-      ? "Village"
+      ? m.tab === "power"
+        ? "Utilities"
+        : "Village"
       : "Farm management";
     document.getElementById("villageSwitch").textContent = village
       ? "‹ Farm"
@@ -377,7 +398,8 @@ export function farmManager(state, ui, commit) {
     }
     if (now < lastUpdate) return;
     lastUpdate = now + 750;
-    m.view = survey(state, m.layer, now, m.routes);
+    if (m.tab === "power" && m.preview) return;
+    m.view = m.tab === "power" ? null : survey(state, m.layer, now, m.routes);
     if (
       townTabs[m.tab] &&
       !body.contains(document.activeElement) &&
@@ -503,6 +525,15 @@ export function farmManager(state, ui, commit) {
     reconsider(s, true);
   }
   panel.onclick = (e) => {
+    const actionGrid = e.target.closest("[data-grid]")?.dataset.grid;
+    if (actionGrid) {
+      const saved = gridAction(state, m, ui, actionGrid);
+      if (!m) return;
+      if (!actionGrid.startsWith("page:")) body.scrollTop = 0;
+      if (saved) change();
+      else render();
+      return;
+    }
     const custom = e.target.closest("[data-town]")?.dataset.town;
     if (custom) {
       if (townEdit(s, m, custom, null, gameNow())) change();
@@ -600,6 +631,10 @@ export function farmManager(state, ui, commit) {
   };
   panel.onchange = (e) => {
     const el = e.target;
+    if (el.dataset.gridSet) {
+      if (gridAction(state, m, ui, el.dataset.gridSet, el.value)) change();
+      return;
+    }
     if (el.dataset.townSet) {
       if (townEdit(s, m, el.dataset.townSet, el.value, gameNow())) change();
       else render();
@@ -655,6 +690,7 @@ export function farmManager(state, ui, commit) {
     change();
   };
   function description(i) {
+    if (m.tab === "power") return utilityTip(s, i);
     const view = m.view,
       n = view?.marks.get(i);
     if (m.layer === "zones")
@@ -684,7 +720,37 @@ export function farmManager(state, ui, commit) {
     close,
     tick,
     description,
+    line(a, b, end = false) {
+      if (m?.tab !== "power") return;
+      const tool = m.lineTool || "inspect";
+      if (tool === "inspect") return;
+      if (!end && m.preview?.a === a && m.preview?.b === b) return;
+      const q = quoteLine(s, tool, a, b, owned);
+      if (end) {
+        delete m.preview;
+        m.pending = q;
+        delete m.site;
+        delete m.notice;
+        body.scrollTop = 0;
+        render();
+      } else {
+        m.preview = q;
+        const label = document.getElementById("netQuote");
+        if (label)
+          label.textContent =
+            q.error ||
+            q.edits.length +
+              (q.edits.length === 1 ? " tile · " : " tiles · ") +
+              q.cost +
+              " gold";
+      }
+    },
     inspect(i) {
+      if (m.tab === "power") {
+        m.site = i;
+        body.scrollTop = 0;
+        return render();
+      }
       const z = v.zones?.find((q) => contains(q, i));
       if (z && m.layer === "zones") {
         m.tab = "areas";

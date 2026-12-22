@@ -83,13 +83,17 @@ import { paint, miniMap } from "./paint.js";
 import { hud, $ } from "./hud.js";
 const canvas = $("world"),
   mini = $("mini").getContext("2d");
+const utilityDemo = new URLSearchParams(location.search).has("utilities");
 const supply = new URLSearchParams(location.search).has("supply");
-const tour = supply || new URLSearchParams(location.search).has("tour");
-const key = supply
-  ? "new-rise.supply.1"
-  : tour
-    ? "new-rise.preview.6"
-    : "new-rise.homestead.6";
+const tour =
+  utilityDemo || supply || new URLSearchParams(location.search).has("tour");
+const key = utilityDemo
+  ? "new-rise.utilities.1"
+  : supply
+    ? "new-rise.supply.1"
+    : tour
+      ? "new-rise.preview.6"
+      : "new-rise.homestead.6";
 $("recovery").addEventListener("cancel", (event) => event.preventDefault());
 if ((await claimFarm(key)) === false) await new Promise(() => {});
 const boot = startupMarker(key);
@@ -768,10 +772,16 @@ canvas.onpointerdown = (e) => {
       ["zone", "priority", "work", "protect", "regrow", "demolish"].includes(
         state.tool,
       ));
-  if (marking || stroke || movingMail || fenceStart !== null)
+  const line =
+    state.management?.tab === "power" &&
+    state.management.lineTool &&
+    state.management.lineTool !== "inspect" &&
+    !e.shiftKey;
+  if (line || marking || stroke || movingMail || fenceStart !== null)
     target = { ...state.camera };
   drag = {
     id: e.pointerId,
+    line: line ? pick(x, y) : null,
     x,
     y,
     cam: { ...state.camera },
@@ -786,6 +796,10 @@ canvas.onpointerdown = (e) => {
   };
 };
 function moveDrag(e) {
+  if (drag.line !== null) {
+    manager.line(drag.line, pick(e.clientX, e.clientY));
+    return;
+  }
   const dx = e.clientX - drag.x,
     dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) <= 5) return;
@@ -870,12 +884,13 @@ function moveDrag(e) {
 canvas.onpointermove = (e) => {
   if (e.pointerType === "mouse") pointer = { x: e.clientX, y: e.clientY };
   if (drag?.id !== e.pointerId) return;
-  if (drag.work) return moveDrag(e);
+  if (drag.line !== null || drag.work) return moveDrag(e);
   const samples = e.getCoalescedEvents?.();
   if (samples?.length) for (const sample of samples) moveDrag(sample);
   else moveDrag(e);
 };
 function finishDrag() {
+  if (state.management) delete state.management.preview;
   state.zoneDrag = null;
   if (state.selection) {
     state.selection = null;
@@ -921,6 +936,12 @@ function finishDrag() {
 }
 canvas.onpointerup = (e) => {
   if (drag?.id !== e.pointerId) return;
+  if (drag.line !== null) {
+    const a = drag.line;
+    finishDrag();
+    manager.line(a, pick(e.clientX, e.clientY), true);
+    return;
+  }
   moveDrag(e);
   if (drag.work) {
     if (drag.work.customBox) {
@@ -1184,7 +1205,25 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   const key = e.key.toLowerCase();
+  if (
+    key === "u" &&
+    !modal.open &&
+    !drag &&
+    !e.repeat &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.target.matches?.("input,select")
+  ) {
+    e.preventDefault();
+    $("utilities").click();
+    return;
+  }
   if (state.management && key === "escape" && !drag) {
+    if (state.management.tab === "power" && state.management.pending) {
+      document.querySelector('[data-grid="cancel"]')?.click();
+      return;
+    }
     manager.close();
     return;
   }
@@ -1615,3 +1654,17 @@ function loop(time) {
 }
 resumeClock();
 switchMode();
+if (utilityDemo) {
+  const p = center(4657);
+  target = constrain(
+    {
+      x: p.x - (state.w > 650 ? 140 : 0),
+      y: p.y - (state.w > 650 ? 0 : 100),
+      z: Math.min(1.45, state.w / 550, state.h / 475),
+    },
+    state.w,
+    state.h,
+  );
+  state.camera = { ...target };
+  state.showTown("power");
+}

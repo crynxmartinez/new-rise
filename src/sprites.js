@@ -233,13 +233,20 @@ export function drawBuilding(g, state, p, i, t, now) {
   const neighbors = id === FENCE ? links(game.plots, i) : null;
   const occupied =
     id === 27 && Object.values(game.valley.workers).some((w) => w.home === i);
-  const running =
-    id === 10 ? supplied(game, i) : p.finish > now || !!p.queue?.length;
-  const live = id === 3 || [7, 9, 13, 17, 24, 26, 52].includes(id) || running;
+  const running = [7, 9, 10].includes(id)
+    ? supplied(game, i)
+    : p.finish > now || !!p.queue?.length;
+  const live = id === 3 || [13, 17, 24, 26, 52].includes(id) || running;
   const render = (ctx) => {
     if (id === FENCE) rails(ctx, p.rotated, neighbors, p.gate);
     else if (id >= 6)
-      facility(ctx, id, t, id === 10 ? { ...p, running } : p, state.sky.season);
+      facility(
+        ctx,
+        id,
+        t,
+        [7, 9, 10].includes(id) ? { ...p, running } : p,
+        state.sky.season,
+      );
     else structure(ctx, id, p.rotated, t, running);
   };
   if (live && !far && !reduced) return render(g);

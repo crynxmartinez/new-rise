@@ -1,3 +1,4 @@
+import { automated, cleanWater, updatePower } from "./grid.js";
 import { instantBarn } from "./testing.js";
 import { nearWater } from "./land.js";
 import {
@@ -112,7 +113,10 @@ export function enqueue(s, i, now = gameNow()) {
   if (r[3].some(([key, n, q]) => bag(s, key)[n] < q)) return false;
   for (const [key, n, q] of r[3]) bag(s, key)[n] -= q;
   p.queue ??= [];
-  p.queue.push(Math.max(p.queue.at(-1) || 0, now) + speed(p));
+  p.queue.push(
+    Math.max(p.queue.at(-1) || 0, now) +
+      Math.ceil(speed(p) * (cleanWater(s, i) ? 0.85 : 1)),
+  );
   return true;
 }
 export function cancelBatch(s, i) {
@@ -316,7 +320,7 @@ export function runMachines(s, now = gameNow(), machines) {
   }
   for (const i of machines) {
     const p = s.plots[i];
-    if (p?.route || !ready(p) || !p.auto) continue;
+    if (p?.route || !ready(p) || !p.auto || !automated(s, i)) continue;
     const { target, reserve, product } = p.auto;
     if (p.building === 19) {
       if (
@@ -354,6 +358,7 @@ export function runMachines(s, now = gameNow(), machines) {
   return changed;
 }
 export function updateValley(s, now = gameNow()) {
+  updatePower(s, now);
   const machines = [];
   const v = s.valley,
     events = [],

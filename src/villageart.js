@@ -424,10 +424,41 @@ export function facility(g, id, t, p = {}, season = 0) {
             "#844c25",
             "#327995",
             "#529d93",
+            "#569bcb",
+            "#308dae",
+            "#499991",
+            "#96624b",
           ][id - 45]
         : color;
     const ice = ["#cdf9fc", "#a5d7e6", "#5b93ad"];
     box(-0.42, -0.37, 0, 0.84, 0.74, 0.1, slate);
+    if (id === 59 || id === 60) {
+      const h = id === 59 ? 1.05 : 0.18;
+      if (id === 59)
+        for (const x of [-0.26, 0.19])
+          for (const y of [-0.23, 0.17]) box(x, y, 0.08, 0.09, 0.09, h, wood);
+      box(-0.35, -0.33, h, 0.7, 0.66, 0.52, ice);
+      for (const n of [0, 0.42])
+        box(-0.37, -0.35, h + n, 0.74, 0.7, 0.06, slate);
+      box(-0.28, -0.27, h + 0.52, 0.56, 0.54, 0.02, [
+        "#469abb",
+        "#64c7df",
+        "#387486",
+      ]);
+      if (id === 59) box(-0.39, -0.37, h + 0.54, 0.78, 0.74, 0.1, ivory);
+      return;
+    }
+    if (id === 61 || id === 62) {
+      box(-0.34, -0.32, 0.08, 0.68, 0.64, 0.5, id === 61 ? ice : gold);
+      for (const x of [-0.24, 0, 0.19])
+        box(x, 0.32, 0.17, 0.08, 0.04, 0.26, slate);
+      box(-0.38, -0.36, 0.59, 0.76, 0.72, 0.09, slate);
+      if (id === 62) box(0.17, -0.2, 0.64, 0.11, 0.11, 0.42, wood);
+      else
+        for (const x of [-0.28, 0.05])
+          box(x, -0.15, 0.68, 0.22, 0.3, 0.32, ice);
+      return;
+    }
     if (id === 52 || id === 56) {
       const turbine = id === 52;
       box(-0.08, -0.08, 0.1, 0.16, 0.16, 1.4, turbine ? ivory : wood);
@@ -727,10 +758,15 @@ export function facility(g, id, t, p = {}, season = 0) {
       0.74,
       0.36,
       0.02,
-      id === 7 ? ["#7cdada", "#58988e", "#499b9e"] : p.feed ? gold : slate,
+      id === 7 && p.running !== false
+        ? ["#7cdada", "#58988e", "#499b9e"]
+        : p.feed
+          ? gold
+          : slate,
     );
     for (const x of [-0.39, 0.27]) box(x, -0.25, 0, 0.07, 0.51, 0.35, slate);
-    if (id === 7) oval(g, 1, -18, 9 + Math.sin(t * 4), 2, "#d2f6fa");
+    if (id === 7 && p.running !== false)
+      oval(g, 1, -18, 9 + Math.sin(t * 4), 2, "#d2f6fa");
     return;
   }
   if (id === 8) {
@@ -746,6 +782,7 @@ export function facility(g, id, t, p = {}, season = 0) {
   }
   if (id === 9) {
     box(-0.5, -0.23, 0, 1, 0.46, 0.06, slate);
+    if (p.running === false) return;
     box(-0.5, -0.17, 0.06, 1, 0.34, 0.015, ["#4dbbd4", "#4799ab", "#347a85"]);
     oval(g, Math.sin(t * 2) * 12, -4, 6, 2, "#d2f4ee");
     return;

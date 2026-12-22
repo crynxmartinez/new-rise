@@ -1,3 +1,4 @@
+import { powered } from "./grid.js";
 import { haulPlan } from "./freight.js";
 import { duty, nextBreak } from "./workforce.js";
 import { rule, rankAt, offShift, hasEmergency } from "./policy.js";
@@ -460,7 +461,7 @@ export function planWork(s, k, w, herd, now, claims) {
     }
     if (w.cargo) return false;
     if (atHome(w)) {
-      w.energy = 100;
+      w.energy = powered(s, w.home) ? 100 : 85;
       w.note = "Sleeping";
       return false;
     }

@@ -90,7 +90,7 @@ try {
   assert.equal(await page.locator(".objective").count(), 3);
   await finishBarn(page, await checkpoint(page));
   await page.locator(".objective").nth(3).waitFor();
-  assert.equal(await page.locator(".objective").count(), 4);
+  assert.equal(await page.locator(".objective").count(), 6);
   await fit();
   await page
     .locator("dialog[open]")

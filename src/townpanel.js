@@ -15,18 +15,10 @@ import {
   researchBlock,
   research,
   places,
-  power,
-  powered,
   offers,
   requestTrade,
   markets,
   POST,
-  COLD,
-  WIND,
-  SOLAR,
-  BATTERY,
-  RELAY,
-  PUMP,
   festival,
   reputation,
   villageLevel,
@@ -44,14 +36,14 @@ import {
   workerNames,
   recipeFor,
 } from "./catalog.js";
-import { farmFacilities } from "./village.js";
+
 import { priorityNames, rankAt } from "./policy.js";
 import { calendar } from "./seasons.js";
 export const townTabs = {
   freight: "Freight",
   life: "Staff",
   office: "Research",
-  power: "Power",
+  power: "Utilities",
   trade: "Trade",
 };
 const button = (id, label, disabled = false) =>
@@ -295,7 +287,7 @@ function staff(s, m) {
         bar("Hunger", w.hunger ?? 0) +
         bar("Morale", w.morale ?? 80) +
         para(
-          "The kitchen uses 1 wheat per meal. A lounge or cottage restores energy.",
+          "The kitchen needs power, water and 1 wheat per meal. A lounge or cottage restores energy.",
         ) +
         (!w.temporary
           ? para(w.specialty ? specialties[w.specialty] : "No specialty") +
@@ -364,38 +356,7 @@ function office(s, m) {
       .join("")
   );
 }
-function utilities(s) {
-  const grid = power(s);
-  const list = [...places(s), ...farmFacilities(s).work].filter(
-    (i) =>
-      [COLD, WIND, SOLAR, BATTERY, RELAY, PUMP].includes(s.plots[i].building) ||
-      recipeFor(s.plots[i]),
-  );
-  return (
-    card(
-      "Village grid",
-      para(grid.generated + " generated · " + grid.demand + " demand") +
-        para(grid.charged + " / " + grid.capacity + " stored power-seconds") +
-        para(
-          "Generators and relays reach six tiles. Power speeds up connected workshops by 20% and doubles cold storage. Solar stops at night.",
-        ),
-    ) +
-    list
-      .map((i) =>
-        row(
-          siteName(s, i),
-          "<b>" +
-            (s.plots[i].building === PUMP
-              ? "Irrigation"
-              : powered(s, i)
-                ? "Online"
-                : "Offline") +
-            "</b>",
-        ),
-      )
-      .join("")
-  );
-}
+import { gridPage } from "./gridview.js";
 function trade(s, m) {
   const day = calendar(s, m.now).day,
     t = s.valley.town || {},
@@ -461,7 +422,7 @@ export function townPage(s, m, now) {
   return (
     '<div class="villagePanel">' +
     (m.notice ? '<p role="status">' + m.notice + "</p>" : "") +
-    { freight, life: staff, office, power: utilities, trade }[m.tab](s, m) +
+    { freight, life: staff, office, power: gridPage, trade }[m.tab](s, m) +
     "</div>"
   );
 }

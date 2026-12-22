@@ -583,6 +583,9 @@ export function farmDesk(state, dialog, actions) {
         }
         open("quests");
         return true;
+      case "utilities":
+        state.showTown("power");
+        return true;
       case "questPlow":
       case "questHarvest":
         tool(cmd === "questPlow" ? "plow" : "harvest");
