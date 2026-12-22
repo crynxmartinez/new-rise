@@ -142,8 +142,8 @@ test("cottage housing, sleep, relocation, extra hires, progression and paid gear
   assert.ok(setHome(s, 0, field));
   assert.ok(!hire(s, 5, field));
   assert.ok(!dismantle(s, field));
-  assert.ok(relocate(s, field, field + 1));
-  assert.equal(w.home, field + 1);
+  assert.ok(relocate(s, field, field + 2));
+  assert.equal(w.home, field + 2);
   assert.equal(construct(s, field, 27), "");
   assert.ok(hire(s, 5, field));
   const old = capacityOf(w);
@@ -167,13 +167,13 @@ test("mill to bakery to stall honors reserves and settles each sale once during 
   s.goods[0] = 4;
   for (const [i, id] of [
     [field, 3],
-    [field + 1, 11],
-    [field + 2, 19],
+    [field + 2, 11],
+    [field + 4, 19],
   ]) {
     assert.equal(construct(s, i, id), "");
     s.plots[i].auto = { target: 4, reserve: id === 11 ? 0 : 1, product: 41 };
   }
-  services(s, field, field + 1);
+  services(s, field, field + 2);
   run(s, 240000);
   assert.equal(s.produce[1], 1);
   assert.equal(s.goods[0], 1);
@@ -185,15 +185,15 @@ test("mill to bakery to stall honors reserves and settles each sale once during 
 test("production counts promised batches and disabling it prevents additional consumption", () => {
   const s = farm();
   s.produce[1] = 30;
-  for (const i of [field, field + 1]) {
-    construct(s, i, 3);
+  for (const i of [field, field + 2]) {
+    assert.equal(construct(s, i, 3), "");
     s.plots[i].auto = { target: 2, reserve: 0 };
   }
-  services(s, field, field + 1);
+  services(s, field, field + 2);
   updateValley(s, t);
   assert.equal(s.produce[1], 24);
   delete s.plots[field].auto;
-  delete s.plots[field + 1].auto;
+  delete s.plots[field + 2].auto;
   updateValley(s, t + 61000);
   assert.equal(s.valley.stock[0], 2);
   assert.equal(s.produce[1], 24);

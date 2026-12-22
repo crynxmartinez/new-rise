@@ -1,3 +1,4 @@
+import { maxLevel } from "./footprints.js";
 import { automated, cleanWater, updatePower } from "./grid.js";
 import { instantBarn } from "./testing.js";
 import { nearWater } from "./land.js";
@@ -32,6 +33,7 @@ import {
   walkable,
   prepareRoutes,
   workRange,
+  jobDistance,
 } from "./navigation.js";
 import { routesChanged } from "./routes.js";
 import { dispatchWork, workCost } from "./dispatch.js";
@@ -164,7 +166,7 @@ export function canUpgrade(p) {
     !ready(p) ||
     [23, 24, 25, 26, COTTAGE].includes(p.building) ||
     !buildTime(p.building) ||
-    rank(p) >= 3 ||
+    rank(p) >= maxLevel(p.building) ||
     p.finish ||
     p.queue?.length ||
     p.listing
@@ -180,7 +182,7 @@ export function improve(s, i, now = gameNow(), direction) {
   else if (s.coins >= upgradeCost(p)) s.coins -= upgradeCost(p);
   else return false;
   p.started = now;
-  p.until = now + rank(p) * 15000;
+  p.until = now + Math.min(rank(p), 4) * 15000;
   p.upgrading = true;
   occupyWings(s, i, plan?.wings);
   waterChanged(s, p);
@@ -904,7 +906,7 @@ export function stepWorkers(
         }
       }
     }
-    if (!a.path?.length && distance(w.cell, job.i) > range) {
+    if (!a.path?.length && jobDistance(s, w.cell, job.i) > range) {
       delete job.actAt;
       if (a.k === 4 || rule(s, "roads")) job.roads = true;
       else delete job.roads;
@@ -991,7 +993,7 @@ export function stepWorkers(
     }
     delete job.next;
     delete job.arriveAt;
-    if (distance(w.cell, job.i) > range) {
+    if (jobDistance(s, w.cell, job.i) > range) {
       a.path = null;
       continue;
     }

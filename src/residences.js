@@ -1,3 +1,4 @@
+import { maxLevel } from "./footprints.js";
 import { penStats } from "./farm.js";
 import {
   workerNames,
@@ -152,7 +153,7 @@ function shelterPanel(s, i, b) {
   const { count, space } = penStats(s, i);
   const crowded = closed && count >= space;
   const pending = s.animals.filter((a) => a.home === i && a.nest).length;
-  const content = `<div class="residence-summary"><div><b>${closed ? "Fenced" : gateOpen ? "Gate open" : "Open range"} · ${residents} / ${slots} assigned</b><small>${count} / ${space} walking spaces · ${pending} pending</small><small>${slots < 8 ? "Upgrade for " + (slots + 2) + " spaces. " : "Maximum capacity. "}${crowded ? "Expand the fence to make more room." : closed ? (gates.length ? "People can walk through. Animals stay inside." : "Add a people-only gate to a rail for access.") : gateOpen ? "Close the gate to call animals home." : "Close the gaps in the fence to keep animals in."}</small></div>${gate}</div>
+  const content = `<div class="residence-summary"><div><b>${closed ? "Fenced" : gateOpen ? "Gate open" : "Open range"} · ${residents} / ${slots} assigned</b><small>${count} / ${space} walking spaces · ${pending} pending</small><small>${(p.rank || 1) < maxLevel(p.building) ? "Upgrade for " + (slots + 2) + " spaces. " : "Maximum capacity. "}${crowded ? "Expand the fence to make more room." : closed ? (gates.length ? "People can walk through. Animals stay inside." : "Add a people-only gate to a rail for access.") : gateOpen ? "Close the gate to call animals home." : "Close the gaps in the fence to keep animals in."}</small></div>${gate}</div>
  <div class="choices">${b("Collect all · 0", "basket", true, true) + b("Ranch care", "ranch:" + i) + b("Find room", "herdDesk")}</div>
  <div class="residents">${s.animals
    .map((a, id) => {

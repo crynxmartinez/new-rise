@@ -1,3 +1,4 @@
+import { perimeterDistance } from "./footprints.js";
 import { treeFor } from "./orchard.js";
 import { SIZE, estate, owned, reserved } from "./farm.js";
 import { resource } from "./land.js";
@@ -73,8 +74,17 @@ export function workRange(s, action, i) {
     ? 0
     : 1;
 }
-export function canReach(map, start, i, range) {
-  return connected(map?.regions, SIZE, start, i, range);
+export function jobDistance(s, from, i) {
+  const parts = s.plots[i]?.wings;
+  return parts ? perimeterDistance(from, i, parts) : distance(from, i);
+}
+export function canReach(map, start, i, range, s) {
+  return (
+    connected(map?.regions, SIZE, start, i, range) ||
+    !!s?.plots[i]?.wings?.some((d) =>
+      connected(map?.regions, SIZE, start, i + d, range),
+    )
+  );
 }
 export function workerPath(
   map,
@@ -87,8 +97,8 @@ export function workerPath(
   now,
   budget,
 ) {
-  if (distance(start, job.i) <= range) return [];
-  if (!canReach(map, start, job.i, range)) return null;
+  if (jobDistance(s, start, job.i) <= range) return [];
+  if (!canReach(map, start, job.i, range, s)) return null;
   if (!job.roads && job.action === "Deliver" && job.i === entrance) {
     const path = deliveryPath(map?.next, start, entrance, SIZE);
     if (path) return path;
@@ -148,7 +158,7 @@ class Search {
       !this.job.roads || road || p?.gate ? 1 : p?.id !== undefined ? 24 : 7;
     const cost = this.cost[from] + step;
     if ((slot && cost >= this.cost[i]) || !walkable(s, i, now)) return;
-    const h = this.job.edge ? 0 : distance(i, this.end);
+    const h = this.job.edge ? 0 : jobDistance(s, i, this.end);
     // A* with closer tiles winning ties. Manhattan distance is below 2*SIZE.
     const score = (cost + h) * 2 * SIZE + h;
     this.cost[i] = cost;
@@ -201,7 +211,7 @@ class Search {
 // Undefined means still searching, null means unreachable. Even on a slow
 // frame each worker gets a small turn so a blocked job cannot starve the rest.
 export function findPath(actor, s, start, job, range, now, budget) {
-  const near = distance(start, job.i);
+  const near = jobDistance(s, start, job.i);
   if (near <= range) return [];
   if (!range && !walkable(s, job.i, now)) return null;
   let search = searches.get(actor);
@@ -238,7 +248,7 @@ export function findPath(actor, s, start, job, range, now, budget) {
     )
       return;
     const i = search.pop();
-    if (distance(i, job.i) <= range) {
+    if (jobDistance(s, i, job.i) <= range) {
       const path = [];
       for (let p = i; p !== start; p = search.parent[p]) path.push(p);
       search.job = null;

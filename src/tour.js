@@ -1,6 +1,8 @@
+import { construct as buildFull } from "./farm.js";
+import { expansionPlan, occupyWings } from "./expansion.js";
 import { gameNow } from "./clock.js";
 import { assignZone, createZone, setHome } from "./routines.js";
-import { fresh, index, construct, owned, tend } from "./farm.js";
+import { fresh, index, placeAnchor as construct, owned, tend } from "./farm.js";
 import { buildYard } from "./yard.js";
 import { enqueue, hire, command, stockStall, adopt } from "./valley.js";
 export function tourFarm(now = gameNow()) {
@@ -156,5 +158,41 @@ export function utilityFarm(now = gameNow()) {
     if (error) throw Error(error);
   }
   for (const i of [4954, 4955]) tend(s, i, "plant", 0, now);
+  return s;
+}
+
+export function buildingFarm(now = gameNow()) {
+  const s = fresh(now);
+  s.level = 9;
+  s.coins = 50000;
+  s.materials = [500, 500];
+  for (let y = 29; y < 52; y++)
+    for (let x = 31; x < 62; x++) s.regrowth[index(x, y)] = now + 86400000;
+  for (const [x, y, id, level = 1] of [
+    [38, 45, 11, 9],
+    [42, 42, 11, 10],
+    [46, 38, 11, 20],
+    [50, 36, 11, 30],
+    [35, 40, 4],
+    [38, 37, 27],
+    [41, 34, 3],
+    [44, 31, 20],
+    [44, 47, 5],
+    [48, 44, 46],
+    [52, 41, 53],
+    [56, 38, 12],
+  ]) {
+    const i = index(x, y),
+      error = buildFull(s, i, id, false, now);
+    if (error) throw Error(i + " " + error);
+    const p = s.plots[i];
+    for (let n = 10; n <= level; n += 10) {
+      p.rank = n - 1;
+      const plan = expansionPlan(s, i, now, n === 20 ? 100 : 1);
+      if (plan.blocked) throw Error("Demo expansion " + i);
+      occupyWings(s, i, plan.wings);
+    }
+    p.rank = level;
+  }
   return s;
 }

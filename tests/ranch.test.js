@@ -104,7 +104,7 @@ test("All six new species move inside their home, interact, persist and yield go
       home = pen(s, species[kind].home),
       herd = [];
     if (kind === 7) assert.equal(plantTree(s, 5154, 33, false, t), "");
-    if (kind === 8) assert.equal(construct(s, 5154, 21, false, t), "");
+    if (kind === 8) assert.equal(construct(s, 5155, 21, false, t), "");
     assert.ok(adopt(s, kind, false, t - maturity));
     assert.equal(s.animals[5].home, home);
     const visits = new Set(),
@@ -155,7 +155,7 @@ test("Two ranchers share a home, physically reach the pair and welcome one baby 
   const actions = walk(s, 40, herd, people);
   const born = actions.filter((a) => a[1] === "Breed" && !a[2]);
   assert.equal(born.length, 1, JSON.stringify(actions));
-  assert.ok([5152, 5154, 5053, 5253].includes(born[0][3]));
+  assert.ok([5152, 5155, 5053, 5054, 5253, 5254].includes(born[0][3]));
   assert.equal(s.produce[1], 47);
   assert.ok(valid(s));
   const copy = unpack(partsOf(s, herd, t + 40000)).game;
@@ -226,14 +226,14 @@ test("Ranchers honor wheat reserves when refilling feed stations", () => {
   assert.equal(refillWheat(s), false);
   s.produce[1]++;
   assert.equal(refillWheat(s), true);
-  assert.equal(construct(s, 5154, 6, false, t), "");
+  assert.equal(construct(s, 5353, 6, false, t), "");
   s.valley.refill = true;
   for (const a of s.animals) a.treated = t + 60000;
   hire(s, 3);
   assignZone(s, 3, createZone(s, 3, 5052, 5456));
   walk(s, 35);
   assert.equal(s.produce[1], 50);
-  assert.equal(s.plots[5154].feed, 1);
+  assert.equal(s.plots[5353].feed, 1);
 });
 test("A split colony inherits its lineage and rare coat, with one welcome across reload", () => {
   const s = farm();

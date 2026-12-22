@@ -7,8 +7,9 @@ import {
   crops,
   PLOW_COST,
 } from "./farm.js";
+import { foundation, onMap } from "./footprints.js";
 import { bounds } from "./routines.js";
-import { buildings, waterChanged } from "./land.js";
+import { buildings, waterChanged, nearWater } from "./land.js";
 import { treeFor } from "./orchard.js";
 import { invalidateYards, starterKit } from "./pastures.js";
 import { startProject } from "./valley.js";
@@ -253,10 +254,15 @@ export function quote(s, steps, now = gameNow()) {
       return { error: "Choose an unlocked seed" };
     if (!Number.isInteger(i) || i < 0 || i >= SIZE * SIZE)
       return { error: "Outside the map" };
-    for (const d of [0, ...(move ? step.original.wings || [] : [])]) {
+    if (id === 57 && !nearWater(i))
+      return { error: "Place the river pump within two tiles of water" };
+    for (const d of [
+      0,
+      ...(move ? step.original.wings || [] : foundation(id, step.rotated)),
+    ]) {
       const j = i + d,
         p = s.plots[j];
-      if (j < 0 || j >= s.plots.length || Math.abs((j % SIZE) - (i % SIZE)) > 1)
+      if (!onMap(i, d))
         return { error: "Building would extend outside the map" };
       const open =
         seed !== undefined

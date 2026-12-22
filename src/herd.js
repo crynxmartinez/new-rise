@@ -407,6 +407,8 @@ export function stepHerd(
       }
       occupied.add(a.cell);
       Object.assign(a, center(a.cell));
+      // Give the rest of this pen a chance to spawn before reserving a second tile.
+      if (a.zone) continue;
     }
     if (
       a.next !== null &&

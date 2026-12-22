@@ -195,7 +195,12 @@ test("opening the automatic gates lets animals walk through and shutting them br
   for (const i of gates) setGate(s, i, "closed");
   stepHerd(s, herd, 0.05, start + 50000, 53, rng);
   assert.ok(herd.some((a) => a.returning));
-  for (let f = 1; f <= 500; f++)
+  // A large shelter can send returning animals around the far end of the fence.
+  for (
+    let f = 1;
+    f <= 1200 && herd.some((a) => !yards(s).homes.get(a.home).has(a.cell));
+    f++
+  )
     stepHerd(s, herd, 0.05, start + 50000 + 50 * f, 53, rng);
   for (const a of herd) assert.ok(yards(s).homes.get(a.home).has(a.cell));
 });

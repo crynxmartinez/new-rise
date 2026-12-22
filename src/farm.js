@@ -2,12 +2,19 @@ import { validLines } from "./lines.js";
 import { siteChanged, appliance } from "./grid.js";
 import { validPolicy } from "./policy.js";
 import { routesChanged } from "./routes.js";
-import { validFootprint, clearWings } from "./expansion.js";
+import { maxLevel } from "./footprints.js";
+import {
+  validFootprint,
+  clearWings,
+  occupyWings,
+  buildingPlan,
+} from "./expansion.js";
 import { trees, treeFor, fieldCrops, pickFruit } from "./orchard.js";
 import { validVillage, updateSpot } from "./village.js";
 import { gameNow } from "./clock.js";
 import {
   shelter,
+  homeCapacity,
   yards,
   accepts,
   homeSpace,
@@ -287,7 +294,11 @@ function validRoute(p) {
     p.bin === undefined ||
     (record(p.bin) &&
       Object.entries(p.bin).every(
-        ([k, n]) => validToken(k) && count(n) && n <= 120,
+        ([k, n]) =>
+          validToken(k) &&
+          count(n) &&
+          n <=
+            Math.max(120, (p.rank || 1) * (storageSite(p.building) ? 40 : 24)),
       ))
   );
 }
@@ -469,7 +480,7 @@ function validProject(p) {
     p.ranch !== undefined &&
     (!shelter(p.building) ||
       !count(p.ranch?.target) ||
-      p.ranch.target > 8 ||
+      p.ranch.target > Math.max(8, homeCapacity(p)) ||
       !count(p.ranch.reserve) ||
       p.ranch.reserve > 9999 ||
       !["select", "welcome", "feed", "collect"].every(
@@ -514,7 +525,7 @@ function validProject(p) {
       optionalCount,
     ) ||
     p.color > 3 ||
-    p.rank > (p.building === 27 ? 4 : 3) ||
+    p.rank > maxLevel(p.building) ||
     p.rank === 0
   )
     return false;
@@ -1146,6 +1157,16 @@ export function canBuild(s, id) {
   );
 }
 export function construct(s, i, id, rotated = false, now = gameNow()) {
+  const plan = buildingPlan(s, i, id, rotated, now);
+  if (plan.wings.length && (plan.error || plan.sites.length))
+    return (
+      (plan.error || "Obstacle") +
+      " in the way. Clear the entire building site."
+    );
+  return placeAnchor(s, i, id, rotated, now, plan.wings);
+}
+// Prebuilt, tightly packed legacy demonstration maps keep their original lots.
+export function placeAnchor(s, i, id, rotated = false, now = gameNow(), wings) {
   if (owned(s, i) && resource(s, i, now) >= 0) return blockedByObstacle(s, i);
   if (!canPlace(s, i, now) || i === s.mailbox)
     return "Choose open grass inside your fence";
@@ -1164,6 +1185,7 @@ export function construct(s, i, id, rotated = false, now = gameNow()) {
     s.materials[1] -= b.stone;
   }
   setPlot(s, i, p);
+  occupyWings(s, i, wings);
   waterChanged(s, p);
   if (id === FENCE || shelter(id)) invalidateYards(s);
   if (shelter(id)) settleHome(s, i, now);

@@ -125,10 +125,10 @@ test("a saved sleeper moves inside, stays inside after moving the house and walk
   assert.equal(actors[0].sleeping, true);
   assert.ok(relocate(s, home, home + 1));
   assert.equal(w.cell, home + 1);
-  command(s, 0, "Plow", home + 2);
+  command(s, 0, "Plow", home + 3);
   for (let f = 0; f < 80; f++)
     stepWorkers(s, actors, [], 0.05, t + 2000 + 50 * f);
-  assert.deepEqual(s.plots[home + 2], {});
+  assert.deepEqual(s.plots[home + 3], {});
   assert.ok(valid(s));
 });
 test("builder estimates respect starter stock and tree charges stop at the balance", () => {

@@ -107,12 +107,14 @@ test("move overlapping homes together, keep assignments, copy as fresh construct
   assert.equal(s.animals[0].home, i + 1);
   assert.ok(valid(s));
   const copy = selectLayout(s, i, i + 2, true);
-  assert.equal(
-    applyLayout(state, quote(s, layoutSteps(s, copy, i + 100).steps)),
-    "",
-  );
+  // A compact old layout would now overlap. Space out the new copies.
+  assert.ok(applyLayout(state, quote(s, layoutSteps(s, copy, i + 100).steps)));
+  const steps = layoutSteps(s, copy, i + 100).steps;
+  steps[1].i++;
+  steps[2].i += 2;
+  assert.equal(applyLayout(state, quote(s, steps)), "");
   assert.ok(s.plots[i + 100].until);
-  assert.equal(s.plots[i + 102].gate, "closed");
+  assert.equal(s.plots[i + 104].gate, "closed");
   assert.equal(s.valley.workers[0].home, i);
   assert.ok(valid(s));
 });

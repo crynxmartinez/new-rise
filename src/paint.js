@@ -1,5 +1,6 @@
-import { fitsMove } from "./expansion.js";
-import { model } from "./models.js";
+import { buildingPlan, fitsMove } from "./expansion.js";
+import { onMap, foundation } from "./footprints.js";
+import { buildingOrigin } from "./architecture.js";
 import { treeFor } from "./orchard.js";
 import { fruitTree } from "./cropart.js";
 import { overviewLayers, groundLayer } from "./layers.js";
@@ -41,52 +42,6 @@ import { canPlace, mapRevision } from "./farm.js";
 import { ground, tiles, tileAt, project, width, height } from "./world.js";
 import { mailbox, structure, polygon, ornament, oval } from "./models.js";
 import { center, barn, estate, owned, reserved } from "./farm.js";
-// Extra rooms sit on real tiles so the normal depth order also covers the extensions.
-function drawExtension(g, p, corner, t, now, staffed) {
-  const { box, roof } = model(g);
-  const timber = ["#e2af70", "#a86b40", "#805035"];
-  const stone = ["#c1b5a0", "#877868", "#655b56"];
-  const hay = ["#ffe47e", "#e5a536", "#ba7524"];
-  box(-0.5, -0.5, 0, 1, 1, 0.07, stone);
-  if (p.upgrading) {
-    scaffold(g, t, p, now, staffed);
-    return;
-  }
-  const livestock =
-    p.building === 4 ||
-    p.building === 5 ||
-    (p.building >= 40 && p.building <= 44);
-  if (corner) {
-    // Loading platform with stacked bales or shipping crates.
-    for (const [x, y, z] of [
-      [-0.4, -0.36, 0.07],
-      [0.04, -0.36, 0.07],
-      [-0.4, 0.04, 0.07],
-      [-0.38, -0.34, 0.37],
-    ]) {
-      box(x, y, z, 0.38, 0.35, 0.3, livestock ? hay : timber);
-      box(x + 0.15, y - 0.01, z, 0.06, 0.37, 0.31, stone);
-    }
-    return;
-  }
-  if (!livestock)
-    box(-0.41, -0.39, 0.07, 0.82, 0.78, 0.49, [
-      "#ffe0ad",
-      "#dbab76",
-      "#aa7550",
-    ]);
-  for (const x of [-0.43, 0.34])
-    for (const y of [-0.43, 0.34]) box(x, y, 0.07, 0.09, 0.09, 0.58, timber);
-  if (livestock) {
-    for (const x of [-0.31, 0.01]) box(x, -0.26, 0.07, 0.29, 0.55, 0.35, hay);
-    box(-0.44, 0.32, 0.21, 0.88, 0.09, 0.09, timber);
-  } else {
-    box(-0.26, 0.39, 0.2, 0.52, 0.03, 0.28, timber);
-    box(-0.21, 0.42, 0.24, 0.42, 0.025, 0.2, ["#425665", "#27454e", "#223c3e"]);
-    box(-0.02, 0.44, 0.24, 0.04, 0.025, 0.2, timber);
-  }
-  roof(0, 0, 0.71, 1, 0.91, 0.25);
-}
 function plot(x, y, size) {
   return [
     ground(x, y),
@@ -599,10 +554,21 @@ function scenery(g, state, visible, now, overview) {
     pathsOnGround = (layer.paths ??= []),
     fields = (layer.fields ??= []);
   objects.length = pathsOnGround.length = fields.length = 0;
+  const multi = new Set();
   let expires = Infinity;
   for (const tile of visible) {
     const { x, y, i, r } = tile;
     const p = game.plots[i];
+    if (p?.wing !== undefined || p?.wings?.length) {
+      // The anchor may be outside the visible chunk while part of its roof is visible.
+      const root = p.wing ?? i;
+      if (multi.has(root)) continue;
+      multi.add(root);
+      const origin = buildingOrigin(game.plots[root].wings),
+        base = cells[root];
+      objects.push({ ...base, x: base.x + origin.x, y: base.y + origin.y });
+      continue;
+    }
     if (
       Math.abs(x - c.x) > halfX + 160 ||
       y < c.y - halfY - 120 ||
@@ -654,6 +620,7 @@ function scenery(g, state, visible, now, overview) {
     }
     g.restore();
   }
+  if (multi.size) objects.sort((a, b) => a.y - b.y);
   state.groundLayer.expires = expires;
 }
 const buildingColors = [
@@ -732,7 +699,8 @@ export function paint(g, state, time) {
   }
   if (state.tool === "draft" && state.draft)
     for (const p of state.draft)
-      footprint(g, { ...cells[p.i], size: 1 }, "#2688b8b0", "#b6f7ff");
+      for (const d of [0, ...foundation(p.id, p.rotated)])
+        footprint(g, { ...cells[p.i + d], size: 1 }, "#2688b8b0", "#b6f7ff");
   if (state.management && state.management.tab !== "power")
     drawSurvey(g, state);
   zoneOverlays(g, state);
@@ -783,22 +751,6 @@ export function paint(g, state, time) {
   for (const { x, y, i, r, v } of state.groundLayer.objects) {
     if (actor < actors.length && actors[actor].y < y) drawThrough(y);
     const p = game.plots[i];
-    if (p?.wing !== undefined) {
-      const root = game.plots[p.wing];
-      g.save();
-      g.translate(x, y);
-      if (state.peek) g.globalAlpha = 0.25;
-      drawExtension(
-        g,
-        root,
-        root.wings[2] === i - p.wing,
-        t,
-        now,
-        staffed.has(p.wing),
-      );
-      g.restore();
-      continue;
-    }
     if (i === state.camp && !p && i !== game.mailbox) {
       campsite(g, x, y);
       continue;
@@ -813,7 +765,7 @@ export function paint(g, state, time) {
       Math.abs(v + 0.5 - state.cart.v) < 0.95;
     const fade =
       cell &&
-      i !== hover &&
+      i !== (game.plots[hover]?.wing ?? hover) &&
       Math.abs(cell.x - x) < 40 &&
       y - cell.y > 0 &&
       y - cell.y < 96;
@@ -845,11 +797,13 @@ export function paint(g, state, time) {
       else {
         if (p.building === 25) state.lights.push(i);
         if (p.building === 19) state.stalls.push(i);
-        if (p.wings && !p.until) {
-          const zoom = p.wings.length === 3 ? 1.17 : 1.08;
-          g.scale(zoom, zoom);
+        const preview = state.review?.site === i && state.review.preview;
+        if (preview) {
+          const from = buildingOrigin(p.wings),
+            to = buildingOrigin(preview.wings);
+          g.translate(to.x - from.x, to.y - from.y);
         }
-        drawBuilding(g, state, p, i, t, now);
+        drawBuilding(g, state, preview || p, i, t, now);
       }
       if (p.upgrading) scaffold(g, t, p, now, staffed.has(i));
       if (p.finish <= now) {
@@ -996,7 +950,12 @@ export function paint(g, state, time) {
           ),
           p.gate ? "closed" : undefined,
         );
-      else structure(g, p.id);
+      else {
+        const wings = foundation(p.id, p.rotated),
+          shift = buildingOrigin(wings);
+        g.translate(shift.x, shift.y);
+        drawBuilding(g, state, { building: p.id, wings }, p.i, t, now);
+      }
       g.restore();
     }
     g.restore();
@@ -1042,17 +1001,38 @@ export function paint(g, state, time) {
       state.tool === "sapling" ||
       state.tool === "construct" ||
       (state.tool === "place" && state.item >= 0);
-    const ok = editing
-      ? fitsMove(game, state.moving, hover, now)
-      : preview
-        ? canPlace(game, hover) && hover !== game.mailbox
-        : owned(game, hover);
+    const plan =
+      state.tool === "construct" || state.tool === "draft"
+        ? buildingPlan(game, hover, state.design, state.rotated, now)
+        : null;
+    const ok = plan
+      ? !plan.error && !plan.sites.length
+      : editing
+        ? fitsMove(game, state.moving, hover, now)
+        : preview
+          ? canPlace(game, hover) && hover !== game.mailbox
+          : owned(game, hover);
     const base = editing ? state.moving : (game.plots[hover]?.wing ?? hover);
+    if (plan?.wings.length) {
+      for (const part of plan.cells) {
+        if (!onMap(hover, part.d)) continue;
+        footprint(
+          g,
+          { ...cells[part.i], size: 1 },
+          part.reason
+            ? part.removable
+              ? "#eeb73590"
+              : "#ce483aaa"
+            : "#44cf8988",
+          part.reason ? "#ffba8d" : "#d0ffca",
+        );
+      }
+    }
     if ((editing || !state.tool) && game.plots[base]?.wings) {
       const target = editing ? hover : base;
       for (const d of [0, ...game.plots[base].wings]) {
         const part = cells[target + d];
-        if (!part || Math.abs(part.u - cells[target].u) > 1) continue;
+        if (!part || !onMap(target, d)) continue;
         footprint(
           g,
           { ...part, size: 1 },
@@ -1081,8 +1061,16 @@ export function paint(g, state, time) {
             ? state.restore
             : editing
               ? game.plots[state.moving]
-              : { building: state.design, rotated: state.rotated };
-        if (p?.item !== undefined) ornament(g, p.item, t);
+              : {
+                  building: state.design,
+                  rotated: state.rotated,
+                  wings: plan?.wings,
+                };
+        if (p?.wings?.length) {
+          const shift = buildingOrigin(p.wings);
+          g.translate(shift.x, shift.y);
+          drawBuilding(g, state, p, hover, t, now);
+        } else if (p?.item !== undefined) ornament(g, p.item, t);
         else if (treeFor(p)) {
           if (editing) drawBuilding(g, state, p, hover, t, now);
           else fruitTree(g, treeFor(p), 0.12, false, t);

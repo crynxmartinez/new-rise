@@ -9,6 +9,8 @@ import { trees } from "./orchard.js";
 import { serviceStatus } from "./gridview.js";
 import { hireOptions } from "./residences.js";
 import { bed } from "./community.js";
+import { maxLevel, nextGrowth, sizeLabel } from "./footprints.js";
+import { shelter } from "./pastures.js";
 import { expansionPlan } from "./expansion.js";
 import { vacant } from "./village.js";
 import { gameNow } from "./clock.js";
@@ -849,7 +851,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
                 ? "Unlock one more planting of seed reserves per field."
                 : r
                   ? "Adds a queue slot and speeds up production."
-                  : id === 4 || id === 5
+                  : shelter(id)
                     ? "Adds 2 animal spaces and boosts production here by 25%."
                     : id === 6
                       ? "Holds more feed and attracts animals from farther away."
@@ -871,7 +873,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         '<h2 class="site-upgrades" tabindex="-1">' +
         (perk ? "Building & upgrades" : "Appearance") +
         "</h2>";
-      if (perk && lv < 3) html += "<p>" + perk + "</p>";
+      if (perk && lv < maxLevel(id)) html += "<p>" + perk + "</p>";
       const plan = expansionPlan(s, i);
       if (plan)
         html +=
@@ -885,8 +887,17 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
               ? "All sides blocked. Preview to see what’s in the way."
               : "Choose the new tiles on your farm before paying.") +
           "</small></div>";
+      else if (maxLevel(id) === 30)
+        html +=
+          '<div class="expansion"><b>' +
+          sizeLabel(p.wings) +
+          " tiles</b><small>" +
+          (nextGrowth(p)
+            ? "Next expansion and new design at Lv. " + nextGrowth(p) + "."
+            : "Fully expanded") +
+          "</small></div>";
       const cost = v.stock[8] ? "1 supply" : upgradeCost(p) + " gold";
-      if (perk && lv < 3) {
+      if (perk && lv < maxLevel(id)) {
         if (p.finish || p.queue?.length || p.listing)
           html +=
             '<p class="missing">Finish the current work or sale before upgrading.</p>';
@@ -903,7 +914,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         ) +
           (!perk
             ? ""
-            : lv < 3
+            : lv < maxLevel(id)
               ? plan
                 ? b("Preview · " + cost, "previewUpgrade", false, true)
                 : b(

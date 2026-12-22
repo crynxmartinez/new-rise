@@ -81,19 +81,27 @@ import {
 } from "./farm.js";
 import { paint, miniMap } from "./paint.js";
 import { hud, $ } from "./hud.js";
+import { buildingPlan } from "./expansion.js";
+import { foundation, baseSize } from "./footprints.js";
 const canvas = $("world"),
   mini = $("mini").getContext("2d");
+const buildingDemo = new URLSearchParams(location.search).has("buildings");
 const utilityDemo = new URLSearchParams(location.search).has("utilities");
 const supply = new URLSearchParams(location.search).has("supply");
 const tour =
-  utilityDemo || supply || new URLSearchParams(location.search).has("tour");
-const key = utilityDemo
-  ? "new-rise.utilities.1"
-  : supply
-    ? "new-rise.supply.1"
-    : tour
-      ? "new-rise.preview.6"
-      : "new-rise.homestead.6";
+  buildingDemo ||
+  utilityDemo ||
+  supply ||
+  new URLSearchParams(location.search).has("tour");
+const key = buildingDemo
+  ? "new-rise.buildings.1"
+  : utilityDemo
+    ? "new-rise.utilities.1"
+    : supply
+      ? "new-rise.supply.1"
+      : tour
+        ? "new-rise.preview.6"
+        : "new-rise.homestead.6";
 $("recovery").addEventListener("cancel", (event) => event.preventDefault());
 if ((await claimFarm(key)) === false) await new Promise(() => {});
 const boot = startupMarker(key);
@@ -391,22 +399,24 @@ function pick(x, y, buildingOnly = false) {
       for (let y = v; y <= v + 3; y++) {
         if (!inside(x, y)) continue;
         const i = index(x, y);
-        const building =
-          game.plots[i]?.building ?? game.plots[game.plots[i]?.wing]?.building;
+        const root = game.plots[game.plots[i]?.wing ?? i],
+          building = root?.building;
         const height =
           i === game.mailbox
             ? 58
-            : building !== undefined
-              ? ([4, 29, 69, 83, 74, 78][building] ??
-                (building === 28 ? 85 : [21, 22].includes(building) ? 4 : 55))
-              : ([24, 76, 110, 76][game.plots[i]?.item] ??
-                [75, 25][resource(game, i)]);
+            : root?.wings
+              ? 86 + Math.floor((root.rank || 1) / 10) * 15
+              : building !== undefined
+                ? ([4, 29, 69, 83, 74, 78][building] ??
+                  (building === 28 ? 85 : [21, 22].includes(building) ? 4 : 55))
+                : ([24, 76, 110, 76][game.plots[i]?.item] ??
+                  [75, 25][resource(game, i)]);
         if (!height) continue;
         const pos = center(i);
         if (
           pos.y >= p.y &&
           pos.y - p.y < height &&
-          Math.abs(pos.x - p.x) < 22 &&
+          Math.abs(pos.x - p.x) < (root?.wings ? 25 : 22) &&
           pos.y > front
         ) {
           hit = i;
@@ -524,7 +534,10 @@ function placeYard(from, to) {
   if (result.error) return ui.say(result.error);
   const error = tracked(
     state,
-    result.pieces.map((p) => p.i),
+    result.pieces.flatMap((p) => [
+      p.i,
+      ...foundation(p.id, p.rotated).map((d) => p.i + d),
+    ]),
     () => startProject(game, site),
   );
   if (error) return ui.say(error);
@@ -613,6 +626,19 @@ function act(i) {
       "Choose clear ground for the whole building inside the fence",
     );
   }
+  let sitePlan;
+  if (state.tool === "construct" && !planning()) {
+    const id = state.design,
+      rotated = state.rotated;
+    sitePlan = buildingPlan(game, i, id, rotated);
+    if (sitePlan.error)
+      return ui.say(sitePlan.error + " in the way · Choose clear land");
+    if (sitePlan.sites.length) {
+      if (state.assignTo !== undefined)
+        return ui.say("Choose open grass for the whole cottage");
+      return offerClearing(sitePlan.sites, { id, i, rotated });
+    }
+  }
   if (
     owned(game, i) &&
     !reserved(i) &&
@@ -641,12 +667,15 @@ function act(i) {
   }
   if (state.tool === "construct") {
     if (planning()) return placeYard(i, i);
-    const error = tracked(state, [i], () =>
-      startProject(game, {
-        i,
-        id: state.design,
-        rotated: state.rotated,
-      }),
+    const error = tracked(
+      state,
+      sitePlan.cells.map((c) => c.i),
+      () =>
+        startProject(game, {
+          i,
+          id: state.design,
+          rotated: state.rotated,
+        }),
     );
     if (error) return ui.say(error);
     commit();
@@ -1306,7 +1335,9 @@ window.addEventListener("keydown", (e) => {
     !e.metaKey &&
     !modal.open &&
     ["construct", "draft"].includes(state.tool) &&
-    state.design === 1
+    (state.design === 1 ||
+      (!state.withYard &&
+        baseSize(state.design)[0] !== baseSize(state.design)[1]))
   ) {
     state.rotated = !state.rotated;
     ui.refresh();
@@ -1654,7 +1685,15 @@ function loop(time) {
 }
 resumeClock();
 switchMode();
-if (utilityDemo) {
+if (buildingDemo) {
+  const p = center(4245);
+  target = constrain(
+    { x: p.x, y: p.y - 35, z: Math.min(1, state.w / 1490, state.h / 960) },
+    state.w,
+    state.h,
+  );
+  state.camera = { ...target };
+} else if (utilityDemo) {
   const p = center(4657);
   target = constrain(
     {

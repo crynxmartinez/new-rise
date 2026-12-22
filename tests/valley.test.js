@@ -160,13 +160,15 @@ test("irrigation needs a water source, greenhouse boosts yields, weather waters 
   assert.equal(tend(s, field, "plow"), "");
   assert.equal(tend(s, field, "plant", 0, now), "");
   assert.equal(remaining(s.plots[field], now), 50);
-  assert.equal(construct(s, index(47, 51), 20), "");
+  for (let j of [5148, 5149, 5150, 5248, 5249, 5250])
+    s.regrowth[j] = now + 600000;
+  assert.equal(construct(s, index(48, 51), 20), "");
   assert.equal(watered(s, field, true), false);
   s.regrowth[5145] = now + 600000;
   assert.equal(construct(s, 5145, 52), "");
   s.plots[5146].rank = 2;
-  lay(s, "cable", 5145, 5147);
-  lay(s, "pipe", 5146, 5147);
+  lay(s, "cable", 5145, 5148);
+  lay(s, "pipe", 5146, 5148);
   assert.equal(tend(s, field, "harvest", 0, now + 50000), "");
   assert.equal(s.produce[0], 2);
   const far = index(40, 41);

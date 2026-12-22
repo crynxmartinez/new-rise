@@ -8,7 +8,9 @@ import {
   saveRanch,
 } from "./breeding.js";
 import { buildings } from "./land.js";
-import { crops, owned, canPlace } from "./farm.js";
+import { foundation } from "./footprints.js";
+import { buildingPlan } from "./expansion.js";
+import { crops, owned } from "./farm.js";
 import { workerNames, workerType, professions } from "./catalog.js";
 import { report, setPriority, today } from "./operations.js";
 import { label, zones, pause, assignZone } from "./routines.js";
@@ -533,11 +535,22 @@ export function farmDesk(state, dialog, actions) {
   function mapAction(i) {
     if (i < 0) return false;
     if (state.tool === "draft") {
-      const old = state.draft.findIndex((p) => p.i === i);
-      if (old >= 0) state.draft.splice(old, 1);
-      else if (canPlace(s, i) && i !== s.mailbox)
-        state.draft.push({ i, id: state.design, rotated: state.rotated });
-      else say("Mark free grass");
+      const marked = new Map();
+      state.draft.forEach((p, n) => {
+        for (const d of [0, ...foundation(p.id, p.rotated)])
+          marked.set(p.i + d, n);
+      });
+      if (marked.has(i)) state.draft.splice(marked.get(i), 1);
+      else {
+        const plan = buildingPlan(s, i, state.design, state.rotated);
+        if (
+          plan.error ||
+          plan.sites.length ||
+          plan.cells.some((cell) => marked.has(cell.i))
+        )
+          say("Mark open grass for the whole building");
+        else state.draft.push({ i, id: state.design, rotated: state.rotated });
+      }
       refreshTools();
       return true;
     }

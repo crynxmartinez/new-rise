@@ -12,6 +12,7 @@ import {
   barnModel,
   barnFlag,
 } from "./models.js";
+import { drawEstate, dimensions, millRotor } from "./architecture.js";
 import { facility, chimneySmoke } from "./villageart.js";
 import { links, FENCE } from "./pastures.js";
 import { treeFor, treeGrowth } from "./orchard.js";
@@ -216,6 +217,32 @@ export function drawField(g, p, x, y, i, t, now) {
 export function drawBuilding(g, state, p, i, t, now) {
   const id = p.building,
     game = state.game;
+  if (p.wings?.length) {
+    const shape = dimensions(p);
+    const { w, d, tier } = shape;
+    const width = 52 * w + 42 * d + 48,
+      top = 160 + Math.ceil((23 * w + 29 * d) / 2),
+      height = top + Math.ceil((23 * w + 29 * d) / 2) + 18;
+    const key = "estate:" + [id, w, d, tier].join();
+    const image = images.get(
+      key,
+      Math.min(scale, 1.5),
+      width,
+      height,
+      top,
+      (ctx) => drawEstate(ctx, id, shape),
+    );
+    g.drawImage(image, -width / 2, -top, width, height);
+    if (id === 3)
+      millRotor(g, shape, t * (p.finish > now || p.queue?.length ? 1.8 : 0.28));
+    if (!far && p.queue?.length && [11, 12, 13, 14, 17, 18].includes(id)) {
+      g.save();
+      g.translate(-w * 23 + 16, -(shape.wall + shape.peak) * 52 - w * 11);
+      chimneySmoke(g, t);
+      g.restore();
+    }
+    return;
+  }
   const tree = treeFor(p);
   if (tree) {
     const steps = far ? 8 : 24;

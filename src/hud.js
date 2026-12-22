@@ -1,3 +1,5 @@
+import { baseSize, foundation, sizeLabel } from "./footprints.js";
+import { drawEstate, dimensions, millRotor } from "./architecture.js";
 import { power } from "./grid.js";
 import { navigation } from "./trail.js";
 import {
@@ -114,6 +116,14 @@ function icon(canvas, level) {
     g.translate(0, 20);
     g.scale(0.87, 0.87);
     person(g, { k: +kind.at(-1), step: 0, face: 1 });
+  } else if (kind.startsWith("building") && foundation(+kind.slice(8)).length) {
+    const id = +kind.slice(8),
+      shape = dimensions({ wings: foundation(id) }),
+      scale = 43 / (48 * shape.w + 38 * shape.d);
+    g.translate(0, 8);
+    g.scale(scale, scale);
+    drawEstate(g, id, shape);
+    if (id === 3) millRotor(g, shape, 0.25);
   } else if (kind.startsWith("building") && +kind.slice(8) >= 6) {
     g.translate(0, 11);
     g.scale(0.45, 0.45);
@@ -432,6 +442,8 @@ function blueprint(s, b, i) {
     "</small>" +
     serviceNeeds(i) +
     "<strong>" +
+    baseSize(i).join(" × ") +
+    " tiles · " +
     (cost || "Free") +
     (buildTime(i) ? " · " + buildTime(i) + "s" : "") +
     "</strong>" +
@@ -660,7 +672,14 @@ export function hud(state, commit) {
           state.design === FENCE
             ? "Fence · Drag a line or rectangle · R to rotate"
             : buildings[state.design]?.name +
-              (state.withYard ? " · Place 5×5 yard" : " · Click grass"),
+              (state.withYard
+                ? " · Place 5×5 yard"
+                : " · " +
+                  baseSize(state.design, state.rotated).join(" × ") +
+                  " · Click grass" +
+                  (baseSize(state.design)[0] !== baseSize(state.design)[1]
+                    ? " · R to rotate"
+                    : "")),
         mailmove: "Move mailbox · Click open grass inside the fence",
         protect: "Keep clear · Drag a box to stop regrowth · Esc to finish",
         regrow: "Restore nature · Drag over green tiles · Esc to finish",
@@ -907,7 +926,7 @@ export function hud(state, commit) {
           "</div>" +
           "<p>" +
           baseCapacity +
-          ' base spaces + <b id="animalHomeSlots"></b> from animal homes. Each finished coop or pen adds 4 spaces. Upgrade to 6 at level 2 or 8 at level 3.</p><div class="choices">' +
+          ' base spaces + <b id="animalHomeSlots"></b> from animal homes. Each animal home adds 4 spaces, plus 2 per upgrade. Leave room for animals to walk.</p><div class="choices">' +
           button("Build animal homes", "construct") +
           button("Manage buildings", "directory") +
           "</div>" +
@@ -1090,7 +1109,13 @@ export function hud(state, commit) {
         if (!p || !buildTime(p.building) || garden(p)) return;
         const home = p.building === COTTAGE || shelter(p.building);
         const place =
-          "Tile " + ((i % 100) + 1) + ", " + (Math.floor(i / 100) + 1);
+          "Tile " +
+          ((i % 100) + 1) +
+          ", " +
+          (Math.floor(i / 100) + 1) +
+          " · " +
+          sizeLabel(p.wings) +
+          " tiles";
         const status = p.until
           ? "Building"
           : p.building === COTTAGE
@@ -1164,7 +1189,10 @@ export function hud(state, commit) {
         "Tile " +
         ((state.selected % 100) + 1) +
         ", " +
-        (Math.floor(state.selected / 100) + 1);
+        (Math.floor(state.selected / 100) + 1) +
+        " · " +
+        sizeLabel(p.wings) +
+        " tiles";
       html =
         '<div class="site-intro">' +
         portrait("building" + p.building) +

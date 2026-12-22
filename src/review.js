@@ -1,3 +1,4 @@
+import { boundsOf } from "./footprints.js";
 import { tracked, applyLayout } from "./layout.js";
 import { center } from "./farm.js";
 import { ground, offset, tiles } from "./world.js";
@@ -46,12 +47,22 @@ const relative = (d) => {
 };
 const coords = (i) => (i % tiles) + 1 + ", " + (Math.floor(i / tiles) + 1);
 
+function frameOf(p) {
+  const { left, right, top, bottom, width, height } = boundsOf(p.wings);
+  // Leave room above the footprint for the proposed roof and cupola.
+  const roof = 68 + Math.floor(rank(p) / 10) * 24;
+  const origin = offset((left + right) / 2, (top + bottom) / 2);
+  return {
+    x: origin.x,
+    y: origin.y - roof / 2,
+    width: (width + 2) * 48 + (height + 2) * 38 + 12,
+    height: (width + 2) * 23 + (height + 2) * 29 + 12 + roof,
+  };
+}
 function overlay(p, plan) {
   const { options, selected } = plan;
   const cells = new Map();
-  // Draw the selected side last. Legacy single-tile level 2 buildings share
-  // some candidate cells, so their diagonal corners choose the orientation.
-  for (const option of [...options, selected]) {
+  for (const option of options) {
     for (const cell of option.cells) cells.set(cell.d, { ...cell, option });
   }
   let marks = "";
@@ -88,8 +99,13 @@ function overlay(p, plan) {
       (entry ? '<circle r="10"/><text y="5">' + symbol + "</text>" : "") +
       "</g>";
   }
+  const { x, y, width, height } = frameOf(p);
   return (
-    '<svg viewBox="-136 -90 272 180" aria-hidden="true">' + marks + "</svg>"
+    '<svg viewBox="' +
+    [x - width / 2, y - height / 2, width, height].join(" ") +
+    '" aria-hidden="true">' +
+    marks +
+    "</svg>"
   );
 }
 
@@ -106,12 +122,17 @@ export function siteReview(
     if (!r || !dialog.open) return;
     const rect = body.getBoundingClientRect();
     const area = r.area;
+    const frame = area ? null : frameOf(r.plot);
     const origin = area
       ? ground(
           (area.left + area.right + 1) / 2,
           (area.top + area.bottom + 1) / 2,
         )
-      : center(r.site);
+      : { ...center(r.site) };
+    if (frame) {
+      origin.x += frame.x;
+      origin.y += frame.y;
+    }
     const w = area ? area.right - area.left + 1 : 0,
       h = area ? area.bottom - area.top + 1 : 0;
     const z = area
@@ -120,11 +141,11 @@ export function siteReview(
           rect.width / (48 * w + 38 * h + 52),
           rect.height / (23 * w + 29 * h + 92),
         )
-      : Math.min(3.1, rect.width / 272, rect.height / 180);
+      : Math.min(3.1, rect.width / frame.width, rect.height / frame.height);
     if (z <= 0) return;
     const top = rect.top + rect.height / 2;
     r.camera = { x: origin.x, y: origin.y + (state.h / 2 - top) / z, z };
-    body.style.setProperty("--map-width", 272 * z + "px");
+    body.style.setProperty("--map-width", (frame?.width ?? 272) * z + "px");
   }
   function clear() {
     observe.disconnect();
@@ -225,7 +246,9 @@ export function siteReview(
     const cost = supply ? "1 supply" : upgradeCost(p) + " gold";
     const bad = active.cells.find((c) => c.reason);
     const issue = bad
-      ? bad.reason + " in the way"
+      ? bad.reason === "Enlarge the pasture first"
+        ? bad.reason
+        : bad.reason + " in the way"
       : !canUpgrade(p)
         ? "Finish current work first"
         : !supply && s.coins < upgradeCost(p)
@@ -234,6 +257,9 @@ export function siteReview(
     const key = JSON.stringify([plan.options, r.direction, issue, cost]);
     if (key === r.key) return;
     r.key = key;
+    r.preview = active.blocked
+      ? null
+      : { ...p, wings: active.wings, rank: r.level + 1 };
     body.innerHTML = overlay(p, plan);
     const choices = dialog.querySelector(".side-choices");
     if (!choices.children.length)
@@ -254,11 +280,15 @@ export function siteReview(
       b.title = option.blocked ? "Blocked" : "Available";
     });
     hint.textContent =
-      issue ||
-      "New " +
-        (active.cells.length === 1 ? "tile" : "tiles") +
-        " · " +
-        active.cells.map((c) => coords(r.site + c.d)).join(" / ");
+      plan.current +
+      " → " +
+      plan.next +
+      " · " +
+      (issue ||
+        "New " +
+          (active.cells.length === 1 ? "tile" : "tiles") +
+          " · " +
+          active.cells.map((c) => coords(r.site + c.d)).join(" / "));
     confirm.textContent = "Upgrade · " + cost;
     confirm.disabled = !!issue;
     layout();

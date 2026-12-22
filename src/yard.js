@@ -1,3 +1,4 @@
+import { foundation } from "./footprints.js";
 import { gameNow } from "./clock.js";
 import { paths } from "./catalog.js";
 import {
@@ -49,13 +50,18 @@ export function yardPlan(
       else x = X = from % SIZE;
     }
   } else return fail("Choose a fence or an animal home");
+  const homeTiles = new Set(
+    plan.home === undefined
+      ? []
+      : [plan.home, ...foundation(id).map((d) => plan.home + d)],
+  );
   const loop = x < X && y < Y;
   // Prefer a gate with a clear step on both sides, facing the camera.
   let entrance,
     best = -Infinity;
   const clear = (i) =>
     owned(s, i) &&
-    i !== plan.home &&
+    !homeTiles.has(i) &&
     i !== s.mailbox &&
     !reserved(i) &&
     (paths.includes(s.plots[i]?.building) || canPlace(s, i, now));
@@ -70,14 +76,14 @@ export function yardPlan(
       if (!edge) floor.push(i);
       if (edge && s.plots[i]?.building === FENCE) continue;
       if (resource(s, i, now) >= 0 && !reserved(i)) {
-        if (edge || i === plan.home) blocked.push(i);
+        if (edge || homeTiles.has(i)) blocked.push(i);
       } else if (!canPlace(s, i, now) || i === s.mailbox || reserved(i))
         error = "Choose open space away from plots and buildings";
       if (!edge && i !== plan.home) continue;
 
       const turn =
         x === X && y === Y ? rotated : loop ? v !== Y && v !== y : x === X;
-      const piece = { i, id: edge ? FENCE : id, rotated: turn };
+      const piece = { i, id: edge ? FENCE : id, rotated: edge && turn };
       pieces.push(piece);
       if (loop && edge && ((u !== x && u !== X) || (v !== y && v !== Y))) {
         const step = turn ? 1 : SIZE;

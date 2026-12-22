@@ -59,7 +59,7 @@ export function claimsFor(s, now, map) {
       return !active.some(({ tiles }) => tiles.has(i));
     },
     reachable(w, i, action) {
-      return canReach(map, w.cell, i, workRange(s, action, i));
+      return canReach(map, w.cell, i, workRange(s, action, i), s);
     },
     pending(n) {
       const name = obstacles[n].action;

@@ -136,7 +136,7 @@ test("grid relays, batteries, night, power loss and water pump placement", () =>
   const s = start();
   for (const [i, id] of [
     [4340, 53],
-    [4341, 54],
+    [4342, 54],
     [4346, 56],
     [4349, 47],
   ])
@@ -205,7 +205,7 @@ test("scheduled meals require a walk and wheat, day hires leave without a housin
   for (let n = 0; n < 800; n++) stepWorkers(s, actors, [], 0.05, t + n * 50);
   assert.equal(s.produce[1], 3);
   assert.equal(w.hunger, 0);
-  assert.ok(distance(w.cell, 4342) <= 1);
+  assert.ok([4342, 4343].some((i) => distance(w.cell, i) === 1));
   assert.equal(
     checkHousing(s, w, m.hand, t + 100000, () => {}),
     false,
