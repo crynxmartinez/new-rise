@@ -157,6 +157,7 @@ export function selectRecipe(s, i, n) {
   const p = s.plots[i];
   if (
     !ready(p) ||
+    p.route ||
     p.queue?.length ||
     !Number.isInteger(n) ||
     !(n === 0 || alternatives[p.building]?.[n - 1]?.[1] <= s.level)
@@ -194,6 +195,7 @@ export const professions = [
     cost: 75,
     tasks: ["Feed", "Collect", "Refill", "Breed", "Welcome", "Deliver"],
   },
+  { name: "Hauler", cost: 60, tasks: ["Load", "Unload"] },
 ];
 // Original worker IDs are permanent save keys. New hires store their job separately.
 const defaults = [0, 1, 2, 3, 0, 0, 1, 2, 3, 0];
@@ -215,7 +217,12 @@ export function candidate(s, role, home) {
 }
 export const levelOf = (w) => 1 + Math.min(4, Math.floor((w.xp || 0) / 10));
 export const capacityOf = (w, s, now = gameNow()) =>
-  (s?.valley.cartUntil > now ? 2 : 0) + 4 + 2 * (w.pack || 0) + levelOf(w) - 1;
+  (s?.valley.cartUntil > now ? 2 : 0) +
+  (w.specialty === "porter" ? 4 : 0) +
+  4 +
+  2 * (w.pack || 0) +
+  levelOf(w) -
+  1;
 export const buildTime = (id) =>
   id === undefined ||
   (id >= 33 && id < 33 + trees.length) ||

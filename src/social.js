@@ -1,3 +1,4 @@
+import { returnFreight } from "./freight.js";
 import { unload } from "./orchard.js";
 import { canPlace, center, estate, index, SIZE } from "./farm.js";
 import { offShift } from "./policy.js";
@@ -285,6 +286,16 @@ function settle(a, unit, result, now) {
   }
 }
 export function checkHousing(s, w, key, now, notify) {
+  if (w.temporary) {
+    if (w.temporary > now || w.leaving || w.queue[0]?.done || w.freight)
+      return false;
+    unload(s, w);
+    w.queue = [];
+    w.on = false;
+    w.leaving = now;
+    notify(workerNames[key] + " finished the contract");
+    return true;
+  }
   if (w.pendingHome !== undefined) {
     const p = s.plots[w.pendingHome];
     if (p?.building !== 27) delete w.pendingHome;
@@ -312,6 +323,7 @@ export function checkHousing(s, w, key, now, notify) {
     w.queue.length = 1;
     return false;
   }
+  returnFreight(s, w);
   unload(s, w);
   w.queue = [];
 
@@ -424,7 +436,9 @@ export function socialStep(state, now, dt, budget, notify) {
     }
   }
   const crew = Object.entries(s.valley.workers);
-  if (crew.some(([, w]) => w.home === undefined && !w.leaving)) {
+  if (
+    crew.some(([, w]) => w.home === undefined && !w.leaving && !w.temporary)
+  ) {
     if (
       state.camp == null ||
       !canPlace(s, state.camp, now) ||
@@ -448,22 +462,24 @@ export function socialStep(state, now, dt, budget, notify) {
       }
       const result = travel(s, w, a, now, budget);
       if (result || now - w.leaving >= 90000) {
-        c.departed[key] = {
-          role: workerType(key, w),
-          xp: w.xp || 0,
-          tools: w.tools || 0,
-          pack: w.pack || 0,
-        };
+        if (!w.temporary)
+          c.departed[key] = {
+            role: workerType(key, w),
+            xp: w.xp || 0,
+            tools: w.tools || 0,
+            pack: w.pack || 0,
+          };
         delete s.valley.workers[key];
         delete state.people[key];
-        notify(workerNames[key] + " left a letter at the mailbox");
+        if (!w.temporary)
+          notify(workerNames[key] + " left a letter at the mailbox");
         changed = true;
       }
       continue;
     }
     if (
       w.home === w.cell &&
-      !offShift(w, state.sky.night) &&
+      !offShift(w, state.sky.night, state.sky.hour) &&
       !a.cross &&
       !a.trip
     ) {
@@ -477,7 +493,10 @@ export function socialStep(state, now, dt, budget, notify) {
       a.rest = now + 15000 + Math.random() * 15000;
       a.anchor = w.cell;
     }
-    if (offShift(w, state.sky.night) || (!w.shift && state.sky.night)) {
+    if (
+      offShift(w, state.sky.night, state.sky.hour) ||
+      (!w.timetable && !w.shift && state.sky.night)
+    ) {
       if (w.home !== undefined) continue;
       if (a.trip?.kind !== "camp" && a.activity !== "Camping") {
         const goal = state.camp ?? nearestOpen(s, index(48, 52), now);

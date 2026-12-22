@@ -379,6 +379,7 @@ export function barnProgress(s) {
   </section>`;
 }
 
+import { instantBarn } from "./testing.js";
 export function questPage(s, q, b, portrait) {
   const next = upgrades[s.level],
     complete = q.completed === q.rows.length;
@@ -438,9 +439,11 @@ export function questPage(s, q, b, portrait) {
           (s.level + 1) +
           " unlocks " +
           unlocks[s.level + 1] +
-          ". Construction takes " +
-          next.hours +
-          (next.hours === 1 ? " hour" : " hours") +
+          (instantBarn
+            ? ". Instant construction for testing"
+            : ". Construction takes " +
+              next.hours +
+              (next.hours === 1 ? " hour" : " hours")) +
           ". Quests are optional.</p>"
         : "<p>The entire valley is yours. Complete your final farm goals at your own pace.</p>") +
     q.rows

@@ -1,3 +1,4 @@
+import { townTabs, townPage, townEdit } from "./townpanel.js";
 import { retryNow } from "./dispatch.js";
 import { owned } from "./farm.js";
 import { workerNames, workerType, professions } from "./catalog.js";
@@ -56,7 +57,7 @@ const tabs = {
 
 function diagnostic(s, w, actor, now) {
   const job = w.queue[0];
-  if (w.leaving) return "Leaving · no home";
+  if (w.leaving) return w.temporary ? "Contract ended" : "Leaving · no home";
   if (s.valley.paused && !job?.done) return "Farm paused";
   if (!job) return esc(w.note);
   const target = esc(job.action) + " · " + coords(job.i);
@@ -113,17 +114,22 @@ function crewRows(state) {
             : '<label>Deploy<select data-setting="deploy:' +
               k +
               '">' +
-              option(0, "No routine", w.on ? w.zone : 0) +
-              choices +
+              (role === 4
+                ? option(1, "Auto haul", w.haulOff ? 0 : 1) +
+                  option(0, "Paused", w.haulOff ? 0 : 1)
+                : option(0, "No routine", w.on ? w.zone : 0) + choices) +
               '</select></label><label>Shift<select data-setting="shift:' +
               k +
               '">' +
               [
+                ...(w.timetable ? [["custom", "Custom schedule"]] : []),
                 ["auto", "Automatic"],
                 ["day", "Day · 05:30–19:30"],
                 ["night", "Night · 19:30–05:30"],
               ]
-                .map(([i, n]) => option(i, n, w.shift || "auto"))
+                .map(([i, n]) =>
+                  option(i, n, w.timetable ? "custom" : w.shift || "auto"),
+                )
                 .join("") +
               '</select></label><div class="mgRow">' +
               btn("queue:" + k, "Tasks & queue") +
@@ -214,6 +220,16 @@ export function farmManager(state, ui, commit) {
     panel.querySelector("button").focus({ preventScroll: true });
   }
   toggle.onclick = open;
+  state.showTown = (tab, i, hand) => {
+    if (!m) open();
+    m.hand = hand;
+    m.tab = tab;
+    m.site = i;
+    m.drawing = false;
+    delete m.notice;
+    body.scrollTop = 0;
+    render();
+  };
   state.inspectRequirements = (id) => {
     open();
     m.selected = id;
@@ -282,7 +298,15 @@ export function farmManager(state, ui, commit) {
   }
   function render() {
     const saved = body.scrollTop;
-    if (m.tab !== "map")
+    const village = !!townTabs[m.tab];
+    panel.querySelector("header strong").textContent = village
+      ? "Village"
+      : "Farm management";
+    document.getElementById("villageSwitch").textContent = village
+      ? "‹ Farm"
+      : "Village ›";
+    if (village) m.layer = "workers";
+    else if (m.tab !== "map")
       m.layer = {
         areas: "zones",
         team: "workers",
@@ -290,7 +314,7 @@ export function farmManager(state, ui, commit) {
         rules: "workers",
       }[m.tab];
     ui.tool(m.drawing ? "zone" : m.tab === "paint" ? "priority" : "survey");
-    nav.innerHTML = Object.entries(tabs)
+    nav.innerHTML = Object.entries(village ? townTabs : tabs)
       .map(([key, name]) => btn("tab:" + key, name, m.tab === key))
       .join("");
     if (m.tab === "map")
@@ -332,6 +356,10 @@ export function farmManager(state, ui, commit) {
         (m.undo ? btn("undo", "Undo paint") : "") +
         (v.priorities ? btn("clear", "Clear all") : "") +
         '</div><p id="mgPaint"></p>';
+    if (village) {
+      m.previous = townPage(s, m, gameNow());
+      body.innerHTML = m.previous;
+    }
     body.scrollTop = saved;
     lastUpdate = 0;
     tick(gameNow());
@@ -350,6 +378,19 @@ export function farmManager(state, ui, commit) {
     if (now < lastUpdate) return;
     lastUpdate = now + 750;
     m.view = survey(state, m.layer, now, m.routes);
+    if (
+      townTabs[m.tab] &&
+      !body.contains(document.activeElement) &&
+      !body.matches(":active")
+    ) {
+      const scroll = body.scrollTop,
+        content = townPage(s, m, now);
+      if (m.previous !== content) {
+        body.innerHTML = content;
+        m.previous = content;
+        body.scrollTop = scroll;
+      }
+    }
     if (m.tab === "team") {
       if (layout !== Object.keys(v.workers).join()) return render();
       for (const el of body.querySelectorAll("[data-hand]")) {
@@ -462,7 +503,21 @@ export function farmManager(state, ui, commit) {
     reconsider(s, true);
   }
   panel.onclick = (e) => {
+    const custom = e.target.closest("[data-town]")?.dataset.town;
+    if (custom) {
+      if (townEdit(s, m, custom, null, gameNow())) change();
+      else render();
+      return;
+    }
     const action = e.target.closest("[data-manage]")?.dataset.manage;
+    if (action === "switch") {
+      m.tab = townTabs[m.tab] ? "map" : "freight";
+      m.layer = "workers";
+      m.drawing = false;
+      delete m.notice;
+      body.scrollTop = 0;
+      return render();
+    }
     if (!action) return;
     const [cmd, val] = action.split(":"),
       w = v.workers[val],
@@ -479,6 +534,7 @@ export function farmManager(state, ui, commit) {
       return render();
     }
     if (cmd === "tab") {
+      delete m.notice;
       m.tab = val;
       m.drawing = false;
       if (val === "map") m.layer = "workers";
@@ -544,6 +600,11 @@ export function farmManager(state, ui, commit) {
   };
   panel.onchange = (e) => {
     const el = e.target;
+    if (el.dataset.townSet) {
+      if (townEdit(s, m, el.dataset.townSet, el.value, gameNow())) change();
+      else render();
+      return;
+    }
     if (!el.dataset.setting) return;
     const [setting, k] = el.dataset.setting.split(":"),
       value = el.value,
@@ -563,6 +624,7 @@ export function farmManager(state, ui, commit) {
       reconsider(s, true);
     }
     if (setting === "shift" && w) {
+      delete w.timetable;
       if (value === "auto") delete w.shift;
       else w.shift = value;
       const j = w.queue[0];
@@ -570,7 +632,10 @@ export function farmManager(state, ui, commit) {
       delete w.checkAt;
     }
     if (setting === "deploy" && w) {
-      if (zone) assignZone(s, +k, zone);
+      if (w.role === 4) {
+        w.haulOff = value === "0";
+        delete w.checkAt;
+      } else if (zone) assignZone(s, +k, zone);
       else pause(w);
     }
     if (setting === "flag" || setting === "amount") {

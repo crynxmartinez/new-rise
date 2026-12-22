@@ -57,7 +57,7 @@ try {
       [key, s],
     );
     await page.clock.setFixedTime(wall);
-    await page.goto(url);
+    await page.goto(url + "?timedBarn");
     await page.locator("#saveFarm").waitFor();
     return page;
   };

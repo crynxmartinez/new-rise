@@ -425,6 +425,8 @@ function blueprint(s, b, i) {
     "</div></div></article>"
   );
 }
+import { instantBarn } from "./testing.js";
+import { finishBarnUpgrade } from "./valley.js";
 export function hud(state, commit) {
   const extra = panels(state, { button, row, portrait, blueprint });
   const s = state.game,
@@ -1097,7 +1099,7 @@ export function hud(state, commit) {
         b = buildings[p.building];
       title = b.name + (buildTime(p.building) ? " · Lv. " + rank(p) : "");
       html = row("building" + p.building, b.name, b.description);
-      if (p.building === 3) {
+      if (p.building === 3 && !p.route) {
         const left = p.finish
           ? Math.max(0, Math.ceil((p.finish - gameNow()) / 1000))
           : 0;
@@ -1229,9 +1231,11 @@ export function hud(state, commit) {
               button("Quests", "quests") +
               button("Buy materials", "materials") +
               button(
-                "Upgrade · " +
-                  next.hours +
-                  (next.hours === 1 ? " hour" : " hours"),
+                instantBarn
+                  ? "Upgrade · Instant"
+                  : "Upgrade · " +
+                      next.hours +
+                      (next.hours === 1 ? " hour" : " hours"),
                 "build",
                 !affordable(s),
                 true,
@@ -1902,6 +1906,7 @@ export function hud(state, commit) {
       }
     } else if (cmd === "build") {
       if (upgrade(s)) {
+        if (instantBarn) finishBarnUpgrade(s);
         commit();
         refresh();
         open("upgrade");

@@ -34,7 +34,7 @@ try {
     if (!localStorage.getItem(key))
       localStorage.setItem(key, JSON.stringify(s));
   }, s);
-  await page.goto(url);
+  await page.goto(url + "?timedBarn");
   const act = (id) =>
     page
       .locator('[data-do="' + id + '"]')

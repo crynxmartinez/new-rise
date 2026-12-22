@@ -42,7 +42,9 @@ import {
 import { depotLevel } from "./operations.js";
 import { schedule, buyChest } from "./merchant.js";
 
+import { freightSite, routeStatus } from "./freight.js";
 export const views = [
+  "villageBuild",
   "zones",
   "almanac",
   "crew",
@@ -54,6 +56,7 @@ export const views = [
   "dispatch",
 ];
 const district = {
+  villageBuild: Array.from({ length: 14 }, (_, n) => n + 45),
   workshops: [3, 11, 12, 13, 14, 16, 17, 18, 19],
   facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 15, 20],
   garden: [21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
@@ -63,6 +66,7 @@ export const constructionTabs = [
   ["facilities", "Fields"],
   ["workshops", "Production"],
   ["garden", "Garden"],
+  ["villageBuild", "Village"],
   ["directory", "My buildings"],
 ];
 const dayTabs = [
@@ -308,7 +312,13 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         "</b><small>" +
         bed(w) +
         " · " +
-        (w.on ? "Routine on" : "Manual orders") +
+        (role === 4
+          ? w.haulOff
+            ? "Paused"
+            : "Auto haul"
+          : w.on
+            ? "Routine on"
+            : "Manual orders") +
         "</small></div>" +
         b("Find", "findWorker") +
         "</div>";
@@ -318,7 +328,10 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           workControls(s, k, b, tab) +
           row("building27", "Housing", bed(w), b("Manage", "housing"));
       } else if (tab === "routine") {
-        html += workControls(s, k, b, tab);
+        html +=
+          role === 4
+            ? b("Manage deliveries", "townSite:freight")
+            : workControls(s, k, b, tab);
       } else if (tab === "queue") {
         html +=
           (w.queue.length
@@ -400,6 +413,13 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
                 ),
               )
               .join("");
+        } else if (role === 4) {
+          html += row(
+            "worker4",
+            "Freight deliveries",
+            "Haulers find work automatically. Connect buildings, then choose supply rules.",
+            b("Freight", "townSite:freight"),
+          );
         } else {
           const job = obstacles[role - 1];
           html += row(
@@ -521,6 +541,25 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         '" max="1"></progress>'
       );
     let html = "";
+    if (freightSite(p))
+      html += row(
+        "building" + id,
+        "Freight",
+        routeStatus(s, i),
+        b("Delivery rules", "townSite:freight", false, true),
+      );
+    if (id >= 49)
+      html += b(
+        id === 55 ? "Trade contracts" : "Manage village",
+        "townSite:" +
+          (id === 49
+            ? "office"
+            : id === 55 || id === 58
+              ? "trade"
+              : id < 52
+                ? "life"
+                : "power"),
+      );
     if (id === SEED_DEPOT) {
       html += row(
         "seeds0",
@@ -557,7 +596,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           : "",
       );
     }
-    if (r) {
+    if (r && !p.route) {
       const [n, , qty, needs] = r;
       const q = p.queue || [];
       if (alternatives[id]) {
@@ -619,7 +658,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           ? "<p>Turn off automatic production to refund a batch.</p>"
           : b("Refund last batch", "cancelBatch");
     }
-    if (id === 6)
+    if (id === 6 && !p.route)
       html +=
         row(
           "stock3",
@@ -645,7 +684,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         p.fruit > gameNow() ? clock(p.fruit) : "Ready",
         b("Pick fruit", "pickFruit", p.fruit > gameNow(), true),
       );
-    if (id === 19)
+    if (id === 19 && !p.route)
       html += p.listing
         ? row(
             p.listing.n >= 40
@@ -677,28 +716,32 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
       );
     if (buildTime(id)) {
       const perk =
-        id === SEED_DEPOT
-          ? "Unlock one more planting of seed reserves per field."
-          : r
-            ? "Adds a queue slot and speeds up production."
-            : id === 4 || id === 5
-              ? "Adds 2 animal spaces and boosts production here by 25%."
-              : id === 6
-                ? "Holds more feed and attracts animals from farther away."
-                : id === 7
-                  ? "Attracts animals from farther away."
-                  : id === 15
-                    ? "Harvest one more apple each cycle."
-                    : id === 19
-                      ? "Stock three more items per load."
-                      : id === COTTAGE ||
-                          id === 23 ||
-                          id === 24 ||
-                          id === 25 ||
-                          id === 26 ||
-                          id >= 28
-                        ? ""
-                        : "Increases water coverage by one tile.";
+        id >= 45 && id <= 48
+          ? "Increases local storage capacity."
+          : id >= 52 && id <= 54
+            ? "Increases power generation or storage."
+            : id === SEED_DEPOT
+              ? "Unlock one more planting of seed reserves per field."
+              : r
+                ? "Adds a queue slot and speeds up production."
+                : id === 4 || id === 5
+                  ? "Adds 2 animal spaces and boosts production here by 25%."
+                  : id === 6
+                    ? "Holds more feed and attracts animals from farther away."
+                    : id === 7
+                      ? "Attracts animals from farther away."
+                      : id === 15
+                        ? "Harvest one more apple each cycle."
+                        : id === 19
+                          ? "Stock three more items per load."
+                          : id === COTTAGE ||
+                              id === 23 ||
+                              id === 24 ||
+                              id === 25 ||
+                              id === 26 ||
+                              id >= 28
+                            ? ""
+                            : "Increases water coverage by one tile.";
       if (perk && lv < 3) html += "<p>" + perk + "</p>";
       const plan = expansionPlan(s, i);
       if (plan)
@@ -763,6 +806,9 @@ export function interact(
     open(view);
   };
   switch (cmd) {
+    case "townSite":
+      state.showTown(i, site);
+      return true;
     case "workerTab":
       state.workerTab = i;
       open("worker");

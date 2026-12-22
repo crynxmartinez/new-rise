@@ -1,3 +1,15 @@
+import { instantBarn } from "./testing.js";
+import { nearWater } from "./land.js";
+import {
+  BARN,
+  dropSite,
+  dropCargo,
+  processRoutes,
+  transport,
+  storeOutput,
+} from "./freight.js";
+import { tickTown, learned } from "./town.js";
+import { takeBreak, tired, moveSpeed, workSpeed } from "./workforce.js";
 import { rule, offShift } from "./policy.js";
 import { performRanch, spareWheat, refillWheat } from "./breeding.js";
 import { claimChapter } from "./quests.js";
@@ -95,7 +107,7 @@ export const remainingTime = (end, now = gameNow()) =>
 export function enqueue(s, i, now = gameNow()) {
   const p = s.plots[i],
     r = recipeFor(p);
-  if (!r || !ready(p) || p.finish || p.queue?.length >= batchSize(p))
+  if (!r || !ready(p) || p.route || p.finish || p.queue?.length >= batchSize(p))
     return false;
   if (r[3].some(([key, n, q]) => bag(s, key)[n] < q)) return false;
   for (const [key, n, q] of r[3]) bag(s, key)[n] -= q;
@@ -105,7 +117,7 @@ export function enqueue(s, i, now = gameNow()) {
 }
 export function cancelBatch(s, i) {
   const p = s.plots[i];
-  if (!p?.queue?.length) return false;
+  if (p?.route || !p?.queue?.length) return false;
   for (const [key, n, q] of recipeFor(p)[3]) bag(s, key)[n] += q;
   p.queue.pop();
   return true;
@@ -178,12 +190,18 @@ export function relocate(s, i, dest) {
     !p ||
     (p.building === undefined && p.item === undefined) ||
     p.until ||
+    (p.building === 57 && !nearWater(dest)) ||
     !fitsMove(s, i, dest)
   )
     return false;
   clearWings(s, i);
   setPlot(s, i, null);
   setPlot(s, dest, p);
+  if (p.route)
+    for (const site of s.plots) {
+      if (site?.route?.from === i) site.route.from = dest;
+      if (site?.route?.to === i) site.route.to = dest;
+    }
   occupyWings(s, dest, p.wings);
   waterChanged(s, p);
   for (const w of Object.values(s.valley.workers))
@@ -217,7 +235,7 @@ export function stockStall(s, i, n, now = gameNow(), reserve = 0) {
     slot = n >= 40 ? n - 40 : n;
   if (!item || inventory[slot] <= reserve) return false;
   const p = s.plots[i];
-  if (!ready(p) || p.building !== 19 || p.listing) return false;
+  if (p?.route || !ready(p) || p.building !== 19 || p.listing) return false;
   const qty = Math.min(inventory[slot] - reserve, rank(p) * 3);
   inventory[slot] -= qty;
   p.listing = {
@@ -258,7 +276,8 @@ export function explore(s, i, now = gameNow()) {
 export function fill(s, i, key) {
   const p = s.plots[i],
     food = key === "stock" ? 3 : 1;
-  if (!ready(p) || p.building !== 6 || !bag(s, key)[food]) return false;
+  if (p?.route || !ready(p) || p.building !== 6 || !bag(s, key)[food])
+    return false;
   const amount = food === 3 ? 3 : 1;
   if ((p.feed || 0) + amount > rank(p) * 9) return false;
   bag(s, key)[food]--;
@@ -293,11 +312,11 @@ export function runMachines(s, now = gameNow(), machines) {
   for (const i of machines) {
     const p = s.plots[i],
       r = recipeFor(p);
-    if (r) promised[r[0]] += (p.queue?.length || 0) * r[2];
+    if (r && !p.route) promised[r[0]] += (p.queue?.length || 0) * r[2];
   }
   for (const i of machines) {
     const p = s.plots[i];
-    if (!ready(p) || !p.auto) continue;
+    if (p?.route || !ready(p) || !p.auto) continue;
     const { target, reserve, product } = p.auto;
     if (p.building === 19) {
       if (
@@ -395,7 +414,8 @@ export function updateValley(s, now = gameNow()) {
         made += amount;
         p.queue.shift();
       }
-      v.stock[n] += made;
+      if (p.route) storeOutput(s, i, n, made);
+      else v.stock[n] += made;
       notify(i, "+" + made + " " + products[n].name);
     }
     const l = p.listing;
@@ -409,12 +429,11 @@ export function updateValley(s, now = gameNow()) {
       notify(i, "Customer · +" + qty * l.each + " gold");
     }
   }
+  tickTown(s, now, notify);
+  processRoutes(s, now, notify);
   if (machines.length && runMachines(s, now, machines)) v.dirty = true;
-  if (s.barnUntil <= now) {
-    const bonus = claimChapter(s);
-    delete s.barnUntil;
-    s.level++;
-    invalidateYards(s);
+  if (s.barnUntil && (instantBarn || s.barnUntil <= now)) {
+    const bonus = finishBarnUpgrade(s);
     notify(
       index(barn.u + 1, barn.v + 1),
       "Barn level " +
@@ -426,10 +445,22 @@ export function updateValley(s, now = gameNow()) {
   return events;
 }
 
+export function finishBarnUpgrade(s) {
+  if (!s.barnUntil) return 0;
+  const bonus = claimChapter(s);
+  delete s.barnUntil;
+  s.level++;
+  invalidateYards(s);
+  return bonus;
+}
 const entrance = index(49, 51);
-export function hireRole(s, role, home) {
+export function hireRole(s, role, home, contractEnd) {
   const id = candidate(s, role, home);
-  if (id === undefined || !Number.isInteger(role) || !hire(s, id, home, role))
+  if (
+    id === undefined ||
+    !Number.isInteger(role) ||
+    !hire(s, id, home, role, contractEnd)
+  )
     return null;
   return id;
 }
@@ -438,15 +469,17 @@ export function hire(
   k,
   home,
   type = workerType(k, s.valley.village?.departed[k]),
+  contractEnd,
 ) {
   const role = professions[type];
+  const cost = contractEnd ? Math.ceil(role?.cost / 2) : role?.cost;
   if (
     !Number.isInteger(+k) ||
     !workerNames[k] ||
     !Number.isInteger(type) ||
     !role ||
     s.level < 4 ||
-    s.coins < role.cost ||
+    s.coins < cost ||
     s.valley.workers[k]
   )
     return false;
@@ -487,9 +520,10 @@ export function hire(
     delete s.valley.workers[k];
     return false;
   }
-  if (home === undefined) s.valley.workers[k].due = gameNow() + 2 * DAY;
+  if (contractEnd) s.valley.workers[k].temporary = contractEnd;
+  else if (home === undefined) s.valley.workers[k].due = gameNow() + 2 * DAY;
   if (former) delete town.departed[k];
-  s.coins -= role.cost;
+  s.coins -= cost;
   return true;
 }
 export function changeRole(s, id, type) {
@@ -498,6 +532,7 @@ export function changeRole(s, id, type) {
     !w ||
     w.leaving ||
     w.cargo ||
+    w.freight ||
     w.queue.length ||
     !Number.isInteger(type) ||
     !professions[type] ||
@@ -524,6 +559,7 @@ export function command(s, k, action, i, choice = 0, batch = false) {
   if (
     !w ||
     w.leaving ||
+    workerType(k, w) === 4 ||
     !professions[workerType(k, w)].tasks.includes(action) ||
     !owned(s, i) ||
     w.queue.length >= MAX_ORDERS
@@ -541,6 +577,8 @@ export function command(s, k, action, i, choice = 0, batch = false) {
 }
 function perform(s, w, job, now) {
   const { i, action, choice } = job;
+  if (action === "Load" || action === "Unload") return transport(s, w, job);
+  if (action === "Break") return takeBreak(s, w, job, now);
   if (action === "Breed" || action === "Welcome")
     return performRanch(s, job, now);
   if (action === "Refill") {
@@ -598,7 +636,12 @@ function perform(s, w, job, now) {
   if (action === "Pick")
     return { error: pickFruit(s, i, now, w) ? "" : "Fruit not ready" };
   if (action === "Deliver") {
+    if (job.store) {
+      dropCargo(s, w, i);
+      return { message: w.returnBarn ? "Returning to barn" : "Stored" };
+    }
     unload(s, w);
+    delete w.returnBarn;
     return { message: "Delivered to barn" };
   }
   if (action === "Chop" || action === "Mine") {
@@ -703,7 +746,7 @@ export function stepWorkers(
   // blocked routes or deliveries make it useful.
   const map =
     !s.valley.paused &&
-    crew.some(([, w]) => w.on || w.cargo || w.queue[0]?.blocked)
+    crew.some(([, w]) => w.on || w.cargo || w.role === 4 || w.queue[0]?.blocked)
       ? prepareRoutes(s, now, entrance)
       : undefined;
   for (const [key, w] of crew) {
@@ -713,7 +756,7 @@ export function stepWorkers(
       w.note === "Sleeping" &&
       (w.cell !== w.home ||
         w.queue.length ||
-        (view?.sky && !offShift(w, view.sky.night)))
+        (view?.sky && !offShift(w, view.sky.night, view.sky.hour)))
     ) {
       if (w.cell !== w.home) w.note = "Ready";
       delete w.checkAt;
@@ -728,6 +771,7 @@ export function stepWorkers(
       face: 1,
     });
     a.k = workerType(key, w);
+    a.transport = w.freight ? (learned(s, 3) ? 3 : learned(s, 0) ? 2 : 1) : 0;
     if (w.leaving) {
       a.sleeping = false;
       a.job = null;
@@ -753,8 +797,14 @@ export function stepWorkers(
         (loadOf(w) >= capacityOf(w, s, now) &&
           ["Harvest", "Pick", "Collect"].includes(w.queue[0].action))) &&
       w.queue.length < MAX_ORDERS
-    )
-      w.queue.unshift({ action: "Deliver", i: entrance, choice: 0 });
+    ) {
+      const store = dropSite(s, w);
+      w.queue.unshift(
+        store === BARN
+          ? { action: "Deliver", i: entrance, choice: 0 }
+          : { action: "Deliver", i: store, choice: 0, store: true },
+      );
+    }
     a.sleeping = w.cell === w.home && !w.queue.length && w.note === "Sleeping";
     if (a.sleeping) {
       Object.assign(a, center(w.home));
@@ -793,6 +843,10 @@ export function stepWorkers(
     const finish = (error) => {
       w.queue.shift();
       completeWork(w, job, error, now);
+      if (!error) {
+        tired(w, job);
+        if (["Break", "Load", "Unload"].includes(job.action)) delete w.checkAt;
+      }
       if (job.action !== "Home") onFinish?.(key, job, error);
     };
     if (job.done) {
@@ -848,7 +902,7 @@ export function stepWorkers(
     }
     if (!a.path?.length && distance(w.cell, job.i) > range) {
       delete job.actAt;
-      if (rule(s, "roads")) job.roads = true;
+      if (a.k === 4 || rule(s, "roads")) job.roads = true;
       else delete job.roads;
       a.path = workerPath(map, entrance, a, s, w.cell, job, range, now, budget);
       if (a.path === undefined) {
@@ -862,7 +916,21 @@ export function stepWorkers(
           ", " +
           (Math.floor(job.i / 100) + 1);
       if (!a.path) {
-        if (job.action === "Deliver" && w.cargo) {
+        if (job.store) {
+          delete job.store;
+          job.i = entrance;
+          changed = true;
+          continue;
+        }
+        if (job.action === "Unload" && w.freight && job.i !== BARN) {
+          w.freight.to = job.i = BARN;
+          changed = true;
+          continue;
+        }
+        if (
+          (job.action === "Unload" && w.freight) ||
+          (job.action === "Deliver" && w.cargo)
+        ) {
           job.blocked = true;
           job.wait = now + 15000;
           w.note = "Open a path to the barn";
@@ -895,7 +963,9 @@ export function stepWorkers(
       const dx = target.x - start.x,
         dy = target.y - start.y;
       const walkMs = Math.ceil(
-        (Math.hypot(dx, dy) * 10) / (1 + 0.09 * (levelOf(w) - 1)),
+        (Math.hypot(dx, dy) * 10) /
+          moveSpeed(s, w) /
+          (1 + 0.09 * (levelOf(w) - 1)),
       );
       if (job.next !== upcoming) {
         job.next = upcoming;
@@ -930,7 +1000,11 @@ export function stepWorkers(
       continue;
     }
     w.note = job.action + " · working";
-    job.actAt ??= now + toolTime(w);
+    job.actAt ??=
+      now +
+      (job.action === "Break"
+        ? 5000
+        : Math.ceil(toolTime(w) / workSpeed(s, w, a.k)));
     if (animate) workPose(a, w, job, now);
     else a.working = true;
     if (now < job.actAt) continue;

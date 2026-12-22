@@ -287,6 +287,7 @@ export function workControls(s, k, b, tab) {
 }
 const defaults = () => ({ target: 5, reserve: 0, product: 41 });
 export function autoPanel(p, b) {
+  if (p.route) return "";
   const stall = p.building === 19;
   if (!recipes[p.building] && !stall) return "";
   const a = p.auto ?? p.settings ?? defaults();

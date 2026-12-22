@@ -1,7 +1,7 @@
 import { browserMode, browserStore } from "./browserstore.js";
 import { fresh, migrateSave, valid } from "./farm.js";
 import { gameNow } from "./clock.js";
-import { tourFarm } from "./tour.js";
+import { tourFarm, supplyFarm } from "./tour.js";
 import { partsOf, changesSince, unpack } from "./snapshots.js";
 
 export const SAVE_INTERVAL = 15000;
@@ -36,7 +36,9 @@ function importLegacy(key, preview) {
   const game = raw
     ? migrateSave(JSON.parse(raw))
     : preview
-      ? tourFarm()
+      ? key === "new-rise.supply.1"
+        ? supplyFarm()
+        : tourFarm()
       : fresh();
   if (!valid(game))
     throw Error(

@@ -244,6 +244,7 @@ export function farmDesk(state, dialog, actions) {
         (z) => zones[z.kind][2] === workerType(selectedWorker, w),
       );
       html =
+        b("Daily schedule & wellbeing", "staffHours:" + selectedWorker) +
         '<h2>New task priority</h2><div class="choices">' +
         priorities
           .map((name, id) =>
@@ -269,7 +270,11 @@ export function farmDesk(state, dialog, actions) {
             "Available",
             b("Add", "attach:" + z.id, false, true),
           );
-      if (!allowed.length) html += "<p>Draw a matching zone first.</p>";
+      if (workerType(selectedWorker, w) === 4)
+        html =
+          b("Daily schedule & wellbeing", "staffHours:" + selectedWorker) +
+          b("Delivery rules", "townSite:freight");
+      else if (!allowed.length) html += "<p>Draw a matching zone first.</p>";
       foot =
         b("Automation", "automation") +
         b("Zones", "zones") +
@@ -627,6 +632,9 @@ export function farmDesk(state, dialog, actions) {
         if (job) setPriority(w, n, ((job.priority ?? 1) + 1) % 3);
         break;
       }
+      case "staffHours":
+        state.showTown("life", undefined, String(n));
+        return true;
       case "schedule":
         selectedWorker = n;
         open("schedule");

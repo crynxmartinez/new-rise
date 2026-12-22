@@ -326,6 +326,49 @@ export function person(g, a) {
     g.translate(0, 10);
     strike(g, a.job.action, a.swing, lift, c);
   }
+  if (a.transport) {
+    const wagon = a.transport === 3,
+      crate = a.transport === 1;
+    g.save();
+    g.translate(crate ? 14 : 26, crate ? -14 : -9);
+    if (!crate) {
+      line(g, -21, -6, 11, -1, 3, "#7e4728");
+      for (const x of wagon ? [-9, 9] : [6]) {
+        oval(g, x, 4, 6, 6, "#542e1c");
+        oval(g, x, 4, 4, 4, "#e0aa58");
+        const angle = a.walking ? a.step * 1.7 : 0;
+        line(
+          g,
+          x - 4 * Math.cos(angle),
+          4 - 4 * Math.sin(angle),
+          x + 4 * Math.cos(angle),
+          4 + 4 * Math.sin(angle),
+          1.8,
+          "#8b5725",
+        );
+      }
+    }
+    const width = wagon ? 28 : 17;
+    g.fillStyle = "#804125";
+    g.fillRect(-width / 2, -13, width, 14);
+    g.fillStyle = "#eca457";
+    g.fillRect(-width / 2 + 1, -12, width - 2, 10);
+    for (const d of [-1, 1])
+      line(
+        g,
+        -d * (width / 2 - 2),
+        -11,
+        d * (width / 2 - 2),
+        -3,
+        1.6,
+        "#995331",
+      );
+    if (wagon) {
+      oval(g, -5, -14, 6, 4, "#f3d781");
+      oval(g, 5, -14, 5, 3, "#eac07a");
+    }
+    g.restore();
+  }
   g.restore();
 }
 export function scaffold(g, t, p, now, staffed = false) {
@@ -363,6 +406,141 @@ export function facility(g, id, t, p = {}, season = 0) {
   const live = !!p.queue?.length;
   const color = roofs[p.color ?? id % 4];
   oval(g, 4, 1, 32, 12, "#344c3540");
+  if (id >= 45) {
+    const roof =
+      p.color === undefined
+        ? [
+            "#bf593d",
+            "#317972",
+            "#69b3c9",
+            "#d9943c",
+            "#425f89",
+            "#af4730",
+            "#3d896e",
+            "#db8241",
+            "#4877a5",
+            "#3f776c",
+            "#d05a3f",
+            "#844c25",
+            "#327995",
+            "#529d93",
+          ][id - 45]
+        : color;
+    const ice = ["#cdf9fc", "#a5d7e6", "#5b93ad"];
+    box(-0.42, -0.37, 0, 0.84, 0.74, 0.1, slate);
+    if (id === 52 || id === 56) {
+      const turbine = id === 52;
+      box(-0.08, -0.08, 0.1, 0.16, 0.16, 1.4, turbine ? ivory : wood);
+      if (turbine) {
+        g.save();
+        g.translate(0, -58);
+        g.rotate(t * 1.6);
+        for (let n = 0; n < 3; n++) {
+          g.rotate((Math.PI * 2) / 3);
+          line(g, 0, 0, 22, 0, 5, "#fff1d3");
+          line(g, 20, 0, 25, 0, 4, roof);
+        }
+        oval(g, 0, 0, 5, 5, "#a45738");
+        oval(g, 0, -1, 3, 3, "#ffd992");
+        g.restore();
+      } else {
+        for (const h of [0.95, 1.32]) {
+          box(-0.33, -0.05, h, 0.66, 0.1, 0.08, wood);
+          for (const u of [-0.28, 0.21])
+            box(u, -0.04, h + 0.08, 0.07, 0.08, 0.1, gold);
+        }
+      }
+      return;
+    }
+    if (id === 53) {
+      box(-0.06, -0.06, 0.1, 0.12, 0.12, 0.44, slate);
+      for (let x = -2; x < 2; x++)
+        for (let y = -1; y < 2; y++) {
+          const a = x * 0.23,
+            b = y * 0.23 - 0.1,
+            h = 0.48 - b * 0.64;
+          face(
+            (x + y) % 2 ? "#3b618a" : "#457dac",
+            [a, b, h],
+            [a + 0.22, b, h],
+            [a + 0.22, b + 0.215, h - 0.14],
+            [a, b + 0.215, h - 0.14],
+          );
+        }
+      return;
+    }
+    if (id === 58) {
+      box(-0.28, -0.25, 0.1, 0.56, 0.5, 0.17, ice);
+      box(-0.06, -0.06, 0.27, 0.12, 0.12, 0.4, ivory);
+      oval(g, 0, -25, 11, 4, "#8fe3ed");
+      oval(g, 0, -29, 3, 6, "#d3f9ff");
+      for (const x of [-0.4, 0.3]) box(x, -0.24, 0.12, 0.1, 0.48, 0.15, wood);
+      return;
+    }
+    if (id === 57) {
+      box(-0.25, -0.25, 0.1, 0.5, 0.5, 0.43, ice);
+      box(-0.3, -0.3, 0.5, 0.6, 0.6, 0.08, slate);
+      box(-0.07, -0.07, 0.58, 0.14, 0.14, 0.26, wood);
+      box(-0.07, 0, 0.75, 0.14, 0.5, 0.11, gold);
+      return;
+    }
+    const h = id === 45 ? 1.16 : id === 48 ? 0.54 : 0.75;
+    box(
+      -0.38,
+      -0.31,
+      0.1,
+      0.76,
+      0.62,
+      h - 0.1,
+      id === 47 ? ice : id === 54 ? slate : id < 49 ? wood : ivory,
+    );
+    box(-0.3, 0.31, 0.11, 0.27, 0.04, 0.44, wood);
+    box(0.085, 0.31, 0.28, 0.2, 0.04, 0.2, id === 54 ? gold : slate);
+    face(
+      roof,
+      [-0.46, 0.41, h],
+      [0.46, 0.41, h],
+      [0.46, 0, h + 0.36],
+      [-0.46, 0, h + 0.36],
+    );
+    face("#743e26", [0.46, 0.41, h], [0.46, -0.41, h], [0.46, 0, h + 0.36]);
+    box(-0.46, 0.38, h - 0.04, 0.92, 0.04, 0.08, ivory);
+    if (id === 50 || id === 51)
+      box(0.18, -0.2, h, 0.14, 0.14, 0.5, id === 50 ? wood : slate);
+    if (id === 49 || id === 55) {
+      box(-0.08, -0.05, h + 0.35, 0.045, 0.045, 0.42, wood);
+      face(
+        id === 49 ? "#ffce64" : "#e85c39",
+        [-0.04, 0, h + 0.77],
+        [0.31, 0, h + 0.76],
+        [0.22, 0, h + 0.62],
+        [-0.04, 0, h + 0.58],
+      );
+    }
+    if (id === 45 || id === 48 || id === 46 || id === 55) {
+      for (const x of [0.04, 0.25])
+        box(x, 0.36, 0.03, 0.2, 0.18, 0.21, id === 46 ? wood : gold);
+      box(0.13, 0.36, 0.24, 0.2, 0.18, 0.2, id === 55 ? ivory : gold);
+    }
+    if (id === 47) {
+      for (let n = 0; n < 3; n++) {
+        const a = (n * Math.PI) / 3;
+        line(
+          g,
+          -9 - 6 * Math.cos(a),
+          -26 - 6 * Math.sin(a),
+          -9 + 6 * Math.cos(a),
+          -26 + 6 * Math.sin(a),
+          2,
+          "#fff",
+        );
+      }
+    }
+    if (id === 54)
+      for (let n = 0; n < 3; n++)
+        box(-0.25 + n * 0.16, 0.38, 0.2, 0.11, 0.07, 0.32, gold);
+    return;
+  }
   if (id >= 40) {
     if (id === 43) {
       box(-0.27, -0.27, 0, 0.54, 0.54, 0.2, wood);

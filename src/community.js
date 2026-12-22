@@ -28,14 +28,16 @@ export const duration = (at, now = gameNow()) => {
 const timer = (at) =>
   '<span data-until="' + at + '">' + duration(at) + "</span>";
 export const bed = (w) =>
-  w.leaving
-    ? "Leaving"
-    : w.home !== undefined
-      ? "Housed"
-      : w.legacy
-        ? "Housing review"
-        : (w.pendingHome !== undefined ? "Building · " : "Camping · ") +
-          timer(w.due);
+  w.temporary
+    ? "Contract · " + timer(w.temporary)
+    : w.leaving
+      ? "Leaving"
+      : w.home !== undefined
+        ? "Housed"
+        : w.legacy
+          ? "Housing review"
+          : (w.pendingHome !== undefined ? "Building · " : "Camping · ") +
+            timer(w.due);
 export function community(
   state,
   { button: b, row, portrait, open, tool, commit, refresh, say },

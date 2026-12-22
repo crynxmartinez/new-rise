@@ -26,11 +26,11 @@ export async function finishBarn(page, pending) {
   if (after.barnUntil !== undefined || after.level !== pending.level + 1)
     throw Error("Upgrade failed");
 }
-export async function newProfile(page) {
+export async function newProfile(page, search = "") {
   await page.goto("about:blank");
   await page.addInitScript(() => {
     for (const k of Object.keys(localStorage))
       if (k.startsWith("new-rise.homestead.6")) localStorage.removeItem(k);
   });
-  await page.goto(url);
+  await page.goto(url + search);
 }

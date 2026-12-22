@@ -82,3 +82,44 @@ export function tourFarm(now = gameNow()) {
     s.plots[i].auto = { target: 10, reserve: 2, product: 41 };
   return s;
 }
+
+import { connect } from "./freight.js";
+export function supplyFarm(now = gameNow()) {
+  const s = tourFarm(now);
+  for (const [i, id] of [
+    [4142, 45],
+    [4144, 46],
+    [4046, 47],
+    [4148, 48],
+    [4340, 49],
+    [4540, 50],
+    [4640, 51],
+    [4245, 52],
+    [4247, 53],
+    [4249, 54],
+    [5356, 55],
+    [4349, 56],
+    [5348, 58],
+    [5142, 27],
+    [5140, 27],
+  ]) {
+    if (construct(s, i, id, false, now))
+      throw Error("Cannot place " + id + " at " + i);
+  }
+  for (const i of [4342, 4344, 5354]) {
+    const p = s.plots[i];
+    delete p.queue;
+    delete p.listing;
+    connect(s, i);
+  }
+  s.plots[4142].bin = { "produce.1": 18 };
+  s.plots[4342].route.to = 4344;
+  s.plots[4344].route.to = 5354;
+  s.plots[5354].route.from = 4344;
+  s.valley.stock[0] = s.valley.stock[1] = s.produce[1] = 0;
+  s.valley.harvests = 5;
+  s.valley.town = { learned: [0] };
+  hire(s, 6, 5142, 4);
+  hire(s, 7, 5140, 4);
+  return s;
+}

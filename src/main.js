@@ -83,8 +83,13 @@ import { paint, miniMap } from "./paint.js";
 import { hud, $ } from "./hud.js";
 const canvas = $("world"),
   mini = $("mini").getContext("2d");
-const tour = new URLSearchParams(location.search).has("tour");
-const key = tour ? "new-rise.preview.6" : "new-rise.homestead.6";
+const supply = new URLSearchParams(location.search).has("supply");
+const tour = supply || new URLSearchParams(location.search).has("tour");
+const key = supply
+  ? "new-rise.supply.1"
+  : tour
+    ? "new-rise.preview.6"
+    : "new-rise.homestead.6";
 $("recovery").addEventListener("cancel", (event) => event.preventDefault());
 if ((await claimFarm(key)) === false) await new Promise(() => {});
 const boot = startupMarker(key);

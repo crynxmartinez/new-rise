@@ -19,12 +19,14 @@ export const rules = {
   wheatFloor: 0,
 };
 export const rule = (s, key) => s.valley.policy?.[key] ?? rules[key];
-export const offShift = (w, night) =>
-  w.shift === "night"
-    ? !night
-    : w.shift === "day"
-      ? night
-      : w.home !== undefined && night;
+export const offShift = (w, night, hour) =>
+  w.timetable && hour !== undefined
+    ? w.timetable[Math.floor(hour / 4)] === 4
+    : w.shift === "night"
+      ? !night
+      : w.shift === "day"
+        ? night
+        : w.home !== undefined && night;
 
 export function validPolicy(v) {
   const { policy, priorities } = v;

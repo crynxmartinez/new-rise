@@ -18,7 +18,7 @@ try {
     errors.push(e.message);
     console.error(e.message);
   });
-  await page.goto(url);
+  await page.goto(url + "?timedBarn");
   await page.waitForTimeout(650);
   await page.screenshot({ path: "tests/farm.png" });
   const click = (id) => page.locator("#" + id).click();
@@ -198,7 +198,7 @@ try {
     legacy.plots[2499] = { id: 4, planted: 100000 };
     localStorage.setItem("new-rise.homestead.1", JSON.stringify(legacy));
   });
-  await newProfile(page);
+  await newProfile(page, "?timedBarn");
   const migrated = await readSave();
   assert.equal(migrated.level, 4);
   assert.deepEqual(migrated.plots[index(25, 25)], { item: 0 });

@@ -43,7 +43,7 @@ try {
       .first()
       .click();
   await page.click("#crew");
-  assert.equal(await page.locator('[data-do^="hire:"]').count(), 4);
+  assert.equal(await page.locator('[data-do^="hire:"]').count(), 5);
   assert.doesNotMatch(await page.textContent("#body"), /Builder/);
   for (let k = 0; k < 3; k++) await action("hire:0");
   await action("hire:2");

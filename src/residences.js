@@ -14,6 +14,7 @@ export function needsBed(worker) {
   return (
     !!worker &&
     !worker.leaving &&
+    !worker.temporary &&
     worker.home === undefined &&
     worker.pendingHome === undefined
   );

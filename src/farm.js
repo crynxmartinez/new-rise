@@ -196,10 +196,101 @@ function validDesk(v) {
         )))
   );
 }
+import { nearWater } from "./land.js";
+import { markets, techs, POST, storageSite, BATTERY } from "./town.js";
+function validToken(key) {
+  if (
+    typeof key !== "string" ||
+    !/^(produce|goods|stock|materials)\.(0|[1-9]\d*)$/.test(key)
+  )
+    return false;
+  const [bag, n] = key.split(".");
+  return (
+    +n <
+    {
+      produce: crops.length,
+      goods: species.length,
+      stock: products.length,
+      materials: supplies.length,
+    }[bag]
+  );
+}
+const validShipment = (t) =>
+  record(t) &&
+  tile(t.from) &&
+  tile(t.to) &&
+  validToken(t.key) &&
+  count(t.n) &&
+  t.n > 0 &&
+  t.n <= 18;
+function validTown(t) {
+  if (t === undefined) return true;
+  if (
+    !record(t) ||
+    ![t.reputation, t.exports, t.loads, t.festival].every(optionalCount)
+  )
+    return false;
+  if (
+    t.learned !== undefined &&
+    (!Array.isArray(t.learned) ||
+      t.learned.length > techs.length ||
+      !t.learned.every((i) => count(i) && techs[i]))
+  )
+    return false;
+  return (
+    t.project === undefined ||
+    (record(t.project) &&
+      count(t.project.id) &&
+      !!techs[t.project.id] &&
+      count(t.project.end))
+  );
+}
+function validRoute(p) {
+  const r = p.route;
+  if (
+    p.charge !== undefined &&
+    (p.building !== BATTERY || !count(p.charge) || p.charge > 540)
+  )
+    return false;
+  if (!optionalCount(p.lastTrade)) return false;
+  if (
+    p.order !== undefined &&
+    (p.building !== POST || !r || !count(p.order) || !markets[p.order - 1])
+  )
+    return false;
+  if (!r) return r === undefined && p.bin === undefined;
+  if (
+    !record(r) ||
+    (!storageSite(p.building) &&
+      ![6, 19, POST].includes(p.building) &&
+      !recipes[p.building]) ||
+    p.auto
+  )
+    return false;
+  if (
+    !count(r.target) ||
+    r.target < 1 ||
+    r.target > 24 ||
+    !count(r.reserve) ||
+    r.reserve > 24
+  )
+    return false;
+  if ([r.from, r.to].some((i) => i !== undefined && !tile(i))) return false;
+  if (r.key !== undefined && !validToken(r.key)) return false;
+  if (p.building === 19 && !r.key?.startsWith("stock.")) return false;
+  return (
+    p.bin === undefined ||
+    (record(p.bin) &&
+      Object.entries(p.bin).every(
+        ([k, n]) => validToken(k) && count(n) && n <= 120,
+      ))
+  );
+}
 function validValley(s) {
   const v = s.valley;
   if (
     !record(v) ||
+    !validTown(v.town) ||
     !bag(v.stock, products.length) ||
     !record(v.found) ||
     !record(v.workers) ||
@@ -264,6 +355,9 @@ function validValley(s) {
       !w ||
       ![
         w.home,
+        w.temporary,
+        w.breakAt,
+        w.lastBreak,
         w.zone,
         w.xp,
         w.pack,
@@ -275,6 +369,17 @@ function validValley(s) {
       ].every(optionalCount) ||
       (w.extraZones !== undefined &&
         (!Array.isArray(w.extraZones) || !w.extraZones.every(count))) ||
+      (w.freight !== undefined &&
+        (w.role !== 4 || !validShipment(w.freight))) ||
+      [w.energy, w.hunger, w.morale].some(
+        (n) => !optionalCount(n) || n > 100,
+      ) ||
+      (w.specialty !== undefined &&
+        !["swift", "craft", "porter"].includes(w.specialty)) ||
+      (w.timetable !== undefined &&
+        (!Array.isArray(w.timetable) ||
+          w.timetable.length !== 6 ||
+          !w.timetable.every((n) => count(n) && n <= 4))) ||
       (w.shift !== undefined && !["day", "night"].includes(w.shift)) ||
       !optionalCount(w.newPriority) ||
       w.newPriority > 2 ||
@@ -309,8 +414,13 @@ function validValley(s) {
     for (const job of w.queue) {
       if (
         !tile(job?.i) ||
+        (job.action === "Load" &&
+          (!validShipment(job.shipment) || job.shipment.from !== job.i)) ||
+        (job.action === "Break" &&
+          (!optionalCount(job.slot) || job.choice < 1 || job.choice > 3)) ||
         (!professions[workerType(key, w)].tasks.includes(job.action) &&
-          job.action !== "Home") ||
+          job.action !== "Home" &&
+          job.action !== "Break") ||
         !count(job.choice) ||
         !optionalCount(job.priority) ||
         job.priority > 2 ||
@@ -336,6 +446,7 @@ function validValley(s) {
   return true;
 }
 function validProject(p) {
+  if (!validRoute(p)) return false;
   if (
     p.ranch !== undefined &&
     (!shelter(p.building) ||
@@ -1020,10 +1131,13 @@ export function construct(s, i, id, rotated = false, now = gameNow()) {
   if (owned(s, i) && resource(s, i, now) >= 0) return blockedByObstacle(s, i);
   if (!canPlace(s, i, now) || i === s.mailbox)
     return "Choose open grass inside your fence";
+  if (id === 57 && !nearWater(i))
+    return "Place the river pump within two tiles of water";
   if (!count(id) || !canBuild(s, id)) return "Gather more materials first";
   const b = buildings[id];
   const kit = starterKit(s);
   const p = { building: id, rotated };
+  if ((id >= 45 && id <= 48) || id === 55) p.route = { target: 12, reserve: 0 };
   if (kit[id] > 0) {
     p.starter = true;
     kit[id]--;
@@ -1046,6 +1160,8 @@ export function canDismantle(s, i) {
     !p.until &&
     !p.queue?.length &&
     !p.listing &&
+    !p.bin &&
+    !p.order &&
     !p.feed &&
     (p.building !== COTTAGE ||
       !Object.values(s.valley.workers).some(
@@ -1072,7 +1188,7 @@ export function dismantle(s, i) {
 }
 export function runMill(s, i, now = gameNow()) {
   const p = s.plots[i];
-  if (p?.building !== 3 || p.until || p.queue?.length) return false;
+  if (p?.building !== 3 || p.route || p.until || p.queue?.length) return false;
   if (p.finish !== undefined) {
     if (p.finish > now) return false;
     s.coins += MILL_GOLD;

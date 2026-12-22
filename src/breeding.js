@@ -31,6 +31,7 @@ const duration = (s, i, j) =>
     minutes[s.animals[i].kind] *
       (s.animals[i].trait === 4 || s.animals[j].trait === 4 ? 0.8 : 1),
   );
+import { learned } from "./town.js";
 import { rule } from "./policy.js";
 export const spareWheat = (s, home, ignore) =>
   s.produce[1] -
@@ -147,7 +148,7 @@ export function breed(s, id, mate, now = gameNow(), job) {
   s.produce[1] -= wheat[pair.kind];
   a.nest = {
     mate,
-    due: now + duration(s, id, mate) * 60000,
+    due: now + duration(s, id, mate) * (learned(s, 5) ? 48000 : 60000),
     genes: offspring(s, id, mate),
   };
   return true;
@@ -169,7 +170,8 @@ export function welcome(s, id, now = gameNow()) {
     rare: genes?.rare ?? !!(s.level >= 8 && a.rare && other.rare),
   };
   delete a.nest;
-  a.restUntil = other.restUntil = now + maturity;
+  a.restUntil = other.restUntil =
+    now + (learned(s, 5) ? maturity * 0.8 : maturity);
   registerAnimal(s, baby);
   return true;
 }

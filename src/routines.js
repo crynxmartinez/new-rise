@@ -1,3 +1,5 @@
+import { haulPlan } from "./freight.js";
+import { duty, nextBreak } from "./workforce.js";
 import { rule, rankAt, offShift, hasEmergency } from "./policy.js";
 import { ranchTask, spareWheat, refillWheat } from "./breeding.js";
 import { yards } from "./pastures.js";
@@ -122,6 +124,7 @@ export function setHome(s, k, i, now = gameNow()) {
   delete w.legacy;
   delete w.pendingHome;
   w.home = i;
+  delete w.temporary;
   w.note = "Moved in";
   w.queue = w.queue.filter((j) => j.action !== "Home");
   delete w.checkAt;
@@ -304,6 +307,7 @@ function choose(s, w, z, herd, now, claims, minRank) {
           if (
             ready(p) &&
             p.building === 6 &&
+            !p.route &&
             rankAt(s, i) === tier &&
             contains(z, i) &&
             available(i, "Refill") &&
@@ -425,25 +429,38 @@ function criticalIn(s, z) {
   return hit;
 }
 export function planWork(s, k, w, herd, now, claims) {
+  const courier = workerType(k, w) === 4;
   const emergency =
     hasEmergency(s) && (w.on || w.zone === undefined) && !w.helpOff;
   const help = s.valley.assist && workerType(k, w) === 0 && !w.helpOff;
   if (
     (w.queue.length && !claims) ||
-    (!w.on && w.home === undefined && !help && !emergency) ||
+    (!w.on &&
+      w.home === undefined &&
+      !help &&
+      !emergency &&
+      !courier &&
+      !w.timetable) ||
     w.checkAt > now
   )
     return false;
   if (w.cargo && (!w.on || loadOf(w) >= capacityOf(w, s, now))) return false;
   const night = calendar(s, now).night;
   w.checkAt = now + 10000;
-  if (offShift(w, night)) {
+  const shift = duty(s, w, now);
+  if (courier && w.freight) {
+    w.queue.unshift(haulPlan(s, w, now, claims));
+    delete w.checkAt;
+    return true;
+  }
+  if (shift ? shift.kind === 4 : offShift(w, night)) {
     if (w.home === undefined || w.queue.length) {
       w.note = "Off shift";
       return false;
     }
     if (w.cargo) return false;
     if (atHome(w)) {
+      w.energy = 100;
       w.note = "Sleeping";
       return false;
     }
@@ -451,6 +468,28 @@ export function planWork(s, k, w, herd, now, claims) {
     return true;
   }
   if (w.note === "Sleeping" || w.note === "Home") w.note = "Ready";
+  if (!w.queue.length && !w.cargo) {
+    const rest = nextBreak(s, w, now, shift, claims);
+    if (rest) {
+      w.queue.push(rest);
+      delete w.checkAt;
+      return true;
+    }
+    if (shift?.kind) {
+      if (w.lastBreak === shift.slot) w.note = "On break";
+      return false;
+    }
+    if (courier) {
+      const haul = haulPlan(s, w, now, claims ?? claimsFor(s, now));
+      if (!haul) {
+        w.checkAt = now + 2000;
+        return false;
+      }
+      w.queue.push(haul);
+      delete w.checkAt;
+      return true;
+    }
+  }
   const primary = zoneFor(s, w);
   if (!w.on && primary) return false;
   const routes = w.on && primary ? [primary] : [];
@@ -519,7 +558,13 @@ export function completeWork(w, job, error, now) {
     deferTarget(w, job.i, w.retry);
     w.checkAt = now + 2500;
   }
-  if (error || job.action === "Home" || job.action === "Deliver") return;
+  if (
+    error ||
+    job.action === "Break" ||
+    job.action === "Home" ||
+    job.action === "Deliver"
+  )
+    return;
   w.xp = (w.xp || 0) + 1;
 }
 export function routineDue(w) {

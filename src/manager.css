@@ -192,3 +192,42 @@
     width: calc(100vw - 2 * var(--inset));
   }
 }
+
+#management #villageSwitch {
+  width: auto;
+  min-width: 65px;
+  font-size: 12px;
+  color: var(--gold);
+  margin-left: auto;
+  padding: 5px;
+}
+#management .villagePanel select {
+  max-width: 60%;
+}
+#management .villagePanel button {
+  flex-shrink: 0;
+}
+#management .villagePanel [role="status"] {
+  color: #ffdc82;
+  background: #264947;
+  padding: 9px;
+  border-radius: 6px;
+}
+#management .villagePanel meter {
+  width: 47%;
+}
+#management .villagePanel button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+#management .villagePanel article {
+  margin-bottom: 10px;
+}
+@media (max-width: 400px) {
+  #management header strong {
+    font-size: 16px;
+  }
+  #management .mgTabs {
+    flex-wrap: wrap;
+  }
+}

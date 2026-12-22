@@ -161,7 +161,12 @@ export function dispatchWork(s, crew, herd, now, routines, map, planWork) {
           head.action === "Deliver" ||
           head.auto ||
           head.done)) ||
-      (!w.on && !s.valley.assist && !urgent && w.home === undefined)
+      (!w.on &&
+        !s.valley.assist &&
+        !urgent &&
+        w.home === undefined &&
+        w.role !== 4 &&
+        !w.timetable)
     )
       continue;
     idle.push({ key, w, distance: distanceToZone(s, w) });

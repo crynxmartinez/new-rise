@@ -1,7 +1,8 @@
+import { sites, PUMP } from "./sites.js";
 import { trees } from "./orchard.js";
 import { gameNow } from "./clock.js";
 import { extra, rank, ready } from "./catalog.js";
-import { wild } from "./seasons.js";
+import { wild, waterAt } from "./seasons.js";
 import { tiles } from "./world.js";
 export const buildings = [
   {
@@ -75,6 +76,7 @@ export const buildings = [
     description,
   })),
 ];
+buildings.push(...sites);
 export const MILL_TIME = 30000;
 export const MILL_GOLD = 90;
 export const obstacles = [
@@ -145,6 +147,7 @@ export function resource(s, i, now = gameNow()) {
 }
 export function radius(p) {
   const id = p.building;
+  if (id === PUMP) return rank(p) + 2;
   if (id === 2 || id === 10 || id === 20) return rank(p) + 1;
   if (id === 8) return rank(p) + 3;
   if (id === 9) return 1;
@@ -163,6 +166,7 @@ const networks = new WeakMap();
 export function waterChanged(s, p) {
   if (radius(p) > 0) networks.delete(s.plots);
 }
+export const nearWater = (i) => [...area(i, 2)].some((j) => waterAt(j));
 function irrigation(s) {
   const { plots } = s;
   if (networks.has(plots)) return networks.get(plots);
@@ -180,6 +184,12 @@ function irrigation(s) {
   };
   plots.forEach((p, i) => {
     if (p?.building === 8 && ready(p)) connect(i, radius(p));
+  });
+  plots.forEach((p, i) => {
+    if (p?.building === PUMP && ready(p) && nearWater(i)) {
+      connect(i, radius(p));
+      for (const j of area(i, radius(p))) wet[j] = 1;
+    }
   });
   for (const i of channels) connect(i, 1);
   plots.forEach((p, i) => {

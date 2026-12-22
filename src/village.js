@@ -121,7 +121,12 @@ export function initVillage(s, now = gameNow()) {
     };
   }
   for (const w of Object.values(v.workers))
-    if (w.home === undefined && w.due === undefined && !w.leaving)
+    if (
+      w.home === undefined &&
+      w.due === undefined &&
+      !w.leaving &&
+      !w.temporary
+    )
       w.legacy = true;
   return v.village;
 }
@@ -162,7 +167,7 @@ export function validVillage(v) {
       ([k, w]) =>
         num(+k) &&
         workerNames[k] &&
-        (w?.role === undefined || (num(w.role) && w.role < 4)) &&
+        (w?.role === undefined || (num(w.role) && w.role < 5)) &&
         num(w?.xp) &&
         num(w.tools) &&
         w.tools <= 3 &&
@@ -368,6 +373,7 @@ function venuesFor(s) {
       stalls: new Set(),
       homes: new Set(),
       depots: new Set(),
+      town: new Set(),
     });
     s.plots.forEach((p, i) => {
       if (p) updateSpot(s, i, p);
@@ -380,6 +386,8 @@ export function updateSpot(s, i, p) {
   const venuesForFarm = venues.get(s);
   if (!venuesForFarm) return;
   const { rows, stalls, homes, feeders, work } = venuesForFarm;
+  if (p?.building >= 45) venuesForFarm.town.add(i);
+  else venuesForFarm.town.delete(i);
   if (p?.building === SEED_DEPOT) venuesForFarm.depots.add(i);
   else venuesForFarm.depots.delete(i);
   if (p?.building === 6) feeders.add(i);

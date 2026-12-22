@@ -52,7 +52,10 @@ function drawExtension(g, p, corner, t, now, staffed) {
     scaffold(g, t, p, now, staffed);
     return;
   }
-  const livestock = p.building === 4 || p.building === 5 || p.building >= 40;
+  const livestock =
+    p.building === 4 ||
+    p.building === 5 ||
+    (p.building >= 40 && p.building <= 44);
   if (corner) {
     // Loading platform with stacked bales or shipping crates.
     for (const [x, y, z] of [
@@ -125,11 +128,36 @@ function drawSurvey(g, state) {
   g.drawImage(canvas, 0, 0);
   g.restore();
 }
+import { power } from "./town.js";
 function drawRoutes(g, state) {
   g.save();
   const scale = Math.max(0.35, state.camera.z);
   g.lineWidth = 2.5 / scale;
+  const m = state.management,
+    s = state.game;
+  if (m.tab === "power" || m.tab === "freight") {
+    const links =
+      m.tab === "power"
+        ? power(s).links
+        : [
+            [s.plots[m.site]?.route?.from, m.site],
+            [m.site, s.plots[m.site]?.route?.to],
+          ];
+    for (const [from, to] of links) {
+      if (!cells[from] || !cells[to]) continue;
+      g.strokeStyle = m.tab === "power" ? "#ffdb57" : "#70fddd";
+      g.beginPath();
+      g.moveTo(cells[from].x, cells[from].y);
+      g.lineTo(cells[to].x, cells[to].y);
+      g.stroke();
+    }
+    if (m.tab === "power") {
+      g.restore();
+      return;
+    }
+  }
   for (const [k, w] of Object.entries(state.game.valley.workers)) {
+    if (m.tab === "freight" && w.role !== 4) continue;
     const actor = state.people[k],
       job = w.queue[0];
     if (!actor || !job) continue;

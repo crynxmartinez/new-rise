@@ -170,7 +170,16 @@ export function selectLayout(s, a, b, copy) {
       continue;
     if (!footprintIds(s, i).every((j) => inside.has(j)))
       return { error: "Include the whole building" };
-    if (p.until || p.queue?.length || p.finish || p.listing || p.feed)
+    if (
+      p.until ||
+      p.queue?.length ||
+      p.finish ||
+      p.listing ||
+      p.feed ||
+      p.bin ||
+      p.order ||
+      p.charge
+    )
       return { error: "Finish work and empty stations first" };
     if (copy && p.item !== undefined) continue;
     entries.push({
@@ -223,6 +232,9 @@ export function quote(s, steps, now = gameNow()) {
         p.until ||
         p.queue?.length ||
         p.finish ||
+        p.bin ||
+        p.order ||
+        p.charge ||
         p.listing ||
         p.feed ||
         p.id !== undefined

@@ -235,7 +235,7 @@ export function drawBuilding(g, state, p, i, t, now) {
     id === 27 && Object.values(game.valley.workers).some((w) => w.home === i);
   const running =
     id === 10 ? supplied(game, i) : p.finish > now || !!p.queue?.length;
-  const live = id === 3 || [7, 9, 13, 17, 24, 26].includes(id) || running;
+  const live = id === 3 || [7, 9, 13, 17, 24, 26, 52].includes(id) || running;
   const render = (ctx) => {
     if (id === FENCE) rails(ctx, p.rotated, neighbors, p.gate);
     else if (id >= 6)
