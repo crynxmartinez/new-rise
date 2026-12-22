@@ -1,0 +1,194 @@
+#manager {
+  top: calc(var(--inset) + 274px);
+  left: var(--inset);
+  padding: 11px 17px;
+  font: bold 16px Georgia;
+  gap: 9px;
+}
+#manager svg {
+  color: var(--gold);
+}
+#management {
+  top: var(--inset);
+  left: var(--inset);
+  width: min(355px, calc(100vw - 2 * var(--inset)));
+  max-height: calc(100dvh - 148px);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  z-index: 8;
+  font-size: 14px;
+  line-height: 1.38;
+}
+#management[hidden],
+.managing :is(#home, #animals, #crew, #manager, #quests, aside, #barn, #mode) {
+  display: none;
+}
+#management header,
+.mgRow,
+#management label,
+.mgTabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#management header strong {
+  font: bold 22px Georgia;
+}
+#management header button {
+  font: 24px Georgia;
+  border-radius: 50%;
+  width: 33px;
+  padding: 0;
+}
+#management button,
+#management select,
+#management input[type="number"] {
+  font: 600 13px system-ui;
+  min-height: 34px;
+  color: var(--ivory);
+  padding: 6px 9px;
+  background: #28504d;
+  border: 1px solid #9f8b59;
+  border-radius: 6px;
+}
+#management button:hover {
+  background: #426862;
+}
+#management button.chosen {
+  background: linear-gradient(#986a2b, #704921);
+  border-color: #ffcf71;
+  color: white;
+}
+#management .mgTabs {
+  background: #0c2326;
+  border-radius: 7px;
+  padding: 4px;
+  gap: 1px;
+  margin: 12px 0 6px;
+}
+#management .mgTabs button {
+  border-color: transparent;
+  padding: 5px;
+  flex: 1;
+  font-size: 12px;
+}
+#management .mgTabs button:not(.chosen) {
+  background: none;
+}
+#management .mgTabs button:hover {
+  border-color: #daad64;
+}
+#management .mgBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #bb944d transparent;
+  scrollbar-width: thin;
+  padding: 0 5px 4px 1px;
+}
+#management .mgRow,
+#management label {
+  min-height: 38px;
+  padding: 5px 0;
+}
+#management label {
+  cursor: pointer;
+}
+#management .mgRow b {
+  margin-left: auto;
+  color: var(--gold);
+}
+#management i {
+  display: inline-block;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #ffffff66;
+  border-radius: 4px;
+}
+#management article {
+  padding: 8px 0;
+  border-top: 1px solid #fff3d231;
+  margin-top: 7px;
+}
+#management p {
+  margin: 7px 0 10px;
+  color: #e0d6bb;
+  font-size: 13px;
+}
+#management h3 {
+  color: var(--gold);
+  font: bold 17px Georgia;
+  margin: 14px 0 5px;
+}
+#management select {
+  max-width: 68%;
+  min-width: 0;
+  flex: 1;
+}
+#management input[type="number"] {
+  width: 96px;
+}
+#management input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  accent-color: #ffd17a;
+}
+#management .mgBrush {
+  width: 100%;
+  justify-content: flex-start;
+  margin: 5px 0;
+  gap: 12px;
+  min-height: 38px;
+}
+#management .pass {
+  color: #adedae;
+}
+#management .warn {
+  color: #ffda8c;
+}
+#management .fail {
+  color: #ffb197;
+}
+@media (max-width: 770px) {
+  #manager {
+    top: 386px;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+  .managing #journal {
+    display: none;
+  }
+}
+@media (max-width: 635px) {
+  #manager {
+    top: 329px;
+  }
+  .managing :is(#social, #mail, #resources, #trader, #zoom) {
+    display: none;
+  }
+  #management {
+    max-height: 44dvh;
+    padding: 11px;
+  }
+}
+@media (max-height: 510px) {
+  #manager {
+    top: 54px;
+    left: calc(var(--inset) + 110px);
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  #management {
+    max-height: calc(100dvh - 105px);
+    width: min(322px, 48vw);
+    padding: 9px;
+  }
+}
+@media (max-height: 510px) and (max-width: 540px) {
+  #management {
+    max-height: 52dvh;
+    width: calc(100vw - 2 * var(--inset));
+  }
+}

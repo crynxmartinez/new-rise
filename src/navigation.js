@@ -89,7 +89,7 @@ export function workerPath(
 ) {
   if (distance(start, job.i) <= range) return [];
   if (!canReach(map, start, job.i, range)) return null;
-  if (job.action === "Deliver" && job.i === entrance) {
+  if (!job.roads && job.action === "Deliver" && job.i === entrance) {
     const path = deliveryPath(map?.next, start, entrance, SIZE);
     if (path) return path;
   }

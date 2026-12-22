@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>New Rise • Homestead</title>
     <link rel="stylesheet" href="./src/map.css" />
+    <link rel="stylesheet" href="./src/manager.css" />
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -56,6 +57,38 @@
       <button id="quests" class="plate" title="Farm quests (Q or O)">
         Quests <span id="questCount"></span>
       </button>
+      <button
+        class="plate"
+        id="manager"
+        aria-controls="management"
+        aria-expanded="false"
+        title="Farm management (M)"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-linejoin="round"
+          stroke-width="2"
+        >
+          <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
+        >Manage
+      </button>
+      <section
+        class="plate"
+        id="management"
+        aria-label="Farm management"
+        hidden
+      >
+        <header>
+          <strong>Farm management</strong
+          ><button aria-label="Close management" data-manage="close">×</button>
+        </header>
+        <div class="mgTabs"></div>
+        <div class="mgBody"></div>
+      </section>
       <aside class="plate">
         <canvas
           id="mini"

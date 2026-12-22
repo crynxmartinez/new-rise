@@ -1,5 +1,6 @@
 import { unload } from "./orchard.js";
 import { canPlace, center, estate, index, SIZE } from "./farm.js";
+import { offShift } from "./policy.js";
 import { walkable, findPath, distance, roadEntrance } from "./navigation.js";
 import { workerInView } from "./view.js";
 import { workerNames, ready, workerType } from "./catalog.js";
@@ -460,7 +461,12 @@ export function socialStep(state, now, dt, budget, notify) {
       }
       continue;
     }
-    if (w.home === w.cell && !state.sky.night && !a.cross && !a.trip) {
+    if (
+      w.home === w.cell &&
+      !offShift(w, state.sky.night) &&
+      !a.cross &&
+      !a.trip
+    ) {
       const door = [w.cell + SIZE, w.cell + 1, w.cell - 1, w.cell - SIZE].find(
         (i) => distance(i, w.cell) === 1 && walkable(s, i, now),
       );
@@ -471,7 +477,7 @@ export function socialStep(state, now, dt, budget, notify) {
       a.rest = now + 15000 + Math.random() * 15000;
       a.anchor = w.cell;
     }
-    if (state.sky.night) {
+    if (offShift(w, state.sky.night) || (!w.shift && state.sky.night)) {
       if (w.home !== undefined) continue;
       if (a.trip?.kind !== "camp" && a.activity !== "Camping") {
         const goal = state.camp ?? nearestOpen(s, index(48, 52), now);

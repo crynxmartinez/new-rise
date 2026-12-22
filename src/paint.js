@@ -93,13 +93,82 @@ function plot(x, y, size) {
   ];
 }
 const surface = plot(0, 0, tiles);
+// A single low-resolution tile mask is projected onto the same ground plane.
+function drawSurvey(g, state) {
+  const m = state.management,
+    view = m.view;
+  if (!view?.marks.size) return;
+  const canvas = (m.canvas ??= document.createElement("canvas"));
+  if (m.drawn !== view) {
+    canvas.width = canvas.height = tiles;
+    const ctx = canvas.getContext("2d");
+    for (const [i, n] of view.marks) {
+      ctx.fillStyle = view.palette[n];
+      ctx.fillRect(i % tiles, Math.floor(i / tiles), 1, 1);
+    }
+    m.drawn = view;
+  }
+  const origin = ground(0, 0),
+    a = ground(1, 0),
+    b = ground(0, 1);
+  g.save();
+  g.transform(
+    a.x - origin.x,
+    a.y - origin.y,
+    b.x - origin.x,
+    b.y - origin.y,
+    origin.x,
+    origin.y,
+  );
+  g.imageSmoothingEnabled = false;
+  g.globalAlpha = m.layer === "access" ? 0.45 : 0.68;
+  g.drawImage(canvas, 0, 0);
+  g.restore();
+}
+function drawRoutes(g, state) {
+  g.save();
+  const scale = Math.max(0.35, state.camera.z);
+  g.lineWidth = 2.5 / scale;
+  for (const [k, w] of Object.entries(state.game.valley.workers)) {
+    const actor = state.people[k],
+      job = w.queue[0];
+    if (!actor || !job) continue;
+    g.beginPath();
+    g.moveTo(actor.x, actor.y);
+    const path = actor.path;
+    if (actor.job === job && path?.length) {
+      for (let n = path.length - 1; n >= 0; n--) {
+        const p = cells[path[n]];
+        g.lineTo(p.x, p.y);
+      }
+    }
+    const dest = cells[job.i];
+    g.lineTo(dest.x, dest.y);
+    g.setLineDash([7 / scale, 4 / scale]);
+    g.strokeStyle = job.blocked ? "#ff563b" : "#fff8cb";
+    g.stroke();
+    g.fillStyle = g.strokeStyle;
+    g.beginPath();
+    g.arc(dest.x, dest.y, 5 / scale, 0, 2 * Math.PI);
+    g.fill();
+  }
+  g.restore();
+}
 function zoneOverlays(g, state, labels = false) {
   if (state.review) return;
   const regions = [];
   // Zone visibility belongs to the current screen, even for older saves.
-  if (state.managingZones || state.tool === "zone") {
+  if (
+    state.managingZones ||
+    state.tool === "zone" ||
+    state.management?.layer === "zones"
+  ) {
     const v = state.game.valley;
-    const selected = state.managingZones ? state.zoneId : null;
+    const selected = state.managingZones
+      ? state.zoneId
+      : state.management?.tab === "areas"
+        ? state.management.selected
+        : null;
     for (const zone of v.zones || []) {
       if (selected == null || zone.id === selected) regions.push(zone);
     }
@@ -109,7 +178,11 @@ function zoneOverlays(g, state, labels = false) {
   for (const z of regions) {
     if (z.a < 0 || z.b < 0) continue;
     const { left, top, right, bottom } = bounds(z.a, z.b),
-      color = z.demolish ? "#dc4535" : zones[z.kind][1];
+      color = z.demolish
+        ? "#dc4535"
+        : state.tool === "priority" && state.management
+          ? state.management.view.palette[state.management.rank]
+          : zones[z.kind][1];
     const corner = ground(left, top);
     if (!labels) {
       polygon(
@@ -639,6 +712,7 @@ export function paint(g, state, time) {
   if (state.tool === "draft" && state.draft)
     for (const p of state.draft)
       footprint(g, { ...cells[p.i], size: 1 }, "#2688b8b0", "#b6f7ff");
+  if (state.management) drawSurvey(g, state);
   zoneOverlays(g, state);
   const cell = cells[hover];
   if (cell && reserved(hover)) footprint(g, barn, "#ffe99280", "#fff5ab");
@@ -810,9 +884,10 @@ export function paint(g, state, time) {
   }
   ambience(g, state, t, now);
   zoneOverlays(g, state, true);
+  if (state.management?.layer === "workers") drawRoutes(g, state);
   if (!state.review) {
     workerMarkers(g, state, now);
-    drawOrders(g, state, visible);
+    if (!state.management) drawOrders(g, state, visible);
   }
   visitors(g, state, now, t);
   for (const [key, finish] of Object.entries(game.clearing ?? {})) {

@@ -45,3 +45,15 @@ Ten farmers shared a 100 × 100 field for 2,400 updates of 50 ms each. The fence
 | Total time in worker updates, ms | 220 | 238 | 1139 | 230 |
 
 The separate 7,368-order test ran 1,900 updates. All ten workers walked concurrently and finished their first jobs, and the visitor reached the farm in both versions. All workers started within 24 updates in both runs. The 99th percentile rose from 0.6 to 1.0 ms and the peak fell from 11.8 to 10.2 ms. These are simulation timings. They do not predict frame rates or long-session performance on other computers.
+
+## Farm management
+
+Press **M** or click **Manage** beneath Quests. You can still scroll to zoom and drag to pan. Hold **Shift** to pan while drawing. Press **Escape** to leave. The panel and its overlays start closed on reload.
+
+- **Map** shows worker destinations and paths, irrigation, crop readiness, access to the barn, animal yards, production, markets, construction, foot traffic, zones and priorities. Hover or tap a tile to inspect it. Foot traffic counts worker visits while the panel is open. It resets on exit.
+- **Zones** unlock at barn level 4. Draw or select an area to see requirements, staffing and shortcuts. A circle marks a recommendation. Existing fields, gardens, woodlots, quarries, pastures and orchards keep their routines. Dairy and poultry zones target cows and chickens in enclosed homes. Production, market, residential and delivery districts report on facilities. Their buildings retain their own automation.
+- **Team** shows current tasks, targets, cargo, waiting reasons and retry times. Use **Find** to follow a worker. Deploying a worker to a different primary zone replaces their previous zone schedule. Choose **Tasks & queue** for the existing schedule controls. A day shift runs from 05:30 to 19:30 in farm time. Night shifts cover the other hours. Automatic preserves the existing sleep behavior. Direct orders take precedence.
+- **Priority** paints persistent work rules inside your farm boundary. Draw inside a compatible work zone. Critical can borrow available qualified workers from other areas. High comes before normal work, low comes last, and suspended excludes tiles from routine work. Normal clears a mark. Direct orders, paid work, active tool strokes and deliveries stay protected. Use **Undo paint** or **Ctrl+Z** to undo the last paint operation in the current management session.
+- **Rules** controls plowing and planting, watering order, seed and wheat reserves, rancher feeding and planned breeding, feed stations, farmer help, road preference and the gold reserve. Each field can override planting. A higher local wheat reserve still applies. Breeding needs a target at the animal home.
+
+Run `node tests/manager.mjs` with the preview test URL set as above for the Opera GX management checks. The test uses an isolated browser profile and the tour farm. The dispatch benchmark also exercises a 100 × 100 priority grid with nested low, high, critical and suspended areas. Its first measured run completed 274 harvests and 270 deliveries with zero failed attempts or duplicate harvests. No worker selected work in the suspended area.

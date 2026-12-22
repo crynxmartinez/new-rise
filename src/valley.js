@@ -1,3 +1,4 @@
+import { rule, offShift } from "./policy.js";
 import { performRanch, spareWheat, refillWheat } from "./breeding.js";
 import { claimChapter } from "./quests.js";
 import { orderJobs } from "./jobs.js";
@@ -574,6 +575,12 @@ function perform(s, w, job, now) {
       return { error: "Crop gone" };
     const crop = s.plots[i]?.id,
       before = s.produce[crop];
+    if (
+      job.auto &&
+      action === "Plant" &&
+      s.seeds[choice] <= rule(s, "seedFloor")
+    )
+      return { error: "Seed reserve" };
     const error = tend(s, i, action.toLowerCase(), choice, now);
     if (!error && action === "Harvest") {
       w.cargo ??= s.produce.map(() => 0);
@@ -704,7 +711,9 @@ export function stepWorkers(
       changed = true;
     if (
       w.note === "Sleeping" &&
-      (w.cell !== w.home || w.queue.length || (view?.sky && !view.sky.night))
+      (w.cell !== w.home ||
+        w.queue.length ||
+        (view?.sky && !offShift(w, view.sky.night)))
     ) {
       if (w.cell !== w.home) w.note = "Ready";
       delete w.checkAt;
@@ -839,6 +848,8 @@ export function stepWorkers(
     }
     if (!a.path?.length && distance(w.cell, job.i) > range) {
       delete job.actAt;
+      if (rule(s, "roads")) job.roads = true;
+      else delete job.roads;
       a.path = workerPath(map, entrance, a, s, w.cell, job, range, now, budget);
       if (a.path === undefined) {
         w.note = "Finding route";

@@ -31,10 +31,11 @@ const duration = (s, i, j) =>
     minutes[s.animals[i].kind] *
       (s.animals[i].trait === 4 || s.animals[j].trait === 4 ? 0.8 : 1),
   );
+import { rule } from "./policy.js";
 export const spareWheat = (s, home, ignore) =>
   s.produce[1] -
   held(s, "produce", 1) -
-  (s.plots[home]?.ranch?.reserve || 0) -
+  Math.max(s.plots[home]?.ranch?.reserve || 0, rule(s, "wheatFloor")) -
   Object.values(s.valley.workers).reduce((qty, w) => {
     const j = w.queue[0];
     return (
@@ -47,8 +48,8 @@ export const spareWheat = (s, home, ignore) =>
 
 // Refill stations serve multiple homes. Keep the largest requested barn reserve.
 export function refillWheat(s) {
-  const available = spareWheat(s);
-  if (available <= 0) return false;
+  const available = spareWheat(s) + rule(s, "wheatFloor");
+  if (available <= rule(s, "wheatFloor")) return false;
   for (const home of yards(s).homes.keys()) {
     if ((s.plots[home].ranch?.reserve || 0) >= available) return false;
   }

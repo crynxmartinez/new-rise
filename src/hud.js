@@ -556,7 +556,7 @@ export function hud(state, commit) {
     $("mail").classList.toggle("ready", !!state.ready);
     const mode = $("mode");
     desk.refreshTools();
-    mode.hidden = !state.tool;
+    mode.hidden = !state.tool || !!state.management;
     $("demolitionTools").hidden = state.tool !== "demolish";
     $("soilTools").hidden = !["plow", "plant", "unplow"].includes(state.tool);
     $("unplow").hidden = state.tool === "plant";
@@ -630,6 +630,8 @@ export function hud(state, commit) {
     icon(document.querySelector("#home canvas"), s.level);
   }
   function tool(name) {
+    if (state.management && !["survey", "priority", "zone"].includes(name))
+      state.closeManager();
     if (name !== "carry") delete state.carry;
     if (name !== "construct") delete state.assignTo;
     if (name !== "edit") state.moving = null;
@@ -718,6 +720,7 @@ export function hud(state, commit) {
       .classList.add("chosen");
   }
   function open(view, initialTab) {
+    if (state.management) state.closeManager();
     clearTimeout(millTimer);
     if (view !== "review" && state.review) review.clear();
     const zoneKey = view === "zones" ? String(state.zoneId ?? "") : "";

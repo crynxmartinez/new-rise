@@ -1,3 +1,4 @@
+import { validPolicy } from "./policy.js";
 import { routesChanged } from "./routes.js";
 import { validFootprint, clearWings } from "./expansion.js";
 import { trees, treeFor, fieldCrops, pickFruit } from "./orchard.js";
@@ -160,6 +161,7 @@ function validDesk(v) {
         v.quest.done.every(
           (k) => typeof k === "string" && /^[a-z0-9]{1,20}$/.test(k),
         ))) &&
+    validPolicy(v) &&
     optionalCount(v.goldFloor) &&
     (v.seedRounds === undefined ||
       (count(v.seedRounds) && v.seedRounds <= 3)) &&
@@ -247,7 +249,8 @@ function validValley(s) {
         (z) =>
           count(z?.id) &&
           count(z.kind) &&
-          z.kind < 7 &&
+          z.kind < 13 &&
+          (z.plant === undefined || typeof z.plant === "boolean") &&
           z.kind !== 4 &&
           tile(z.a) &&
           tile(z.b) &&
@@ -272,6 +275,7 @@ function validValley(s) {
       ].every(optionalCount) ||
       (w.extraZones !== undefined &&
         (!Array.isArray(w.extraZones) || !w.extraZones.every(count))) ||
+      (w.shift !== undefined && !["day", "night"].includes(w.shift)) ||
       !optionalCount(w.newPriority) ||
       w.newPriority > 2 ||
       w.pack > 3 ||

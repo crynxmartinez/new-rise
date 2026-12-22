@@ -35,6 +35,12 @@ const images = [
   "building11",
   "building15",
   "seeds0",
+  "pet1",
+  "pet0",
+  "building11",
+  "building19",
+  "building27",
+  "mail",
 ];
 const group = (html) => '<div class="choices">' + html + "</div>";
 const names = (s, z) =>
@@ -131,7 +137,7 @@ export function zonePage(state, b, row) {
           row(
             images[kind],
             name,
-            professions[k].name + " · " + desc,
+            (professions[k]?.name ?? "District") + " · " + desc,
             b("Draw", "draw:" + kind, s.level < (kind === 5 ? 5 : 4), true),
           ),
         )
@@ -155,7 +161,8 @@ export function zonePage(state, b, row) {
         "</strong></div><p>" +
         zones[z.kind][3] +
         "</p>";
-    if (!field)
+    html += group(b("Inspect requirements", "inspectRequirements"));
+    if (k !== null && !field)
       html += "<h2>Assign a " + professions[k].name.toLowerCase() + "</h2>";
     const type = professions[k],
       home = vacant(s)[0];
@@ -183,7 +190,7 @@ export function zonePage(state, b, row) {
             .join(""),
         );
     }
-    if (candidate(s, k, home) !== undefined)
+    if (k !== null && candidate(s, k, home) !== undefined)
       html += row(
         "worker" + k,
         "Hire a " + type.name.toLowerCase(),
@@ -356,6 +363,9 @@ export function manageAction(
     open(view);
   };
   switch (cmd) {
+    case "inspectRequirements":
+      if (z) state.inspectRequirements(z.id);
+      break;
     case "zones":
       state.zoneId = null;
       open("zones");

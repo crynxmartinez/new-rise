@@ -1,3 +1,4 @@
+import { hasEmergency } from "./policy.js";
 import { jobTiles, reservations, promoteReady } from "./jobs.js";
 import { routeRevision } from "./routes.js";
 import { obstacles, resource } from "./land.js";
@@ -104,6 +105,14 @@ export function deferTarget(w, i, until) {
   if (targets.size >= 32) targets.delete(targets.keys().next().value);
   targets.set(i, until);
 }
+export function retryNow(w) {
+  cooldowns.delete(w);
+  delete w.blocked;
+  delete w.checkAt;
+  delete w.retry;
+  const job = w.queue[0];
+  if (job?.wait && !job.done) delete job.wait;
+}
 export function retryPending(w, i, now) {
   return (w.blocked === i && w.retry > now) || cooldowns.get(w)?.get(i) > now;
 }
@@ -120,6 +129,7 @@ export function dispatchWork(s, crew, herd, now, routines, map, planWork) {
   if (s.valley.paused) return new Map();
   if (!prior || changed)
     topology.set(s, { revision, mailbox: s.mailbox, level: s.level });
+  const urgent = hasEmergency(s);
   const idle = [],
     assigned = new Map();
   const canStart = (j) =>
@@ -151,7 +161,7 @@ export function dispatchWork(s, crew, herd, now, routines, map, planWork) {
           head.action === "Deliver" ||
           head.auto ||
           head.done)) ||
-      (!w.on && !s.valley.assist && w.home === undefined)
+      (!w.on && !s.valley.assist && !urgent && w.home === undefined)
     )
       continue;
     idle.push({ key, w, distance: distanceToZone(s, w) });
@@ -165,7 +175,7 @@ export function dispatchWork(s, crew, herd, now, routines, map, planWork) {
   );
   // Home and sleep checks need no indexes of other workers’ orders.
   const claims =
-    s.valley.assist || idle.some(({ w }) => w.on)
+    urgent || s.valley.assist || idle.some(({ w }) => w.on)
       ? claimsFor(s, now, map)
       : undefined;
   for (const { key, w } of idle) {

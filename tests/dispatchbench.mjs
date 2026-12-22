@@ -9,7 +9,7 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage();
   await p.goto(new URL("/src/valley.js", url).href);
-  for (const sealed of [false, true]) {
+  for (const sealed of [false, true, "painted"]) {
     const result = await p.evaluate(async (sealed) => {
       const { fresh, canPlace, valid } = await import("/src/farm.js");
       const { prepareRoutes } = await import("/src/navigation.js");
@@ -27,7 +27,18 @@ try {
           game.plots[i] = { id: 0, planted: start - 100000 };
       }
       // The closest harvests are isolated. All other crops can be reached.
-      if (sealed)
+      if (sealed === "painted") {
+        const { paintPriority } = await import("/src/policy.js");
+        const { owned } = await import("/src/farm.js");
+        for (const [a, b, n] of [
+          [0, 9999, 1],
+          [2020, 8080, 3],
+          [4242, 5858, 4],
+          [0, 999, 0],
+        ])
+          paintPriority(game, a, b, n, owned);
+      }
+      if (sealed === true)
         for (let x = 42; x <= 57; x++)
           for (let y = 52; y <= 56; y++) {
             if (x === 42 || x === 57 || y === 52 || y === 56)
@@ -48,6 +59,8 @@ try {
         assigned = new Set(),
         picked = new Set();
       const finish = (k, j, error) => {
+        if (sealed === "painted" && game.valley.priorities[j.i] === 0)
+          throw Error("Worker entered a suspended job");
         if (error) failures++;
         else if (j.action === "Harvest") {
           if (picked.has(j.i)) duplicate++;

@@ -12,6 +12,7 @@ import { initVillage, neighbors, restoreGarden } from "./village.js";
 import { graphicsMonitor, framePacer, activeFrameLimit } from "./view.js";
 import { cacheBytes } from "./sprites.js";
 import { workBox, boxLabel, submitBox } from "./workbox.js";
+import { farmManager } from "./manager.js";
 import { createZone } from "./routines.js";
 import { browserMode } from "./browserstore.js";
 import { farmTransfer } from "./transfer.js";
@@ -215,6 +216,7 @@ window.addEventListener(
   { once: true },
 );
 const ui = hud(state, commit);
+const manager = farmManager(state, ui, commit);
 state.notice = (message) => {
   if (!state.background && !modal.open) ui.say(message);
 };
@@ -758,7 +760,9 @@ canvas.onpointerdown = (e) => {
     customBox ||
     harvestArea ||
     (!e.shiftKey &&
-      ["zone", "work", "protect", "regrow", "demolish"].includes(state.tool));
+      ["zone", "priority", "work", "protect", "regrow", "demolish"].includes(
+        state.tool,
+      ));
   if (marking || stroke || movingMail || fenceStart !== null)
     target = { ...state.camera };
   drag = {
@@ -783,7 +787,9 @@ function moveDrag(e) {
   drag.moved = true;
   if (drag.work) {
     if (
-      ["zone", "protect", "regrow", "demolish"].includes(state.tool) ||
+      ["zone", "priority", "protect", "regrow", "demolish"].includes(
+        state.tool,
+      ) ||
       drag.work.harvestArea ||
       drag.work.customBox
     ) {
@@ -796,6 +802,7 @@ function moveDrag(e) {
             ? 3
             : drag.work.harvestArea ||
                 drag.work.customBox ||
+                state.tool === "priority" ||
                 state.tool === "protect"
               ? 6
               : state.zoneKind,
@@ -917,6 +924,12 @@ canvas.onpointerup = (e) => {
       finishDrag();
       return ui.boxAction(a, b);
     }
+    if (state.tool === "priority") {
+      const a = drag.work.start,
+        b = pick(e.clientX, e.clientY);
+      finishDrag();
+      return manager.paint(a, b);
+    }
     if (state.tool === "demolish") {
       const plan = demolitionPlan(
         game,
@@ -977,6 +990,7 @@ canvas.onpointerup = (e) => {
       if (!z) return ui.say("Draw inside the farm boundary");
       state.zoneId = z.id;
       commit();
+      if (state.management) return manager.drawn(z);
       ui.tool("");
       ui.open("zones");
       return;
@@ -1025,6 +1039,11 @@ canvas.onpointerup = (e) => {
   const capturedAnimal = drag.animal;
   const buildingOnly = drag.buildingOnly;
   finishDrag();
+  if (tap && state.management) {
+    const i = pick(e.clientX, e.clientY);
+    if (i >= 0) manager.inspect(i);
+    return;
+  }
   if (tap && buildingOnly) return act(pick(e.clientX, e.clientY, true));
   if (tap && capturedAnimal <= -10) {
     const id = -10 - capturedAnimal;
@@ -1160,6 +1179,23 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   const key = e.key.toLowerCase();
+  if (state.management && key === "escape" && !drag) {
+    manager.close();
+    return;
+  }
+  if (state.management && e.target.matches?.("select,input")) return;
+  if (
+    !modal.open &&
+    !drag &&
+    !e.repeat &&
+    key === "m" &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey
+  ) {
+    manager.open();
+    return;
+  }
   if (!modal.open && !drag && !e.repeat) {
     if (key === "h" && !e.ctrlKey && !e.metaKey && !e.altKey) {
       document.body.classList.toggle("hiddenHud");
@@ -1202,6 +1238,11 @@ window.addEventListener("keydown", (e) => {
     ["z", "y"].includes(key)
   ) {
     e.preventDefault();
+    if (state.management) {
+      if (!e.repeat && key === "z" && !e.shiftKey)
+        document.querySelector('#management [data-manage="undo"]')?.click();
+      return;
+    }
     if (!e.repeat) ui.undo(key === "y" || e.shiftKey);
     return;
   }
@@ -1458,6 +1499,7 @@ function loop(time) {
     nextDesk = 0;
   }
   simulate(now, dt);
+  if (state.management) manager.tick(now);
   backgroundAt = now;
   ui.tickAnimals(now);
   if (keys.size || drag?.moved) delete state.follow;
@@ -1496,21 +1538,23 @@ function loop(time) {
   if (state.plan && pointer) tip.hidden = false;
   if (!tip.hidden) {
     const label =
-      state.tool === "carry"
-        ? dropError(
-            game,
-            state.herd,
-            state.carry,
-            state.hover,
-            state.stopRow,
-            now,
-          ) || "Click to put down"
-        : state.plan
-          ? state.plan.error ||
-            state.plan.rails +
-              " panels · " +
-              (state.plan.cost ? state.plan.cost + " timber" : "Starter kit")
-          : details(state.hover);
+      state.management && state.hover >= 0
+        ? manager.description(state.hover)
+        : state.tool === "carry"
+          ? dropError(
+              game,
+              state.herd,
+              state.carry,
+              state.hover,
+              state.stopRow,
+              now,
+            ) || "Click to put down"
+          : state.plan
+            ? state.plan.error ||
+              state.plan.rails +
+                " panels · " +
+                (state.plan.cost ? state.plan.cost + " timber" : "Starter kit")
+            : details(state.hover);
     if (tip.textContent !== label) tip.textContent = label;
     tip.style.left = Math.max(4, Math.min(w - 280, pointer.x + 16)) + "px";
     tip.style.top = Math.max(4, pointer.y - 52) + "px";

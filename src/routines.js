@@ -1,3 +1,4 @@
+import { rule, rankAt, offShift, hasEmergency } from "./policy.js";
 import { ranchTask, spareWheat, refillWheat } from "./breeding.js";
 import { yards } from "./pastures.js";
 import { fruitReady } from "./orchard.js";
@@ -28,6 +29,27 @@ export const zones = [
     "Barn 5 · Water trees, pick fruit and deliver it to the barn.",
   ],
   ["Vegetable garden", "#548b23", 0, "Grow and replant the crop you select."],
+  ["Dairy farm", "#397e96", 3, "Care for cows assigned to an enclosed pen."],
+  [
+    "Poultry farm",
+    "#ac7424",
+    3,
+    "Care for chickens assigned to an enclosed coop.",
+  ],
+  [
+    "Production district",
+    "#986449",
+    null,
+    "Check workshop activity and road access.",
+  ],
+  ["Market district", "#bb5950", null, "Check stalls, stock and road access."],
+  [
+    "Residential area",
+    "#715aab",
+    null,
+    "Check homes, amenities and road access.",
+  ],
+  ["Delivery area", "#526678", null, "Check the mailbox and road access."],
 ];
 export const label = (z) => zones[z.kind][0] + " " + z.id;
 export const zoneFor = (s, w) => s.valley.zones?.find((z) => z.id === w.zone);
@@ -155,19 +177,21 @@ function zoneTasks(s, z, now) {
     board.until <= now ||
     board.a !== z.a ||
     board.b !== z.b ||
+    board.grid !== s.valley.priorities ||
     board.kind !== z.kind
   ) {
     const { left, right, top, bottom } = bounds(z.a, z.b);
     board = {
       a: z.a,
       b: z.b,
+      grid: s.valley.priorities,
       kind: z.kind,
       left,
       top,
       width: right - left + 1,
       total: (bottom - top + 1) * (right - left + 1),
       cursor: 0,
-      tasks: new Map(),
+      tasks: [],
     };
     boards.set(z, board);
   }
@@ -178,14 +202,17 @@ function zoneTasks(s, z, now) {
         (board.top + Math.floor(board.cursor / board.width)) * 100 +
         board.left +
         (board.cursor % board.width);
+      const rank = board.grid?.[i] ?? 2;
+      if (!rank) continue;
       const action = taskAt(s, z, i, now);
       if (!action) continue;
-      if (!board.tasks.has(action)) board.tasks.set(action, []);
-      const rows = board.tasks.get(action);
+      const bucket = (board.tasks[rank] ??= new Map());
+      if (!bucket.has(action)) bucket.set(action, []);
+      const rows = bucket.get(action);
       (rows[Math.floor(i / SIZE)] ??= []).push(i);
     }
     if (board.cursor < board.total) return;
-    board.until = now + 500;
+    board.until = now + (s.valley.priorities ? 2500 : 500);
   }
   return board.tasks;
 }
@@ -196,7 +223,8 @@ function checking(w, now) {
   w.note = "Checking zone";
   return scanning;
 }
-function choose(s, w, z, herd, now, claims) {
+function choose(s, w, z, herd, now, claims, minRank) {
+  let tier = 4;
   let unreachable = false;
   function available(i, action) {
     if (retryPending(w, i, now) || !claims.available(i)) return false;
@@ -205,59 +233,84 @@ function choose(s, w, z, herd, now, claims) {
     return false;
   }
   const job = (action, i, choice = 0) => ({ action, i, choice, auto: true });
-  if (z.kind === 3) {
-    let blocker = "";
-    for (const home of yards(s).homes.keys()) {
-      if (
-        !contains(z, home) ||
-        !s.plots[home]?.ranch?.target ||
-        !available(home, "Breed")
-      )
-        continue;
-      const plan = ranchTask(s, home, now);
-      if (
-        plan.action &&
-        claims.animalFree(plan.choice) &&
-        (plan.mate === undefined || claims.animalFree(plan.mate))
-      )
-        return { ...plan, i: home, auto: true };
-      blocker ||= plan.reason;
+  if (zones[z.kind][2] === 3) {
+    const livestock = z.kind === 7 ? 1 : z.kind === 8 ? 0 : null;
+    function accepts(home) {
+      return (
+        livestock === null ||
+        (s.plots[home]?.building === (livestock ? 5 : 4) &&
+          !!yards(s).homes.get(home) &&
+          contains(z, home))
+      );
     }
-    for (const type of ["Collect", "Feed"])
-      for (const [id, a] of s.animals.entries()) {
-        const policy = s.plots[a.home]?.ranch;
+    let blocker = "";
+    for (tier = s.valley.priorities ? 4 : 2; tier >= minRank; tier--) {
+      for (const home of yards(s).homes.keys()) {
         if (
-          type === "Feed" ? policy?.feed === false : policy?.collect === false
+          rankAt(s, home) !== tier ||
+          !accepts(home) ||
+          !contains(z, home) ||
+          !s.plots[home]?.ranch?.target ||
+          !available(home, "Breed")
         )
           continue;
-        const here =
-          herd[id]?.cell >= 0 ? herd[id].cell : (a.lastCell ?? a.home);
-        const i = here >= 0 ? here : a.home;
-        if (!contains(z, i) || !available(i, type) || !claims.animalFree(id))
-          continue;
+        const plan = ranchTask(s, home, now);
         if (
-          type === "Collect"
-            ? a.ready <= now
-            : a.ready > now &&
-              !a.fed &&
-              (a.trait === 2 || spareWheat(s, a.home) > 0)
+          plan.action &&
+          (plan.action !== "Breed" || rule(s, "breed")) &&
+          (livestock === null || s.animals[plan.choice]?.kind === livestock) &&
+          claims.animalFree(plan.choice) &&
+          (plan.mate === undefined || claims.animalFree(plan.mate))
         )
-          return job(type, i, id);
+          return { ...plan, i: home, auto: true };
+        blocker ||= plan.reason;
       }
-    if (
-      s.valley.refill &&
-      (refillWheat(s) || s.valley.stock[3] > held(s, "stock", 3))
-    ) {
-      for (const i of farmFacilities(s).feeders) {
-        const p = s.plots[i];
-        if (
-          ready(p) &&
-          p.building === 6 &&
-          contains(z, i) &&
-          available(i, "Refill") &&
-          (p.feed || 0) < 3
-        )
-          return job("Refill", i);
+      for (const type of ["Collect", "Feed"])
+        for (const [id, a] of s.animals.entries()) {
+          if (livestock !== null && (a.kind !== livestock || !accepts(a.home)))
+            continue;
+          const policy = s.plots[a.home]?.ranch;
+          if (
+            type === "Feed"
+              ? !rule(s, "feed") || policy?.feed === false
+              : policy?.collect === false
+          )
+            continue;
+          const here =
+            herd[id]?.cell >= 0 ? herd[id].cell : (a.lastCell ?? a.home);
+          const i = here >= 0 ? here : a.home;
+          if (
+            rankAt(s, i) !== tier ||
+            !contains(z, i) ||
+            !available(i, type) ||
+            !claims.animalFree(id)
+          )
+            continue;
+          if (
+            type === "Collect"
+              ? a.ready <= now
+              : a.ready > now &&
+                !a.fed &&
+                (a.trait === 2 || spareWheat(s, a.home) > 0)
+          )
+            return job(type, i, id);
+        }
+      if (
+        s.valley.refill &&
+        (refillWheat(s) || s.valley.stock[3] > held(s, "stock", 3))
+      ) {
+        for (const i of farmFacilities(s).feeders) {
+          const p = s.plots[i];
+          if (
+            ready(p) &&
+            p.building === 6 &&
+            rankAt(s, i) === tier &&
+            contains(z, i) &&
+            available(i, "Refill") &&
+            (p.feed || 0) < 3
+          )
+            return job("Refill", i);
+        }
       }
     }
     w.note = unreachable
@@ -280,51 +333,58 @@ function choose(s, w, z, herd, now, claims) {
   }
   const tasks = zoneTasks(s, z, now);
   if (!tasks) return checking(w, now);
-  for (const action of [
-    "Chop",
-    "Mine",
-    ...(!w.cargo ? ["Water"] : []),
-    "Pick",
-    "Harvest",
-    "Plant",
-    "Plow",
-  ]) {
-    const rows = tasks.get(action);
-    if (
-      !rows ||
-      ((action === "Plant" || action === "Plow") &&
-        claims.seeds[z.crop] <= 0) ||
-      (action === "Plow" && claims.gold <= 0)
-    )
-      continue;
-    let best,
-      score = Infinity;
-    // Start near the worker. No farther row can beat the best walking distance.
-    const y = Math.floor(w.cell / SIZE);
-    for (let offset = 0; offset < SIZE && offset <= score; offset++) {
-      for (
-        let row = y - offset;
-        row <= y + offset;
-        row += Math.max(1, 2 * offset)
-      ) {
-        const tiles = rows[row];
-        if (!tiles) continue;
-        for (const i of tiles) {
-          const value = dist(w.cell, i);
-          if (
-            value > score ||
-            (value === score && i > best) ||
-            !available(i, action) ||
-            taskAt(s, z, i, now) !== action
-          )
-            continue;
-          score = value;
-          best = i;
+  const waterFirst = rule(s, "waterFirst");
+  const sow = z.plant ?? rule(s, "plant");
+  for (tier = tasks.length - 1; tier >= minRank; tier--) {
+    const bucket = tasks[tier];
+    if (!bucket) continue;
+    for (const action of [
+      "Chop",
+      "Mine",
+      ...(!w.cargo && waterFirst ? ["Water"] : []),
+      "Pick",
+      "Harvest",
+      ...(!w.cargo && !waterFirst ? ["Water"] : []),
+      "Plant",
+      "Plow",
+    ]) {
+      const rows = bucket.get(action);
+      if (
+        !rows ||
+        ((action === "Plant" || action === "Plow") &&
+          (!sow || claims.seeds[z.crop] <= rule(s, "seedFloor"))) ||
+        (action === "Plow" && claims.gold <= 0)
+      )
+        continue;
+      let best,
+        score = Infinity;
+      // Start near the worker. No farther row can beat the best walking distance.
+      const y = Math.floor(w.cell / SIZE);
+      for (let offset = 0; offset < SIZE && offset <= score; offset++) {
+        for (
+          let row = y - offset;
+          row <= y + offset;
+          row += Math.max(1, 2 * offset)
+        ) {
+          const tiles = rows[row];
+          if (!tiles) continue;
+          for (const i of tiles) {
+            const value = dist(w.cell, i);
+            if (
+              value > score ||
+              (value === score && i > best) ||
+              !available(i, action) ||
+              taskAt(s, z, i, now) !== action
+            )
+              continue;
+            score = value;
+            best = i;
+          }
         }
       }
+      if (best !== undefined)
+        return job(action, best, action === "Plant" ? z.crop : 0);
     }
-    if (best !== undefined)
-      return job(action, best, action === "Plant" ? z.crop : 0);
   }
   w.note = unreachable
     ? "No route · check fences and gates"
@@ -332,29 +392,56 @@ function choose(s, w, z, herd, now, claims) {
       ? "Waiting for resources"
       : z.kind === 5
         ? "Waiting for fruit"
-        : claims.seeds[z.crop] <= 0 && s.seeds[z.crop]
-          ? "Seeds reserved"
-          : !s.seeds[z.crop]
-            ? "Out of " +
-              crops[z.crop].name +
-              " seeds" +
-              (crops[z.crop].regrow ? " · Still harvesting" : "")
-            : claims.gold <= 0
-              ? "Waiting for gold"
-              : "Waiting for crops or open soil";
+        : !sow
+          ? "Harvest only · waiting for crops"
+          : claims.seeds[z.crop] <= rule(s, "seedFloor") && s.seeds[z.crop]
+            ? "Seeds reserved"
+            : !s.seeds[z.crop]
+              ? "Out of " +
+                crops[z.crop].name +
+                " seeds" +
+                (crops[z.crop].regrow ? " · Still harvesting" : "")
+              : claims.gold <= 0
+                ? "Waiting for gold"
+                : "Waiting for crops or open soil";
+}
+// Only borrow hands for zones with a critical mark. A new painted grid
+// or a resized zone invalidates the answer without changing saved data.
+const hotZones = new WeakMap();
+function criticalIn(s, z) {
+  const grid = s.valley.priorities;
+  const cached = hotZones.get(z);
+  if (cached?.grid === grid && cached.a === z.a && cached.b === z.b)
+    return cached.hit;
+  const { top, left, bottom, right } = bounds(z.a, z.b);
+  let hit = false;
+  for (let y = top; y <= bottom && !hit; y++)
+    for (let x = left; x <= right; x++)
+      if (grid[y * SIZE + x] === 4) {
+        hit = true;
+        break;
+      }
+  hotZones.set(z, { grid, a: z.a, b: z.b, hit });
+  return hit;
 }
 export function planWork(s, k, w, herd, now, claims) {
+  const emergency =
+    hasEmergency(s) && (w.on || w.zone === undefined) && !w.helpOff;
   const help = s.valley.assist && workerType(k, w) === 0 && !w.helpOff;
   if (
     (w.queue.length && !claims) ||
-    (!w.on && w.home === undefined && !help) ||
+    (!w.on && w.home === undefined && !help && !emergency) ||
     w.checkAt > now
   )
     return false;
   if (w.cargo && (!w.on || loadOf(w) >= capacityOf(w, s, now))) return false;
   const night = calendar(s, now).night;
   w.checkAt = now + 10000;
-  if (w.home !== undefined && night && !w.queue.length) {
+  if (offShift(w, night)) {
+    if (w.home === undefined || w.queue.length) {
+      w.note = "Off shift";
+      return false;
+    }
     if (w.cargo) return false;
     if (atHome(w)) {
       w.note = "Sleeping";
@@ -386,14 +473,35 @@ export function planWork(s, k, w, herd, now, claims) {
         if (z && !routes.includes(z)) routes.push(z);
       }
     }
-  let next;
-  for (const z of routes) {
-    next = choose(s, w, z, herd, now, (claims ??= claimsFor(s, now)));
-    if (next === scanning) return scanning;
-    if (next) {
-      next.zoneId = z.id;
-      break;
+  const assigned = routes.length;
+  if (emergency)
+    for (const z of s.valley.zones || []) {
+      if (
+        zones[z.kind][2] === workerType(k, w) &&
+        !routes.includes(z) &&
+        criticalIn(s, z)
+      )
+        routes.push(z);
     }
+  let next,
+    priority = 0;
+  for (const [pos, z] of routes.entries()) {
+    const minRank = pos >= assigned ? 4 : priority + 1;
+    const pick = choose(
+      s,
+      w,
+      z,
+      herd,
+      now,
+      (claims ??= claimsFor(s, now)),
+      minRank,
+    );
+    if (pick === scanning) return scanning;
+    if (!pick) continue;
+    pick.zoneId = z.id;
+    next = pick;
+    priority = rankAt(s, pick.i);
+    if (!s.valley.priorities || priority === 4) break;
   }
   if (
     !next ||
