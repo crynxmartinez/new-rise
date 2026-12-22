@@ -1,6 +1,7 @@
 import { yards, homeCapacity } from "./pastures.js";
 import { gameNow } from "./clock.js";
 import { price, sale } from "./seasons.js";
+export const maturity = 180000;
 export const species = [
   {
     name: "Chicken",
@@ -66,6 +67,36 @@ export function addLivestock(save, now = gameNow()) {
 }
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
 export function validLivestock(s) {
+  const paired = new Set();
+  function validFamily(a, id) {
+    if (a.restUntil !== undefined && !count(a.restUntil)) return false;
+    if (
+      a.parents !== undefined &&
+      (!count(a.born) ||
+        !Array.isArray(a.parents) ||
+        a.parents.length !== 2 ||
+        a.parents[0] === a.parents[1] ||
+        !a.parents.every(
+          (parent) =>
+            count(parent) && parent < id && s.animals[parent]?.kind === a.kind,
+        ))
+    )
+      return false;
+    if (a.nest === undefined) return true;
+    const mate = a.nest?.mate;
+    if (
+      !count(mate) ||
+      mate === id ||
+      !count(a.nest.due) ||
+      s.animals[mate]?.kind !== a.kind ||
+      paired.has(id) ||
+      paired.has(mate)
+    )
+      return false;
+    paired.add(id);
+    paired.add(mate);
+    return true;
+  }
   return (
     Array.isArray(s.goods) &&
     s.goods.length === 3 &&
@@ -76,8 +107,9 @@ export function validLivestock(s) {
     Array.isArray(s.plots) &&
     s.animals.length <= capacity + 8 * s.plots.length &&
     s.animals.every(
-      (a) =>
+      (a, id) =>
         count(a?.kind) &&
+        validFamily(a, id) &&
         !!species[a.kind] &&
         count(a.ready) &&
         typeof a.fed === "boolean",
@@ -106,10 +138,17 @@ export function feed(s, id, now = gameNow()) {
   const a = s.animals[id];
   if (!a || a.fed || a.ready <= now || !s.produce[1]) return false;
   s.produce[1]--;
-  a.fed = true;
-  a.treated = now + 180000;
-  a.ready = now + Math.ceil((a.ready - now) / 2);
+  applyFeed(a, now);
   return true;
+}
+export function applyFeed(a, now) {
+  a.treated = now + 180000;
+  if (a.ready <= now || a.fed) return;
+  a.fed = true;
+  a.ready = Math.max(
+    a.parents ? a.born + maturity : now,
+    now + Math.ceil((a.ready - now) / 2),
+  );
 }
 export function happiness(a, now = gameNow()) {
   return Math.min(

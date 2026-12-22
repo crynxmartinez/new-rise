@@ -1,3 +1,4 @@
+import { maturity } from "./livestock.js";
 import { oval } from "./models.js";
 const dark = "#3b2d2c",
   hoof = "#392e33",
@@ -302,7 +303,7 @@ export function drawAnimal(g, a, game, t, now, highlight) {
   g.save();
   if (data.born) {
     const size =
-      0.53 + 0.47 * Math.min(1, Math.max(0, (now - data.born) / 180000));
+      0.53 + 0.47 * Math.min(1, Math.max(0, (now - data.born) / maturity));
     g.scale(size, size);
   }
   if (data.rare) g.filter = "sepia(0.8) saturate(2)";

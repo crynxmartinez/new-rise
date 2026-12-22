@@ -12,7 +12,7 @@ import {
 } from "./pastures.js";
 import { SIZE, center, owned, index, reserved, barn } from "./farm.js";
 import { resource } from "./land.js";
-import { animalName, species } from "./livestock.js";
+import { animalName, species, applyFeed } from "./livestock.js";
 
 const starts = [
   [45, 48],
@@ -436,12 +436,8 @@ export function stepHerd(
           }
           if (station.building === 6 && station.feed) {
             station.feed--;
-            data.treated = now + 180000;
+            applyFeed(data, now);
             a.action = "Eating";
-            if (data.ready > now && !data.fed) {
-              data.ready = now + Math.ceil((data.ready - now) / 2);
-              data.fed = true;
-            }
           }
           a.face = center(a.targetStation).x > a.x ? 1 : -1;
           game.valley.dirty = true;

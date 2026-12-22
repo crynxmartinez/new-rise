@@ -2274,14 +2274,14 @@ dialog [data-do="confirmRemoval"].action.primary {
 }
 
 /* Farm management tools */
-#overview {
+#quests {
   top: calc(var(--inset) + 214px);
   left: var(--inset);
   padding: 12px 17px;
   font: bold 16px Georgia;
   gap: 8px;
 }
-#attention {
+#questCount {
   min-width: 21px;
   border-radius: 14px;
   color: #41270e;
@@ -2418,18 +2418,18 @@ dialog:not([data-view="review"]) footer {
   font-size: 14px;
 }
 @media (max-width: 800px) {
-  #overview {
+  #quests {
     font-size: 14px;
     padding: 10px;
   }
 }
 @media (max-width: 770px) {
-  #overview {
+  #quests {
     top: 329px;
   }
 }
 @media (max-width: 635px) {
-  #overview {
+  #quests {
     top: 277px;
   }
   .desk-line {
@@ -2461,7 +2461,7 @@ dialog:not([data-view="review"]) footer {
   }
 }
 @media (max-height: 510px) {
-  #overview {
+  #quests {
     top: 54px;
     left: var(--inset);
     font-size: 12px;
@@ -2613,4 +2613,126 @@ dialog:not([data-view="review"]) footer {
   padding: 10px;
   border-radius: 6px;
   font-weight: bold;
+}
+
+.chapter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px 16px;
+  background: linear-gradient(110deg, #326b55, #205554);
+  border: 1px solid #b9cb7880;
+  border-radius: 12px;
+}
+.chapter h2 {
+  font: bold 22px Georgia;
+  margin: 2px 0 0;
+  color: #fff4ce;
+}
+.chapter small {
+  color: #ffdf94;
+  letter-spacing: 0.06em;
+  font-weight: bold;
+}
+.chapter b {
+  font: bold 20px Georgia;
+  color: #fff3c9;
+}
+.chapter progress,
+.chapter span {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.chapter progress {
+  height: 9px;
+  accent-color: #ffcf65;
+}
+.chapter span {
+  color: #fff1ce;
+  font-size: 13px;
+}
+.quest-cost {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+.quest-cost span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #ffe5b1;
+  background: #102a2e;
+  border-radius: 9px;
+  padding: 8px 2px;
+  flex-wrap: wrap;
+}
+.quest-cost canvas {
+  width: 25px;
+  height: 25px;
+}
+.objective {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto 88px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 2px;
+  border-top: 1px solid #ffdf9730;
+}
+.objective canvas {
+  width: 40px;
+  height: 40px;
+}
+.objective small {
+  display: block;
+  font-size: 13px;
+  color: #cfdfd6;
+  margin-top: 3px;
+}
+.objective b {
+  color: #ffdc84;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.objective .action {
+  padding: 9px 4px;
+}
+.objective.met b {
+  grid-column: 3/-1;
+  justify-self: end;
+}
+.objective.met b,
+.quest-cost .met {
+  color: #adeda8;
+}
+@media (max-width: 560px) {
+  .objective {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .objective canvas {
+    width: 30px;
+    height: 30px;
+  }
+  .objective div {
+    grid-row: span 2;
+  }
+  .objective b,
+  .objective .action {
+    grid-column: 3;
+    text-align: center;
+  }
+  .objective.met div {
+    grid-row: auto;
+  }
+  .quest-cost span {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .chapter h2 {
+    font-size: 18px;
+  }
 }

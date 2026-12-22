@@ -1,5 +1,6 @@
 import { seedOrder } from "./seedorder.js";
 import { tracked, footprintIds } from "./layout.js";
+import { claimChapter } from "./quests.js";
 import { farmDesk } from "./desk.js";
 import { siteReview, removalChoices } from "./review.js";
 import { residence, tickShelter } from "./residences.js";
@@ -42,6 +43,7 @@ import {
   animalName,
   species,
   herdCapacity,
+  maturity,
   capacity as baseCapacity,
   collect,
   feed,
@@ -613,13 +615,22 @@ export function hud(state, commit) {
   function tickAnimals(now, force = false) {
     if (!force && lastAnimalTick === Math.floor(now / 500)) return;
     lastAnimalTick = Math.floor(now / 500);
-    const ready = s.animals.filter((a) => a.ready <= now).length;
-    $("animalCount").textContent = ready
-      ? ready + " ready"
-      : s.animals.length + " on farm";
+    let ready = 0,
+      babies = 0;
+    for (const a of s.animals) {
+      if (a.ready <= now) ready++;
+      if (a.nest?.due <= now) babies++;
+    }
+    $("animalCount").textContent = babies
+      ? babies + (babies === 1 ? " baby ready" : " babies ready")
+      : ready
+        ? ready + " ready"
+        : s.animals.length + " on farm";
     if (!dialog.open) return;
     if (current === "manage") tickShelter(s, state.selected, dialog, now);
     if (current !== "animals") return;
+    const nursery = dialog.querySelector('[data-do="nursery"]');
+    if (nursery) nursery.textContent = babies ? "Breed · " + babies : "Breed";
     $("wheatCount").textContent = s.produce[1] + " wheat in barn";
     for (const [i, data] of s.animals.entries()) {
       const sec = Math.max(0, Math.ceil((data.ready - now) / 1000));
@@ -739,6 +750,7 @@ export function hud(state, commit) {
         ["animals", "My animals"],
         ["adopt", "Add animals"],
         ["herdDesk", "Manage herd"],
+        ["nursery", "Breed"],
         ["directory", "Buildings"],
       ];
       if (view === "animals") {
@@ -753,7 +765,7 @@ export function hud(state, commit) {
                 "<div><b>" +
                 (a.rare ? "★ " : "") +
                 animalName(i, s) +
-                (a.born && gameNow() - a.born < 180000 ? " · Young" : "") +
+                (a.born && gameNow() - a.born < maturity ? " · Young" : "") +
                 " · " +
                 spec.name +
                 '</b><small><span id="activity' +
@@ -1148,6 +1160,7 @@ export function hud(state, commit) {
             row("materials0", "Timber", s.materials[0] + " / " + next.wood) +
             row("materials1", "Stone", s.materials[1] + " / " + next.stone);
           foot =
+            button("Quests", "quests") +
             button("Buy materials", "materials") +
             button("Upgrade barn", "build", !affordable(s), true);
         } else
@@ -1471,7 +1484,9 @@ export function hud(state, commit) {
         merchant: schedule(s).ivy ? "ivy" : "milo",
         mail: "mail",
         landCare: "obstacle0",
-        overview: "barn",
+        quests: "barn",
+        farmTools: "building3",
+        nursery: "pet0",
         layouts: "building2",
         finder: "plant",
         automation: "worker0",
@@ -1782,6 +1797,8 @@ export function hud(state, commit) {
         if (current === "sell") open(current);
       }
     } else if (cmd === "build") {
+      if (!affordable(s)) return;
+      const bonus = claimChapter(s);
       if (upgrade(s)) {
         commit();
         tool("");
@@ -1790,7 +1807,8 @@ export function hud(state, commit) {
             estate(s).size +
             " × " +
             estate(s).size +
-            " farm",
+            " farm" +
+            (bonus ? " · +" + bonus + " quest gold" : ""),
         );
       }
     } else open(cmd);

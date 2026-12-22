@@ -1159,9 +1159,14 @@ window.addEventListener("keydown", (e) => {
       delete state.follow;
       delete state.inspection;
     }
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && (key === "o" || key === "/")) {
+    if (
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      ["o", "q", "/"].includes(key)
+    ) {
       e.preventDefault();
-      ui.open(key === "o" ? "overview" : "finder");
+      ui.open(key === "/" ? "finder" : "quests");
       return;
     }
     const slot =

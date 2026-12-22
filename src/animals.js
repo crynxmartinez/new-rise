@@ -1,4 +1,4 @@
-import { species, animalName, validName } from "./livestock.js";
+import { species, animalName, validName, maturity } from "./livestock.js";
 import { buildings } from "./land.js";
 import { yards, homeCapacity, homeSpace } from "./pastures.js";
 import { gameNow } from "./clock.js";
@@ -24,7 +24,7 @@ export function herdPanel(
         a,
         i,
         name: animalName(i, s),
-        young: a.born && now - a.born < 180000 ? "Young" : "Adult",
+        young: a.born && now - a.born < maturity ? "Young" : "Adult",
         product: a.ready <= now ? "Ready" : "Producing",
       }))
       .filter(

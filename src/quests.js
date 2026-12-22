@@ -1,0 +1,442 @@
+import { upgrades } from "./farm.js";
+import { buildings } from "./land.js";
+import { treeFor } from "./orchard.js";
+import { yards } from "./pastures.js";
+import { unlocks } from "./seasons.js";
+import { recipes } from "./catalog.js";
+
+const goal = (key, target, title, hint, icon, label, action) => ({
+  key,
+  target,
+  title,
+  hint,
+  icon,
+  label,
+  action,
+});
+function build(id, hint, n = 1) {
+  const tab = [3, 11, 12, 13, 14, 16, 17, 18, 19].includes(id)
+    ? "workshops"
+    : [0, 1, 4, 5].includes(id)
+      ? "construct"
+      : "facilities";
+  return goal(
+    "site" + id,
+    n,
+    n > 1
+      ? "Build " + n + " worker cottages"
+      : "Build a " + buildings[id].name.toLowerCase(),
+    hint,
+    "building" + id,
+    "Build",
+    tab,
+  );
+}
+const field = (n) =>
+  goal(
+    "field",
+    n,
+    "Expand the fields",
+    "Plow open grass. Planted and empty soil both count.",
+    "plow",
+    "Plow",
+    "questPlow",
+  );
+const paths = (n) =>
+  goal(
+    "paths",
+    n,
+    "Lay paths across the farm",
+    "Stone, gravel and dirt all count. Connect the barn to your workshops.",
+    "building0",
+    "Paths",
+    "garden",
+  );
+const trees = (n) =>
+  goal(
+    "trees",
+    n,
+    "Plant fruit trees",
+    "Choose saplings from Plant. Decorative trees do not bear fruit.",
+    "sapling33",
+    "Trees",
+    "saplings",
+  );
+const yardsGoal = (n) =>
+  goal(
+    "fenced",
+    n,
+    "Enclose animal homes",
+    "Surround each shelter with rails and close its gates.",
+    "building1",
+    "Fence",
+    "construct",
+  );
+const animals = (n) =>
+  goal(
+    "housed",
+    n,
+    "Give animals a home",
+    "Assign residents in a coop or pen. Upgrade homes for more room.",
+    "pet2",
+    "Homes",
+    "directory",
+  );
+const workers = (n) =>
+  goal(
+    "workers",
+    n,
+    "House your farmhands",
+    "Build cottages and move in hired workers.",
+    "worker0",
+    "Housing",
+    "housing",
+  );
+const zones = (n) =>
+  goal(
+    "zones",
+    n,
+    "Assign work zones",
+    "Draw separate zones and give each to a worker.",
+    "plant",
+    "Zones",
+    "zones",
+  );
+const auto = (n) =>
+  goal(
+    "auto",
+    n,
+    "Automate production",
+    "Open a production building and set its automatic stock target.",
+    "building3",
+    "Machines",
+    "directory",
+  );
+const young = (n) =>
+  goal(
+    "young",
+    n,
+    "Welcome farm-born animals",
+    "Pair two adults in a fenced home, then welcome their offspring.",
+    "pet0",
+    "Breed",
+    "nursery",
+  );
+const ranks = (n) =>
+  goal(
+    "ranks",
+    n,
+    "Upgrade buildings",
+    "Raise individual buildings to level 2 or higher.",
+    "building18",
+    "Manage",
+    "directory",
+  );
+const garden = (n) =>
+  goal(
+    "garden",
+    n,
+    "Decorate the farm",
+    "Place decorations or build garden furniture and lights.",
+    "building25",
+    "Garden",
+    "garden",
+  );
+
+export const chapters = [
+  null,
+  [
+    "First furrows",
+    field(16),
+    goal(
+      "harvest",
+      4,
+      "Harvest your first crops",
+      "Drag Harvest over ripe carrots or wheat.",
+      "harvest",
+      "Harvest",
+      "questHarvest",
+    ),
+    build(4, "Choose 5×5 yard to place the starter coop with rails."),
+  ],
+  [
+    "A place for the herd",
+    build(5, "Choose 5×5 yard to house cows and sheep together."),
+    yardsGoal(2),
+    animals(5),
+    trees(3),
+  ],
+  [
+    "From grain to bread",
+    field(30),
+    build(3, "Mill wheat into flour."),
+    build(11, "Turn flour and eggs into bread."),
+    build(12, "Use milk to make cheese."),
+    young(1),
+  ],
+  [
+    "A helping hand",
+    build(27, "One cottage per resident.", 2),
+    workers(2),
+    zones(2),
+    build(39, "Keep seeds ready for replanting."),
+    build(14, "Make preserves from strawberries."),
+    auto(1),
+  ],
+  [
+    "Orchard lanes",
+    trees(12),
+    goal(
+      "variety",
+      4,
+      "Grow different fruit varieties",
+      "Plant four kinds of fruit trees.",
+      "sapling35",
+      "Trees",
+      "saplings",
+    ),
+    goal(
+      "orchard",
+      1,
+      "Staff an orchard zone",
+      "Assign a farmer to an Orchard zone covering your trees.",
+      "building15",
+      "Zones",
+      "zones",
+    ),
+    paths(24),
+    field(60),
+    workers(3),
+    garden(5),
+  ],
+  [
+    "The makers’ yard",
+    build(16, "Weave wool at the loom."),
+    build(17, "Cut timber into boards."),
+    build(18, "Turn materials into supplies."),
+    workers(4),
+    auto(3),
+    ranks(3),
+    animals(10),
+    young(3),
+  ],
+  [
+    "Market day",
+    build(19, "Put farm products up for sale."),
+    paths(48),
+    garden(10),
+    zones(4),
+    workers(5),
+    trees(20),
+    field(100),
+    auto(4),
+    ranks(5),
+  ],
+  [
+    "A thriving estate",
+    build(20, "Add a greenhouse to your growing farm."),
+    goal(
+      "rare",
+      1,
+      "Welcome a rare animal",
+      "Look for a starred animal in Add animals.",
+      "pet1",
+      "Animals",
+      "adopt",
+    ),
+    young(5),
+    animals(16),
+    trees(30),
+    workers(6),
+    zones(6),
+    auto(5),
+    ranks(8),
+    garden(15),
+  ],
+  [
+    "Master of the valley",
+    field(200),
+    paths(100),
+    trees(50),
+    garden(25),
+    yardsGoal(5),
+    animals(24),
+    young(8),
+    workers(8),
+    zones(8),
+    auto(7),
+    ranks(12),
+  ],
+];
+
+function counts(s) {
+  const v = s.valley,
+    staff = Object.values(v.workers).filter((w) => !w.leaving);
+  const assigned = new Set(
+    staff.flatMap((w) => [w.zone, ...(w.extraZones || [])]),
+  );
+  const active = (v.zones || []).filter((z) => assigned.has(z.id));
+  const tally = {
+    field: 0,
+    paths: 0,
+    trees: 0,
+    garden: 0,
+    auto: 0,
+    ranks: 0,
+    workers: staff.filter((w) => w.home !== undefined).length,
+    zones: active.length,
+    orchard: active.filter((z) => z.kind === 5).length,
+    harvest: v.harvests || 0,
+    housed: 0,
+    young: 0,
+    rare: 0,
+    fenced: 0,
+  };
+  for (const a of s.animals) {
+    if (a.home !== undefined) tally.housed++;
+    if (a.parents) tally.young++;
+    if (a.rare) tally.rare++;
+  }
+  for (const region of yards(s).homes.values()) if (region) tally.fenced++;
+  const varieties = new Set();
+  for (const p of s.plots) {
+    if (!p || p.wing !== undefined || (p.until && !p.upgrading)) continue;
+    const id = p.building;
+    if (id === undefined) {
+      if (p.item !== undefined) tally.garden++;
+      else tally.field++;
+      continue;
+    }
+    tally["site" + id] = (tally["site" + id] || 0) + 1;
+    if (id === 0 || id === 21 || id === 22) tally.paths++;
+    if ((id >= 23 && id <= 26) || (id >= 28 && id <= 32)) tally.garden++;
+    if (treeFor(p)) {
+      tally.trees++;
+      varieties.add(id);
+    }
+    if (p.auto && recipes[id]) tally.auto++;
+    if (p.rank >= 2) tally.ranks++;
+  }
+  tally.variety = varieties.size;
+  return tally;
+}
+
+// A completed milestone stays checked if a worker harvests or a player moves a building.
+export function questProgress(s) {
+  const [title, ...goals] = chapters[s.level];
+  if (s.valley.quest?.level !== s.level)
+    s.valley.quest = { level: s.level, done: [], claimed: false };
+  const record = s.valley.quest;
+  const values = goals.every((g) => record.done.includes(g.key))
+    ? {}
+    : counts(s);
+  const rows = goals.map((g) => {
+    const value = values[g.key] || 0;
+    if (value >= g.target && !record.done.includes(g.key))
+      record.done.push(g.key);
+    const done = record.done.includes(g.key);
+    return { ...g, done, value: done ? g.target : value };
+  });
+  return {
+    title,
+    rows,
+    completed: rows.filter((g) => g.done).length,
+    reward: 25 * s.level,
+    claimed: record.claimed,
+  };
+}
+
+export function claimChapter(s) {
+  const q = questProgress(s);
+  if (q.claimed || q.completed !== q.rows.length) return 0;
+  s.valley.quest.claimed = true;
+  s.coins += q.reward;
+  return q.reward;
+}
+
+export function questPage(s, q, b, portrait) {
+  const next = upgrades[s.level],
+    complete = q.completed === q.rows.length;
+  const parts = next
+    ? [
+        [s.coins, next.coins, "gold", "coin"],
+        [s.materials[0], next.wood, "timber", "materials0"],
+        [s.materials[1], next.stone, "stone", "materials1"],
+      ]
+    : [];
+  const title = next
+    ? "Barn " + s.level + " → " + (s.level + 1)
+    : "Barn 9 · Final chapter";
+  const html =
+    '<section class="chapter"><div><small>' +
+    title +
+    "</small><h2>" +
+    q.title +
+    "</h2></div><b>" +
+    q.completed +
+    " / " +
+    q.rows.length +
+    '</b><progress aria-label="Chapter progress" value="' +
+    q.completed +
+    '" max="' +
+    q.rows.length +
+    '"></progress><span>' +
+    (q.claimed
+      ? "Chapter reward collected"
+      : "Finish before upgrading to earn " + q.reward + " gold") +
+    "</span></section>" +
+    (next
+      ? '<div class="quest-cost">' +
+        parts
+          .map(
+            ([have, need, label, icon]) =>
+              '<span class="' +
+              (have >= need ? "met" : "") +
+              '">' +
+              portrait(icon) +
+              "<b>" +
+              have +
+              " / " +
+              need +
+              "</b>" +
+              label +
+              "</span>",
+          )
+          .join("") +
+        "</div><p>Level " +
+        (s.level + 1) +
+        " unlocks " +
+        unlocks[s.level + 1] +
+        ". Upgrade with the resources above, even if quests are unfinished.</p>"
+      : "<p>The entire valley is yours. Complete your final farm goals at your own pace.</p>") +
+    q.rows
+      .map(
+        (g) =>
+          '<article class="objective ' +
+          (g.done ? "met" : "") +
+          '">' +
+          portrait(g.icon) +
+          "<div><strong>" +
+          g.title +
+          "</strong><small>" +
+          g.hint +
+          "</small></div><b>" +
+          (g.done ? "✓ Done" : g.value + " / " + g.target) +
+          "</b>" +
+          (g.done ? "" : b(g.label, g.action)) +
+          "</article>",
+      )
+      .join("");
+  return {
+    html,
+    title: "Farm quests",
+    foot:
+      (next ? b("Materials", "materials") : "") +
+      b("Breeding", "nursery") +
+      (complete && !q.claimed
+        ? b("Claim " + q.reward + " gold", "claimChapter", false, true)
+        : next
+          ? b("View upgrade", "upgrade", false, true)
+          : b("Farm tools", "farmTools", false, true)),
+  };
+}

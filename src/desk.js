@@ -1,3 +1,5 @@
+import { claimChapter, questPage, questProgress } from "./quests.js";
+import { breed, nurseryPage, welcome } from "./breeding.js";
 import { buildings } from "./land.js";
 import { crops, owned, canPlace } from "./farm.js";
 import { workerNames, workerType, professions } from "./catalog.js";
@@ -11,7 +13,7 @@ import {
   preview,
 } from "./layout.js";
 import { treeFor } from "./orchard.js";
-import { animalName, species } from "./livestock.js";
+import { animalName, species, maturity } from "./livestock.js";
 import { marketPanel } from "./market.js";
 import { herdPanel } from "./animals.js";
 import { gameNow } from "./clock.js";
@@ -31,7 +33,9 @@ export function farmDesk(state, dialog, actions) {
     market = marketPanel(state, dialog, actions),
     animals = herdPanel(state, dialog, actions);
   const deskViews = [
-    "overview",
+    "quests",
+    "farmTools",
+    "nursery",
     "automation",
     "layouts",
     "finder",
@@ -60,9 +64,19 @@ export function farmDesk(state, dialog, actions) {
     if (other) return other;
     let html = "",
       title = "",
-      foot = b("Overview", "overview"),
+      foot = b("Farm tools", "farmTools"),
       tabs = [];
-    if (view === "overview") {
+    if (view === "nursery") return nurseryPage(s, b, line);
+    if (view === "quests" || view === "farmTools") {
+      const alerts = report(s).issues.length;
+      tabs = [
+        ["quests", "Chapter"],
+        ["farmTools", "Farm tools" + (alerts ? " · " + alerts : "")],
+      ];
+      if (view === "quests")
+        return { ...questPage(s, updateBadge(), b, portrait), tabs };
+    }
+    if (view === "farmTools") {
       const r = report(s),
         book = today(s),
         now = gameNow(),
@@ -75,7 +89,7 @@ export function farmDesk(state, dialog, actions) {
           .filter((w) => w.on && !v.paused)
           .flatMap((w) => [w.zone, ...(w.extraZones || [])]),
       );
-      title = "Farm overview";
+      title = "Farm tools";
       html =
         '<div class="desk-note">Day ' +
         (book.day + 1) +
@@ -121,11 +135,11 @@ export function farmDesk(state, dialog, actions) {
         ]
           .map(([n, id]) => b(n, id))
           .join("") +
-        "</div><p>O · Overview &nbsp; / · Search &nbsp; H · Hide interface &nbsp; Alt · See through buildings<br>Shift + 1–9 saves a view. Press its number to return.</p>";
+        "</div><p>Q · Quests &nbsp; / · Search &nbsp; H · Hide interface &nbsp; Alt · See through buildings<br>Shift + 1–9 saves a view. Press its number to return.</p>";
       foot =
         b("Search", "finder", false, true) +
         b("Workers", "crew") +
-        b("Refresh", "overview");
+        b("Quests", "quests");
     } else if (view === "layouts") {
       title = "Farm layouts";
       html =
@@ -325,12 +339,50 @@ export function farmDesk(state, dialog, actions) {
     state.follow = k;
     say("Following " + workerNames[k] + " · Pan or press Esc to stop");
   }
-  function tickDesk() {
+  function updateBadge() {
+    const q = questProgress(s);
+    const label =
+      q.completed === q.rows.length && !q.claimed
+        ? "Claim"
+        : q.completed + "/" + q.rows.length;
+    if ($("questCount").textContent !== label)
+      $("questCount").textContent = label;
+    return q;
+  }
+  function tickDesk(now = gameNow()) {
     if (dialog.open && dialog.dataset.view === "minimum") market.totals();
-    const r = report(s);
-    $("attention").hidden = !r.issues.length;
-    $("attention").textContent = r.issues.length;
-    if (dialog.open && dialog.dataset.view === "overview") {
+    const q = updateBadge();
+    if (!dialog.open) return;
+    if (dialog.dataset.view === "quests" || dialog.dataset.view === "nursery") {
+      const view = dialog.dataset.view;
+      const key =
+        view === "quests"
+          ? JSON.stringify([
+              view,
+              s.level,
+              q.completed,
+              q.rows.map((g) => g.value),
+              q.claimed,
+              s.coins,
+              s.materials,
+            ])
+          : JSON.stringify([
+              view,
+              s.produce[1],
+              s.animals.map((a) => [
+                a.home,
+                a.born + maturity > now,
+                a.nest?.due > now,
+                a.restUntil > now,
+              ]),
+            ]);
+      if (key !== lastTeam) {
+        lastTeam = key;
+        open(view);
+      }
+    }
+    if (dialog.dataset.view === "farmTools") {
+      const r = report(s);
       const key = JSON.stringify([
         r,
         s.coins,
@@ -342,7 +394,7 @@ export function farmDesk(state, dialog, actions) {
       ]);
       if (key !== lastTeam) {
         lastTeam = key;
-        open("overview");
+        open("farmTools");
       }
     }
   }
@@ -442,7 +494,7 @@ export function farmDesk(state, dialog, actions) {
     else say("Middle-click a building, decoration or crop");
   }
 
-  function handle(cmd, i) {
+  function handle(cmd, i, q) {
     const n = +i;
     if (market.handle(cmd, i) || animals.handle(cmd, n)) return true;
     if (deskViews.includes(cmd)) {
@@ -451,6 +503,27 @@ export function farmDesk(state, dialog, actions) {
     }
     let view = dialog.dataset.view;
     switch (cmd) {
+      case "breed":
+      case "welcome": {
+        const ok = cmd === "breed" ? breed(s, n, +q) : welcome(s, n);
+        if (ok) {
+          commit();
+          refresh();
+        }
+        open("nursery");
+        return true;
+      }
+      case "claimChapter":
+        if (claimChapter(s)) {
+          commit();
+          refresh();
+        }
+        open("quests");
+        return true;
+      case "questPlow":
+      case "questHarvest":
+        tool(cmd === "questPlow" ? "plow" : "harvest");
+        return true;
       case "resizeZone":
       case "moveArea":
       case "copyArea":
@@ -546,7 +619,8 @@ export function farmDesk(state, dialog, actions) {
     open(view);
     return true;
   }
-  $("overview").onclick = () => open("overview");
+  $("quests").onclick = () => open("quests");
+  updateBadge();
   $("chooseDraft").onclick = () => open("layouts");
   $("reviewDraft").onclick = () =>
     showPlan(state.draft, "Build blueprint", "draft");

@@ -68,8 +68,9 @@ try {
     await page.screenshot({ path: "tests/quality-" + name + ".png" });
   };
   const farm = () => checkpoint(page);
-  await click("overview");
-  await snap("overview");
+  await click("quests");
+  await act("farmTools");
+  await snap("farmTools");
   await act("automation");
   await act("toggleHelp");
   await act("toggleRefill");
@@ -82,7 +83,7 @@ try {
   await act("jobDefault:2");
   assert.equal((await farm()).valley.workers[0].zone, 2);
   await act("automation");
-  await act("overview");
+  await act("farmTools");
   await act("shopping");
   await page.fill('[data-key="seeds-0"]', "3");
   await act("favorite:seeds-0");
@@ -125,7 +126,7 @@ try {
   );
   await click("close");
   await page.keyboard.press("h");
-  assert.ok(await page.isHidden("#overview"));
+  assert.ok(await page.isHidden("#quests"));
   await page.keyboard.press("h");
   await page.keyboard.press("Control+1");
   assert.ok((await farm()).valley.views[1]);
@@ -149,7 +150,8 @@ try {
   await act("cancelReview");
   await page.keyboard.press("Escape");
   assert.equal((await farm()).plots[i + 1], null);
-  await click("overview");
+  await click("quests");
+  await act("farmTools");
   await act("layouts");
   await act("draftDesign:0");
   await page.mouse.click(...screen(i + 1));
@@ -159,14 +161,16 @@ try {
   await page.mouse.click(...screen(i + 1), { button: "middle" });
   assert.match(await page.locator("#mode").innerText(), /Stone road/);
   await page.keyboard.press("Escape");
-  await click("overview");
+  await click("quests");
+  await act("farmTools");
   await act("layouts");
   await act("copyArea");
   await drag(i, i + 1);
   await page.mouse.click(...screen(i - 2));
   await act("confirmLayout");
   assert.equal((await farm()).plots[i - 1].building, 0);
-  await click("overview");
+  await click("quests");
+  await act("farmTools");
   await act("layouts");
   await act("moveArea");
   await drag(i - 2, i - 1);
@@ -190,20 +194,22 @@ try {
   assert.match(await page.locator("#status").innerText(), /Following/);
   await page.keyboard.press("Escape");
   await page.reload();
-  await click("overview");
+  await click("quests");
+  await act("farmTools");
   assert.equal((await farm()).animals[0].nickname, "Feathers");
   await page.setViewportSize({ width: 390, height: 844 });
   await snap("mobile");
   for (const target of [
-    "overview",
+    "farmTools",
     "automation",
     "layouts",
     "herdDesk",
     "shopping",
   ]) {
-    if (target !== "overview") {
+    if (target !== "farmTools") {
       await click("close");
-      await click("overview");
+      await click("quests");
+      await act("farmTools");
       await act(target);
     }
     assert.ok(

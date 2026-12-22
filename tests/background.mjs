@@ -148,7 +148,7 @@ try {
   );
   await setHidden(false);
   await p.keyboard.press("o");
-  await p.locator('dialog[open][data-view="overview"]').waitFor();
+  await p.locator('dialog[open][data-view="quests"]').waitFor();
   await p.keyboard.press("Escape");
   if (nativeWindow) {
     const opened = context.waitForEvent("page");

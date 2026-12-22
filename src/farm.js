@@ -138,6 +138,18 @@ function validDesk(v) {
         (row, id) => count(+id) && count(row?.qty) && count(row?.revenue),
       ));
   return (
+    optionalCount(v.harvests) &&
+    (v.quest === undefined ||
+      (record(v.quest) &&
+        count(v.quest.level) &&
+        v.quest.level >= 1 &&
+        v.quest.level <= 9 &&
+        typeof v.quest.claimed === "boolean" &&
+        Array.isArray(v.quest.done) &&
+        v.quest.done.length <= 20 &&
+        v.quest.done.every(
+          (k) => typeof k === "string" && /^[a-z0-9]{1,20}$/.test(k),
+        ))) &&
     optionalCount(v.goldFloor) &&
     (v.seedRounds === undefined ||
       (count(v.seedRounds) && v.seedRounds <= 3)) &&
@@ -490,6 +502,7 @@ export function tend(s, i, tool, seed, now = gameNow()) {
   } else if (tool === "harvest") {
     if (p?.id === undefined) return "Choose a ripe crop";
     if (remaining(p, now)) return "Ready in " + remaining(p, now) + "s";
+    s.valley.harvests = (s.valley.harvests || 0) + 1;
     s.produce[p.id] += watered(s, i, true) ? 2 : 1;
     s.plots[i] =
       pickings(p) > 1
