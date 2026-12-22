@@ -307,6 +307,14 @@ function validValley(s) {
   if (
     !record(v) ||
     !validLines(s, owned) ||
+    !optionalCount(v.utilityTech) ||
+    v.utilityTech > 7 ||
+    (v.usage !== undefined &&
+      (!Array.isArray(v.usage) ||
+        v.usage.length > 7 ||
+        v.usage.some(
+          (row) => !record(row) || ![row.day, row.c, row.w].every(count),
+        ))) ||
     !optionalCount(v.waterReserve) ||
     v.waterReserve > 100 ||
     !validTown(v.town) ||
@@ -467,7 +475,7 @@ function validValley(s) {
 function validProject(p) {
   if (
     ![p.volume, p.hours, p.priority, p.fuelUntil].every(optionalCount) ||
-    p.hours > 3 ||
+    p.hours > 6 ||
     p.priority > 3 ||
     (p.volume !== undefined &&
       (![59, 60].includes(p.building) ||

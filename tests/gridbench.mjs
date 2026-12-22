@@ -110,6 +110,50 @@ try {
     }
     if (gridStats(s).solves !== before.solves || s.coins !== balance)
       throw Error("Preview changed the live grid");
+    const { smartRoute, impact, traceRoute } =
+      await import("/src/utilityplans.js");
+    const { gridPage } = await import("/src/gridview.js");
+    const { setPlot } = await import("/src/farm.js");
+    const { refreshGrid } = await import("/src/grid.js");
+    const planning = [],
+      tracing = [],
+      outage = [],
+      dashboard = [],
+      smartTick = [];
+    // Run smart controls with 1,000 utility buildings on fully occupied land.
+    for (const i of power(s).sites)
+      if (s.plots[i].building === 10) s.plots[i].hours = 4;
+    for (let i = 1; i < s.plots.length; i += 10) s.plots[i].dry = true;
+    refreshGrid(s);
+    for (let n = 0; n < 32; n++) {
+      let t = performance.now();
+      const g = updatePower(s, start + 250000 + 2000 * n);
+      smartTick.push(performance.now() - t);
+      t = performance.now();
+      gridPage(s, { history: true, storage: true });
+      dashboard.push(performance.now() - t);
+      const q = quoteLine(s, "cutCable", n * 100, n * 100 + 99, owned);
+      t = performance.now();
+      const info = impact(s, g, q);
+      if (impact(s, g, q) !== info) throw Error("Repeated impact computation");
+      outage.push(performance.now() - t);
+      t = performance.now();
+      traceRoute(s, g, "w", n * 100 + 50);
+      tracing.push(performance.now() - t);
+    }
+    const far = fresh(start);
+    far.level = 9;
+    far.coins = 10000;
+    setPlot(far, 0, { building: 8 });
+    setPlot(far, 9999, { building: 10 });
+    const baseGrid = power(far);
+    for (let n = 0; n < 18; n++) {
+      const t = performance.now();
+      const route = smartRoute(far, baseGrid, "w", 9999);
+      if (route.error || route.cost !== 389)
+        throw Error("Wrong full-map route " + route.cost);
+      planning.push(performance.now() - t);
+    }
     const describe = (a) => ({
       median: percentile(a, 0.5),
       p95: percentile(a, 0.95),
@@ -117,6 +161,11 @@ try {
     });
     return {
       rasterMs,
+      smartTick: describe(smartTick),
+      smartFullMap: describe(planning),
+      trace: describe(tracing),
+      outage: describe(outage),
+      dashboard: describe(dashboard),
       dragOverlayMs: describe(draw),
       waterReachMs: describe(waterDraw),
       cableForecastMs: describe(cableDraw),

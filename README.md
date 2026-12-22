@@ -26,8 +26,18 @@ Open **Manage → Village** or press **M** and choose **Village**. A separate [s
 - **Build → Village** contains 18 buildings. Utility supplies are also grouped under **Build → Utilities**. Choose **Delivery rules** on a workshop to connect it after its current batches and sales finish. Existing unconnected workshops keep their normal barn supply.
 - **Freight** shows inventories, requests and haulers. Connect a granary, grain mill, bakery and stall. Set the mill to send flour to the bakery and the bakery to send bread to the stall. Supply eggs from the barn or cold store. Workers walk to both ends of each shipment. Leave at least one accessible tile beside each building. The Priority brush sets delivery priority. To empty a store, use **Return goods & disconnect** with a hauler on duty.
 - **Staff** includes training, six daily time blocks and one-day hires. A day lasts 30 minutes of farm time. Permanent workers still need cottages. Schedule a meal with a kitchen and wheat in the barn, rest at a lounge or cottage, and social time at the square.
-- **Research** requires a completed farm office. **Utilities** shows the underground networks, supplies and warnings.
+- **Research** requires a completed farm office. **Utilities** shows supply, demand and warnings. Select Power or Water to isolate a network. Choose Find on a warning to see the building, its inputs and a suggested fix. Tools jumps to Cable, Pipe and Main. Expand Switches, valves & removal for maintenance or Storage & water reserve for reserve settings. Guide walks through the first sprinkler connection.
+- At normal zoom, small lightning and water symbols show missing building inputs. Build plans show requirements, and My buildings shows which inputs are on, off or paused. A pump supplies water through its outlet.
 - **Trade** offers a daily contract at each trading post. A hauler must bring the goods. Complete contracts or hold festivals to increase village reputation and export rewards.
+
+## Utility controls
+
+- **Smart connect** on a building input previews a route using existing lines and the minimum main upgrades for pressure. Check the price, source and service forecast before confirming. It tries one alternate supplier if the first route leaves a building without service. Separate inputs are connected individually.
+- **Trace route** shows an installed path back to a source. Closing a control or removing a line previews affected customers, including sprinklers downstream of a pump. The preview uses current conditions and a two-second dispatch forecast.
+- **Utility districts** colors lines by district. Shared is the default for existing farms. Residential, Farming and Production require their own supply. Set a district for new lines or inspect a line and choose **Move circuit**. Closed fittings mark boundaries and stay in the original district.
+- **Irrigation** on a sprinkler or channel offers smart, smart morning and smart evening schedules. They pause in rain and when nearby crops and fruit trees have enough water. Existing schedules are unchanged.
+- **Storage & water reserve** estimates how long each circuit can sustain current use at its current generation. **Daily usage** charts the last seven recorded farm days from simulation samples, with no offline catch-up.
+- **Utility upgrades** apply farm-wide. Barn 3 unlocks high-flow pumps (140 gold), Barn 4 unlocks reinforced pipes (200 gold), and Barn 5 unlocks turbine tuning (260 gold).
 
 ## Hosted game
 

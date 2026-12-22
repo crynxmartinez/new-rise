@@ -1,6 +1,14 @@
+import {
+  dryMap,
+  dryInRange,
+  upgraded,
+  reach,
+  pumpRate,
+  recordUsage,
+} from "./utilitytech.js";
 import { gameNow } from "./clock.js";
 import { calendar, waterAt } from "./seasons.js";
-import { lines, components, pressure, closed, pipeLimit } from "./lines.js";
+import { lines, components, pressure, closed } from "./lines.js";
 import {
   WIND,
   SOLAR,
@@ -51,6 +59,9 @@ export const irrigationHours = [
   "Morning · 05–11",
   "Evening · 16–22",
   "Off",
+  "Smart · when dry",
+  "Smart · 05–11",
+  "Smart · 16–22",
 ];
 export const priorities = ["Low", "Normal", "High", "Essential"];
 const caches = new WeakMap();
@@ -107,10 +118,11 @@ function district(map, id) {
   return map.get(id);
 }
 function scheduled(p, h) {
+  const mode = (p.hours || 0) % 4;
   return (
-    !p.hours ||
-    (p.hours === 1 && h >= 5 && h < 11) ||
-    (p.hours === 2 && h >= 16 && h < 22)
+    !mode ||
+    (mode === 1 && h >= 5 && h < 11) ||
+    (mode === 2 && h >= 16 && h < 22)
   );
 }
 function byPriority(s, a, b) {
@@ -205,9 +217,12 @@ function distribute(s, map, grid, water, dt, now, preview = false) {
         draw -= amount;
         if (!b.now || (!essential && b.now <= floor)) first++;
       }
+      if (essential) net.essential = (net.essential || 0) + need;
       net.used += need;
       network.lit.add(i);
     }
+    net.stored = 0;
+    net.usable = 0;
     let spare = available * dt;
     for (const b of banks) {
       const gain = Math.min(spare, b.max - b.now);
@@ -218,6 +233,8 @@ function distribute(s, map, grid, water, dt, now, preview = false) {
         s.valley.dirty = true;
       }
       network.charged += next;
+      net.stored += next;
+      net.usable += Math.max(0, next - (b.max * reserve) / 100);
     }
     network.generated += net.generated;
     network.used += net.used;
@@ -245,7 +262,8 @@ function riverside(i) {
   return false;
 }
 function solveElectric(s, g, sky, dt, now, preview = false) {
-  const bonus = s.valley.town?.learned?.includes(7) ? 2 : 0;
+  const bonus =
+    (s.valley.town?.learned?.includes(7) ? 2 : 0) + (upgraded(s, 2) ? 3 : 0);
 
   for (const i of g.sites) {
     const p = s.plots[i];
@@ -329,8 +347,19 @@ export function updatePower(s, now = gameNow(), force = false) {
   g.sky = sky;
   g.now = now;
   solveElectric(s, g, sky, dt, now);
+  solveWater(s, g, c, dt, false);
+  recordUsage(s, g, dt);
+  finishGrid(c, g, changed, prev);
+  return g;
+}
+
+function solveWater(s, g, c, dt, preview) {
+  const { sky, now } = g;
   const active = [];
   const sources = [];
+  g.limit = reach(s);
+  g.paused = new Map();
+  let dry;
   for (const i of c.sites) {
     if (s.plots[i].until) continue;
     active.push(i);
@@ -338,9 +367,22 @@ export function updatePower(s, now = gameNow(), force = false) {
       id = p.building,
       rank = p.rank || 1;
     if (!flow[id] && ![2, 8, PUMP, RAIN, TOWER, FILTER].includes(id)) continue;
-    if ([9, 10].includes(id) && !scheduled(p, sky.hour)) {
-      g.sleep.add(i);
-      continue;
+    if (id === 9 || id === 10) {
+      let reason;
+      if (!scheduled(p, sky.hour))
+        reason = p.hours === 3 ? "Irrigation off" : "Outside watering hours";
+      else if (p.hours >= 4) {
+        if (sky.wet) reason = "Rain is watering this area";
+        else {
+          dry ??= c.dry = dryMap(s, now, c.dry);
+          if (!dryInRange(dry, i, p)) reason = "Waiting for dry crops or trees";
+        }
+      }
+      if (reason) {
+        g.sleep.add(i);
+        g.paused.set(i, reason);
+        continue;
+      }
     }
     if (flow[id]) g.water.demand += flow[id];
     // Keep available outlets even before the player lays their first pipe.
@@ -370,7 +412,7 @@ export function updatePower(s, now = gameNow(), force = false) {
           continue;
         }
       }
-      net.generated += (id === PUMP ? 40 : id === 8 ? 8 : 4) * rank;
+      net.generated += (id === PUMP ? pumpRate(s) : id === 8 ? 8 : 4) * rank;
       net.sources.push(i);
     }
   }
@@ -383,7 +425,7 @@ export function updatePower(s, now = gameNow(), force = false) {
   g.waterOutlets = sources;
   for (const net of g.water.nets.values())
     net.stores = net.stores.filter((i) => {
-      if (c.dist[i] <= pipeLimit) return true;
+      if (c.dist[i] <= g.limit) return true;
       g.faults.set(i, "Storage needs a water main");
       return false;
     });
@@ -391,7 +433,7 @@ export function updatePower(s, now = gameNow(), force = false) {
     const id = s.plots[i].building;
     if (!c.w[i] || g.sleep.has(i) || (!flow[id] && id !== FILTER)) continue;
     const net = g.water.nets.get(c.w[i]);
-    if (c.dist[i] > pipeLimit) {
+    if (c.dist[i] > g.limit) {
       if (!g.faults.has(i))
         g.faults.set(
           i,
@@ -405,19 +447,45 @@ export function updatePower(s, now = gameNow(), force = false) {
     }
     net.loads.push(i);
   }
-  distribute(s, g.water.nets, g, true, dt, now);
+  distribute(s, g.water.nets, g, true, dt, now, preview);
   for (const i of active) {
     const id = s.plots[i].building;
     if (
       id === FILTER &&
       g.treated.has(c.w[i]) &&
       g.lit.has(i) &&
-      c.dist[i] <= pipeLimit
+      c.dist[i] <= g.limit
     )
       g.water.lit.add(i);
     if (id === PUMP && g.lit.has(i) && !g.water.lit.has(i) && !g.faults.has(i))
       g.faults.set(i, "Connect outlet pipe");
   }
+}
+export function forecastNetwork(s, grid, layer, mask) {
+  const plan = { ...grid.lines, [layer]: mask };
+  const c = {
+    plan,
+    sites: grid.sites,
+    w: layer === "w" ? components(mask) : grid.w,
+  };
+  const g = {
+    ...totals(),
+    water: totals(),
+    sites: c.sites,
+    lines: plan,
+    c: layer === "c" ? components(mask) : grid.c,
+    w: c.w,
+    faults: new Map(),
+    sleep: new Set(),
+    treated: new Set(),
+    sky: grid.sky,
+    now: grid.now,
+  };
+  solveElectric(s, g, g.sky, 2, g.now, true);
+  solveWater(s, g, c, 2, true);
+  return g;
+}
+function finishGrid(c, g, changed, prev) {
   if (
     !same(prev?.water.lit, g.water.lit) ||
     !same(prev?.lit, g.lit) ||
@@ -434,7 +502,6 @@ export function updatePower(s, now = gameNow(), force = false) {
     [...g.faults].some(([i, msg]) => prev.faults.get(i) !== msg);
   g.visual = (prev?.visual || 0) + (visualChange ? 1 : 0);
   c.grid = g;
-  return g;
 }
 export function power(s) {
   const c = cache(s);

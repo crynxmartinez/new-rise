@@ -1,3 +1,5 @@
+import { symbols, needsPipe } from "./utilityicons.js";
+import { PUMP, FILTER } from "./sites.js";
 import { crops } from "./farm.js";
 import { trees } from "./orchard.js";
 import { species } from "./livestock.js";
@@ -43,7 +45,7 @@ const routes = [
     "Connect power & water",
     "Utilities · Drag cables and pipes between dots",
     "building52",
-    "electricity wire underground mains irrigation valve switch pressure",
+    "electricity wire underground mains irrigation valve switch pressure smart connect trace route districts daily usage battery upgrades",
   ],
   [
     "crew",
@@ -297,11 +299,20 @@ export function destinations(query, level, portrait) {
 }
 
 const paths = {
+  chart: "M3 3v18h18M8 16v-5m5 5V5m5 11V8",
   search: "M16 16l5 5 M18 10a8 8 0 1 1-16 0a8 8 0 1 1 16 0",
   back: "M20 12H4m7-7-7 7 7 7",
   pin: "M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
-  water: "M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM9 15q0 2 2 3",
-  power: "M14 2 4 14h7l-1 8 10-13h-7Z",
+  ...symbols,
+  cable: "M3 6h3v5H3zM4.5 3v3M6 9h2v5a4 4 0 0 0 8 0V9h2M18 6h3v5h-3zM19.5 3v3",
+  pipe: "M3 6h9a6 6 0 0 1 6 6v8h-5v-8a1 1 0 0 0-1-1H3ZM4 4v9m7 6h9",
+  main: "M2 8h20v8H2ZM5 5v14m3-14v14m8-14v14m3-14v14",
+  switch:
+    "M7 6h10a6 6 0 1 1 0 12H7a6 6 0 0 1 0-12ZM10 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  valve: "M2 9l20 10V9L2 19ZM12 14V5M7 5h10",
+  guide: "M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15",
+  down: "m5 9 7 7 7-7",
+  settings: "M3 7h6m4 0h8M3 17h10m4 0h4M9 4v6h4V4ZM13 14v6h4v-6Z",
   move: "M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3",
   upgrade: "M4 12l8-8 8 8M4 20l8-8 8 8",
   remove: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
@@ -396,23 +407,51 @@ export function tabIcon(id, portrait) {
 }
 export function connectionIssue(grid, id, i) {
   const issue = grid.faults.get(i);
-  if (
-    issue === "Missing cable" &&
-    (flow[id] || id === 57 || id === 61) &&
-    !grid.lines.w[i]
-  )
+  if (issue === "Missing cable" && needsPipe(id) && !grid.lines.w[i])
     return "Missing cable and pipe";
   return issue;
 }
-export function serviceNeeds(id) {
-  const power = electric[id],
-    water = flow[id];
-  if (!power && !water) return "";
+export function serviceNeeds(id, grid, i) {
+  if (!electric[id] && !needsPipe(id)) return "";
+  function chip(kind, label, supplied) {
+    const status = !grid
+      ? ""
+      : grid.sleep.has(i)
+        ? "Paused"
+        : supplied
+          ? "On"
+          : "Off";
+    return (
+      '<span class="needChip ' +
+      kind +
+      '" data-status="' +
+      status +
+      '">' +
+      mark(kind) +
+      label +
+      (status ? " · " + status : "") +
+      "</span>"
+    );
+  }
+  const power = electric[id]
+    ? chip("power", electric[id] + " kW", grid?.lit.has(i))
+    : "";
+  const water = needsPipe(id)
+    ? chip(
+        "water",
+        id === PUMP
+          ? "Outlet"
+          : id === FILTER
+            ? "Water pipe"
+            : flow[id] + " L/min",
+        grid?.water.lit.has(i),
+      )
+    : "";
   return (
-    '<div class="needs">' +
-    (recipes[id] ? "Automation " : "") +
-    (power ? "<span>" + mark("power") + power + " kW</span>" : "") +
-    (water ? "<span>" + mark("water") + water + " L/min</span>" : "") +
-    "</div>"
+    '<span class="needs">' +
+    (recipes[id] ? "Automation" : "Needs") +
+    power +
+    water +
+    "</span>"
   );
 }

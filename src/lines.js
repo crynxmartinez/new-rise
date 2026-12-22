@@ -11,11 +11,19 @@ export const tools = {
   cutPipe: ["Remove pipe", "w", 0],
 };
 // Each row is saved only when occupied. A line and a pipe can share every tile.
+// Low three bits store the line fitting. Each district has its own adjacent network.
+// The first seven characters preserve the original compact save format.
+export const districtColors = ["#f2eed4", "#e7adfa", "#82f49d", "#75cfff"];
+export const districts = ["Shared", "Residential", "Farming", "Production"];
+const glyphs = "0123456__ABCDEF__GHIJKL__MNOPQR";
+export const zoneOf = (value) => value >> 3;
+export const fitting = (value) => value & 7;
+export const joins = (a, b) => !!a && !!b && zoneOf(a) === zoneOf(b);
 const cache = new WeakMap();
 function readLayer(rows) {
   const mask = new Uint8Array(area);
   for (const [y, row] of Object.entries(rows || {}))
-    for (let x = 0; x < N; x++) mask[y * N + x] = row.charCodeAt(x) - 48;
+    for (let x = 0; x < N; x++) mask[y * N + x] = glyphs.indexOf(row[x]);
   return mask;
 }
 export function lines(s) {
@@ -26,9 +34,9 @@ export function lines(s) {
   cache.set(s, data);
   return data;
 }
-export const closed = (v) => v === 4 || v === 6;
-export const large = (v) => v === 2 || v >= 5;
-export const control = (v) => v >= 3;
+export const closed = (v) => fitting(v) === 4 || fitting(v) === 6;
+export const large = (v) => fitting(v) === 2 || fitting(v) >= 5;
+export const control = (v) => fitting(v) >= 3;
 export function validLines(s, owned) {
   const raw = s.valley.lines;
   if (raw === undefined) return true;
@@ -46,12 +54,21 @@ export function validLines(s, owned) {
         !/^(0|[1-9][0-9]?)$/.test(k) ||
         +k >= N ||
         typeof row !== "string" ||
-        row.length !== N ||
-        (layer === "c" ? /[^0134]/ : /[^0-6]/).test(row)
+        row.length !== N
       )
         return false;
-      for (let x = 0; x < N; x++)
-        if (row[x] !== "0" && !owned(s, +k * N + x)) return false;
+      for (let x = 0; x < N; x++) {
+        if (row[x] === "0") continue;
+        const v = glyphs.indexOf(row[x]);
+        if (
+          v < 0 ||
+          !fitting(v) ||
+          fitting(v) > 6 ||
+          (layer === "c" && ![1, 3, 4].includes(fitting(v))) ||
+          !owned(s, +k * N + x)
+        )
+          return false;
+      }
     }
   }
   return true;
@@ -71,50 +88,100 @@ export function runTiles(a, b, flip = false) {
   if (!flip) leg(dy, N);
   return ids;
 }
-export function quoteLine(s, tool, a, b, owned, flip = false) {
-  const [, layer, rate] = tools[tool],
+export function quoteLine(s, tool, a, b, owned, flip = false, zone = 0) {
+  return priceRoute(s, tool, runTiles(a, b, flip), owned, zone, null, flip);
+}
+export function priceRoute(
+  s,
+  tool,
+  ids,
+  owned,
+  zone,
+  mains = null,
+  flip = false,
+) {
+  const a = ids[0],
+    b = ids.at(-1),
+    [, layer, rate] = tools[tool],
     mask = lines(s)[layer],
-    ids = runTiles(a, b, flip),
     edits = [];
   let cost = 0,
     error = "";
-  if (!ids.length || ids.some((i) => !owned(s, i)))
+  if (!Number.isInteger(zone) || !districts[zone]) error = "Choose a district";
+  else if (!ids.length || ids.some((i) => !owned(s, i)))
     error = "Keep the whole run inside your land";
   else if (rate === 3 && (a !== b || !mask[a]))
     error = "Click one existing " + (layer === "c" ? "cable" : "pipe");
   else
     for (const i of ids) {
-      const before = mask[i];
+      const before = mask[i],
+        size = mains?.has(i) ? 2 : rate;
+      if (before && rate > 0 && rate < 3 && zoneOf(before) !== zone) {
+        error =
+          "Line belongs to " +
+          districts[zoneOf(before)] +
+          ". Change district or reroute.";
+        break;
+      }
       let after = before;
       if (rate === 0) after = 0;
       else if (rate === 3)
         after = control(before)
           ? before + (closed(before) ? -1 : 1)
           : large(before)
-            ? 5
-            : 3;
-      else if (!before) after = rate;
-      else if (rate === 2 && !large(before))
-        after = control(before) ? before + 2 : 2;
+            ? before + 3
+            : before + 2;
+      else if (!before) after = size + zone * 8;
+      else if (size === 2 && !large(before))
+        after = control(before) ? before + 2 : before + 1;
       if (after === before) continue;
       edits.push([i, after]);
       cost += before
-        ? rate === 2
+        ? size === 2
           ? 1
           : rate === 3 && !control(before)
             ? 3
             : 0
-        : rate;
+        : size;
     }
   if (!error && !edits.length)
     error = rate ? "Already installed" : "Nothing to remove";
   if (!error && s.coins < cost)
     error = "Need " + (cost - s.coins) + " more gold";
-  return { a, b, flip, tool, layer, ids, edits, cost, error };
+  return { a, b, flip, tool, layer, ids, edits, cost, error, zone, mains };
+}
+export function districtQuote(s, layer, i, zone) {
+  const mask = lines(s)[layer],
+    ids = [],
+    edits = [];
+  const groups = components(mask);
+  if (!groups[i] || !Number.isInteger(zone) || !districts[zone])
+    return { error: "Select an open line and a district." };
+  for (let j = 0; j < mask.length; j++)
+    if (groups[j] === groups[i] && zoneOf(mask[j]) !== zone) {
+      ids.push(j);
+      edits.push([j, zone * 8 + fitting(mask[j])]);
+    }
+  return {
+    layer,
+    zone,
+    a: i,
+    b: i,
+    ids,
+    edits,
+    tool: layer === "c" ? "cable" : "pipe",
+    district: true,
+    cost: 0,
+    error: ids.length ? "" : "Already in this district",
+  };
 }
 export function install(s, plan, owned) {
   const { tool, a, b, flip } = plan;
-  const q = quoteLine(s, tool, a, b, owned, flip);
+  const q = plan.district
+    ? districtQuote(s, plan.layer, a, plan.zone)
+    : plan.smart
+      ? priceRoute(s, tool, plan.ids, owned, plan.zone, plan.mains)
+      : quoteLine(s, tool, a, b, owned, flip, plan.zone);
   if (q.error) return q.error;
   if (
     plan.cost !== q.cost ||
@@ -128,7 +195,7 @@ export function install(s, plan, owned) {
   for (const [i, val] of q.edits) {
     const y = Math.floor(i / N);
     if (!changed.has(y)) changed.set(y, (rows[y] || blank).split(""));
-    changed.get(y)[i % N] = String(val);
+    changed.get(y)[i % N] = glyphs[val];
   }
   for (const [y, chars] of changed) {
     const row = chars.join("");
@@ -150,8 +217,9 @@ export function components(mask) {
     queue = new Uint16Array(area);
   let count = 0,
     tail = 0;
+  let zone;
   function push(i) {
-    if (mask[i] && !closed(mask[i]) && !group[i]) {
+    if (mask[i] && !closed(mask[i]) && !group[i] && zoneOf(mask[i]) === zone) {
       group[i] = count;
       queue[tail++] = i;
     }
@@ -159,6 +227,7 @@ export function components(mask) {
   for (let i = 0; i < area; i++) {
     if (group[i] || !mask[i] || closed(mask[i])) continue;
     count++;
+    zone = zoneOf(mask[i]);
     tail = 0;
     push(i);
     for (let head = 0; head < tail; head++) {
@@ -185,8 +254,8 @@ export function pressure(mask, group, sources) {
       dist[i] = 0;
       current.push(i);
     }
-  function visit(i, d) {
-    if (!open(i)) return;
+  function visit(i, d, from) {
+    if (!open(i) || !joins(mask[i], mask[from])) return;
     const main = large(mask[i]),
       cost = main ? d : d + 1;
     if (cost >= dist[i]) return;
@@ -197,10 +266,10 @@ export function pressure(mask, group, sources) {
   for (let d = 0; current.length; d++) {
     for (const j of current) {
       if (dist[j] !== d) continue;
-      if (j % N) visit(j - 1, d);
-      if (j % N !== N - 1) visit(j + 1, d);
-      visit(j - N, d);
-      visit(j + N, d);
+      if (j % N) visit(j - 1, d, j);
+      if (j % N !== N - 1) visit(j + 1, d, j);
+      visit(j - N, d, j);
+      visit(j + N, d, j);
     }
     current.length = 0;
     [current, next] = [next, current];

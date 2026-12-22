@@ -161,20 +161,41 @@ dialog[data-view] #body .chosen-plan {
 #body .ingredient > .sign {
   color: #adeda6;
 }
-#body .needs {
+#body .needs,
+#management .needs {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 5px;
   flex-wrap: wrap;
-  margin-top: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  margin: 6px 0 2px;
+  font: 600 12px system-ui;
   color: #dfedde;
 }
-.needs .power {
+.needChip {
+  display: inline-flex;
+  align-items: center;
+  background: #0b272b99;
+  padding: 3px 7px;
+  border-radius: 7px;
+  white-space: nowrap;
+  border: 1px solid #afcdc331;
+}
+.needChip[data-status="Off"] {
+  color: #ffc1a0;
+  border-color: #f49f757a;
+}
+.needChip[data-status="On"] {
+  color: #b6efbf;
+}
+.sign.power,
+.sign.water {
+  fill: currentColor;
+  stroke-width: 1px;
+}
+.sign.power {
   color: #ffcf61;
 }
-.needs .water {
+.sign.water {
   color: #82dfff;
 }
 .needs .sign {

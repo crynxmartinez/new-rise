@@ -25,6 +25,8 @@ try {
     return [843 + 1.45 * (48 * u - 38 * v), 410 + 1.45 * (23 * u + 29 * v)];
   };
   async function run(cmd, a, b, cost) {
+    if (!(await p.locator('[data-grid="' + cmd + '"]').count()))
+      await grid("maintenance");
     await grid(cmd);
     await p.mouse.move(...tile(a));
     await p.mouse.down();
@@ -45,8 +47,31 @@ try {
     await grid("accept");
   }
   await p.locator('[data-grid="cable"]').waitFor();
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: "tests/utility-badges.png" });
+  await p.click("#utilities");
   await p.screenshot({ path: "tests/utilities-start.png" });
+  assert.equal(await p.locator(".netMeter").count(), 2);
+  assert.match(await p.innerText(".netIssues"), /3 buildings need attention/);
+  await grid("layer:c");
+  assert.match(await p.innerText("#netQuote"), /Power only/);
+  await grid("layer:w");
+  assert.match(await p.innerText("#netQuote"), /Water only/);
+  await grid("inspect");
+  await grid("help");
+  assert.match(await p.innerText(".gridGuide"), /Connect a sprinkler/);
+  await grid("help");
+  await grid("storage");
+  await p.locator('[data-grid-set="reserve"]').selectOption("30");
+  await grid("storage");
   const start = await save();
+  assert.equal(start.valley.waterReserve, 30);
+  await p.mouse.click(...tile(4759));
+  await grid("smart:c");
+  assert.match(await p.innerText(".quote"), /5 gold/);
+  await grid("cancel");
+  assert.equal((await save()).coins, start.coins);
   await run("cable", 4359, 4759, 5);
   // A bent run from a powered, unpiped pump is two steps beyond the limit.
   await grid("pipe");
@@ -82,8 +107,20 @@ try {
   await grid("inspect");
   await p.screenshot({ path: "tests/utilities-online.png" });
   await p.mouse.click(...tile(4756));
+  await grid("trace:w");
+  assert.match(await p.innerText(".utilitySite"), /River pump/);
+  await p.screenshot({ path: "tests/utility-trace.png" });
+  await grid("trace:w");
   const setting = (key, value) =>
     p.locator('[data-grid-set="' + key + '"]').selectOption(value);
+  await setting("district:w", "2");
+  assert.match(await p.innerText(".quote"), /Farming/);
+  await grid("cancel");
+  await setting("hours", "4");
+  await p
+    .locator(".utilitySite")
+    .filter({ hasText: "Waiting for dry" })
+    .waitFor();
   await setting("priority", "2");
   await setting("hours", "3");
   const schedule = await save();
@@ -96,6 +133,19 @@ try {
   assert.ok((await p.locator(".objective.met").count()) >= 2);
   await p.click("#close");
   await p.click("#utilities");
+  await grid("maintenance");
+  await grid("cutCable");
+  await p.mouse.click(...tile(4559));
+  assert.match(await p.innerText(".netLoss"), /Sprinkler/);
+  await p.screenshot({ path: "tests/utility-outage.png" });
+  await grid("cancel");
+  await grid("history");
+  await p.locator(".utilityChart").first().waitFor();
+  await p.screenshot({ path: "tests/utility-usage.png" });
+  await grid("history");
+  await grid("retrofits");
+  assert.match(await p.innerText(".gridGuide"), /Unlock at Barn 3/);
+  await grid("retrofits");
   await run("valve", 4758, 4758, 3);
   await run("valve", 4758, 4758, 0);
   await p.mouse.move(...tile(4758));
@@ -129,6 +179,20 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   await p.click("#utilities");
   await p.screenshot({ path: "tests/utilities-mobile.png" });
+  await grid("tools");
+  assert.ok(
+    await p.locator('[data-grid="cable"]').evaluate((el) => {
+      const rect = el.getBoundingClientRect(),
+        view = el.closest(".mgBody").getBoundingClientRect();
+      return rect.top >= view.top && rect.bottom <= view.bottom;
+    }),
+  );
+  await grid("find:4759");
+  assert.match(await p.innerText(".utilitySite"), /Missing cable/);
+  assert.match(await p.innerText(".utilitySite"), /2 kW · Off/);
+  await grid("repair:cable");
+  assert.match(await p.innerText("#netQuote"), /Drag from a generator/);
+  await grid("maintenance");
   assert.ok(
     await p
       .locator(".mgBody")

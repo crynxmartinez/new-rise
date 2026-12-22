@@ -6,7 +6,7 @@ import {
   connectionIssue,
 } from "./guide.js";
 import { trees } from "./orchard.js";
-import { serviceStatus } from "./gridview.js";
+import { utilityHelp, serviceStatus } from "./gridview.js";
 import { hireOptions } from "./residences.js";
 import { bed } from "./community.js";
 import { maxLevel, nextGrowth, sizeLabel } from "./footprints.js";
@@ -91,25 +91,6 @@ const safeNote = (w) =>
     .replaceAll(">", "&gt;");
 const jobName = (j) =>
   j.action + (j.action === "Plant" ? " " + crops[j.choice].name : "");
-function utilityHelp(id, fault) {
-  if (fault === "Missing cable and pipe")
-    return id === 57
-      ? "Connect a generator, then run a main from the pump to a water user."
-      : "Connect a generator by cable and a water source by pipe.";
-  if (fault === "Missing cable")
-    return [52, 53, 62].includes(id)
-      ? "Drag a cable from here to a device."
-      : "Drag a cable from a generator to this building.";
-  if (fault === "Missing pipe")
-    return [8, 57, 59, 60].includes(id)
-      ? "Run a water main from here to a water user."
-      : "Run a pipe from a well, tank or powered pump.";
-  if (fault.includes("overload"))
-    return "Add generation or lower another building’s priority.";
-  if (fault.includes("pressure"))
-    return "Upgrade the long section to a water main.";
-  return "Inspect the connection and supply on the utility map.";
-}
 export function panels(state, { button: b, row, portrait, blueprint }) {
   const s = state.game,
     v = s.valley;
@@ -587,6 +568,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
       lv = rank(p);
     if (p.until)
       return (
+        serviceNeeds(id) +
         row(
           "building" + id,
           p.upgrading ? "Upgrading" : "Under construction",
@@ -604,7 +586,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
       const grid = power(s),
         fault = connectionIssue(grid, id, i);
       const note = grid.sleep.has(i)
-        ? "Outside watering hours"
+        ? grid.paused.get(i)
         : fault ||
           serviceStatus(s, i).replace(/^Online · .*$/, "Online") ||
           "Utility connection";
@@ -619,7 +601,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         "<div><b>" +
         note +
         "</b>" +
-        serviceNeeds(id) +
+        serviceNeeds(id, grid, i) +
         (help ? "<small>" + help + "</small>" : "") +
         "</div>" +
         b("Utilities", "townSite:power", false, !!fault) +

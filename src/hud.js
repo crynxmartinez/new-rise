@@ -1,3 +1,5 @@
+import { pumpRate, upgraded } from "./utilitytech.js";
+import { utilityIcon } from "./utilityicons.js";
 import { baseSize, foundation, sizeLabel } from "./footprints.js";
 import { drawEstate, dimensions, millRotor } from "./architecture.js";
 import { power } from "./grid.js";
@@ -222,18 +224,35 @@ function icon(canvas, level) {
       g.fillStyle = color;
       g.fillRect(x, y, w, h);
     }
+  } else if (kind === "utilities") {
+    utilityIcon(g, "power", -8, -3, 33);
+    utilityIcon(g, "water", 10, 6, 24);
   } else if (kind === "water") {
+    // Enamel watering can for hand watering.
+    g.lineWidth = 3;
+    g.strokeStyle = "#9be4e8";
     g.beginPath();
-    g.moveTo(0, -21);
-    g.bezierCurveTo(3, -14, 16, -1, 16, 6);
-    g.arc(0, 6, 16, 0, Math.PI);
-    g.bezierCurveTo(-16, -1, -3, -14, 0, -21);
-    g.fillStyle = "#54c8fa";
-    g.fill();
-    g.strokeStyle = "#d6f7ff";
-    g.lineWidth = 2;
+    g.arc(-10, 2, 9, 1, 5);
     g.stroke();
-    oval(g, -6, 3, 3, 6, "#eefbff");
+    g.fillStyle = "#419fad";
+    g.beginPath();
+    g.moveTo(3, 4);
+    g.lineTo(16, -7);
+    g.lineTo(18, -4);
+    g.lineTo(6, 11);
+    g.fill();
+    g.fillStyle = "#327787";
+    g.beginPath();
+    g.roundRect(-13, -6, 21, 21, 4);
+    g.fill();
+    g.fillStyle = "#6bd2d1";
+    g.fillRect(-13, -4, 21, 15);
+    g.fillStyle = "#c9fff1";
+    g.fillRect(-13, -6, 21, 3);
+    g.fillStyle = "#ffcd66";
+    g.fillRect(13, -9, 7, 6);
+    utilityIcon(g, "water", 16, 7, 11);
+    utilityIcon(g, "water", -3, 4, 13);
   } else if (kind === "plow") {
     g.rotate(0.72);
     g.fillStyle = "#f8b454";
@@ -416,6 +435,13 @@ function requirements(b) {
     .filter(Boolean)
     .join(" · ");
 }
+function buildingDescription(s, b, id) {
+  if (id === 57)
+    return b.description.replace("40 L/min", pumpRate(s) + " L/min");
+  return [52, 53].includes(id) && upgraded(s, 2)
+    ? b.description + " Tuning adds 3 kW per level while generating."
+    : b.description;
+}
 function blueprint(s, b, i) {
   const kit = starterKit(s);
   const cost = kit[i]
@@ -438,7 +464,7 @@ function blueprint(s, b, i) {
     "</div><div><h2>" +
     b.name +
     "</h2><small>" +
-    b.description +
+    buildingDescription(s, b, i) +
     "</small>" +
     serviceNeeds(i) +
     "<strong>" +
@@ -1143,6 +1169,7 @@ export function hud(state, commit) {
           buildings[p.building].name + " · Lv. " + rank(p),
           place +
             (resident ? " · " + resident : "") +
+            serviceNeeds(p.building, p.until ? undefined : grid, i) +
             (!p.until && fault
               ? '<span class="issue">' + mark("alert") + fault + "</span>"
               : ""),
@@ -1199,7 +1226,7 @@ export function hud(state, commit) {
         "<div><b>" +
         location +
         "</b><small>" +
-        b.description +
+        buildingDescription(s, b, p.building) +
         "</small></div>" +
         button("Find", "locate:" + state.selected) +
         "</div>";

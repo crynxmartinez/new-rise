@@ -231,6 +231,10 @@ export function farmManager(state, ui, commit) {
     if (!m) open();
     if (tab === "power") {
       m.lineTool = "inspect";
+      m.help = false;
+      delete m.trace;
+      delete m.route;
+      delete m.routeGrid;
       delete m.pending;
       delete m.layerFilter;
     }
@@ -529,11 +533,38 @@ export function farmManager(state, ui, commit) {
   panel.onclick = (e) => {
     const actionGrid = e.target.closest("[data-grid]")?.dataset.grid;
     if (actionGrid) {
+      if (actionGrid === "tools") {
+        const first = body.querySelector('[data-grid="cable"]');
+        first.focus({ preventScroll: true });
+        body.scrollTop = body.scrollHeight;
+        body.querySelector(".connectHead").scrollIntoView({ block: "nearest" });
+        return;
+      }
       const saved = gridAction(state, m, ui, actionGrid);
       if (!m) return;
-      if (!actionGrid.startsWith("page:")) body.scrollTop = 0;
+      const drawer = [
+        "storage",
+        "maintenance",
+        "history",
+        "retrofits",
+        "districts",
+      ].includes(actionGrid);
+      if (
+        !drawer &&
+        !actionGrid.startsWith("page:") &&
+        !actionGrid.startsWith("retrofit:")
+      )
+        body.scrollTop = 0;
       if (saved) change();
       else render();
+      if (drawer && m[actionGrid]) {
+        body.scrollTop = body.scrollHeight;
+        body
+          .querySelector('[data-grid="' + actionGrid + '"]')
+          .scrollIntoView({ block: "nearest" });
+      }
+      if (actionGrid === "help" && m.help)
+        body.querySelector(".gridGuide").scrollIntoView({ block: "nearest" });
       return;
     }
     const custom = e.target.closest("[data-town]")?.dataset.town;
@@ -570,6 +601,7 @@ export function farmManager(state, ui, commit) {
       delete m.notice;
       m.tab = val;
       m.drawing = false;
+      if (val === "power") return state.showTown("power");
       if (val === "map") m.layer = "workers";
       body.scrollTop = 0;
       return render();
@@ -635,6 +667,10 @@ export function farmManager(state, ui, commit) {
     const el = e.target;
     if (el.dataset.gridSet) {
       if (gridAction(state, m, ui, el.dataset.gridSet, el.value)) change();
+      else {
+        if (m.pending || m.notice) body.scrollTop = 0;
+        render();
+      }
       return;
     }
     if (el.dataset.townSet) {
@@ -747,7 +783,7 @@ export function farmManager(state, ui, commit) {
       const tool = m.lineTool || "inspect";
       if (tool === "inspect") return;
       if (!end && m.preview?.a === a && m.preview?.b === b) return;
-      const q = quoteLine(s, tool, a, b, owned);
+      const q = quoteLine(s, tool, a, b, owned, false, m.district);
       if (end) {
         delete m.preview;
         m.pending = q;
@@ -761,7 +797,13 @@ export function farmManager(state, ui, commit) {
     },
     inspect(i) {
       if (m.tab === "power") {
+        if (m.pending) return;
+        if (m.trace) delete m.layerFilter;
+        delete m.trace;
+        delete m.route;
+        delete m.routeGrid;
         m.site = i;
+        m.help = false;
         body.scrollTop = 0;
         return render();
       }

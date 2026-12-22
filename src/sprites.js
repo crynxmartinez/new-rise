@@ -1,3 +1,4 @@
+import { utilityIcon } from "./utilityicons.js";
 import {
   crop,
   soil,
@@ -199,7 +200,7 @@ export function drawField(g, p, x, y, i, t, now) {
       crop(ctx, p.id, growth, (phase * Math.PI) / count);
       if (p.dry) {
         oval(ctx, 0, -24, 7, 7, "#254553");
-        oval(ctx, 0, -24, 4, 5, "#6edcff");
+        utilityIcon(ctx, "water", 0, -24, 12);
       }
     }
   });

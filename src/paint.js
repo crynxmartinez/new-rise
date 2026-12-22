@@ -1,3 +1,5 @@
+import { power } from "./grid.js";
+import { drawInputs, missingInputs } from "./utilityicons.js";
 import { buildingPlan, fitsMove } from "./expansion.js";
 import { onMap, foundation } from "./footprints.js";
 import { buildingOrigin } from "./architecture.js";
@@ -861,6 +863,17 @@ export function paint(g, state, time) {
   if (state.management?.tab === "power") {
     drawGrid(g, state, cells, visible);
     return;
+  }
+  if (!state.management && !state.review && !state.peek && !overview) {
+    const grid = power(game);
+    if (grid.faults.size)
+      for (const { i, x, y } of state.groundLayer.objects) {
+        if (!grid.faults.has(i)) continue;
+        const p = game.plots[i],
+          mask = missingInputs(grid, p.building, i);
+        if (!mask || p.until) continue;
+        drawInputs(g, mask, x, y - (p.wings?.length ? 85 : 57), 1 / c.z);
+      }
   }
   ambience(g, state, t, now);
   zoneOverlays(g, state, true);

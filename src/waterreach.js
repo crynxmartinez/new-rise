@@ -3,18 +3,18 @@ import { closed, large, pressure, pipeLimit, noSource } from "./lines.js";
 const tiles = (n) => n + " " + (n === 1 ? "tile" : "tiles");
 const previews = new WeakMap();
 
-export function waterTip(value, d) {
+export function waterTip(value, d, limit = pipeLimit) {
   if (closed(value))
     return "Valve closed\nSelect Valve and click here to reopen it.";
   if (d === noSource)
     return "No water source\nConnect to a working pump, well or tank. Check for closed valves.";
-  if (d > pipeLimit) {
-    const extra = d - pipeLimit;
+  if (d > limit) {
+    const extra = d - limit;
     return (
       "Low pressure · " +
       tiles(extra) +
       " beyond reach\nSmall pipes reach " +
-      pipeLimit +
+      limit +
       " tiles. Select Main and upgrade " +
       extra +
       " small pipe " +
@@ -25,9 +25,9 @@ export function waterTip(value, d) {
   return (
     (large(value) ? "Water main" : "Small pipe") +
     " · " +
-    (d === pipeLimit
+    (d === limit
       ? "At the pressure limit"
-      : tiles(pipeLimit - d) + " of small pipe left")
+      : tiles(limit - d) + " of small pipe left")
   );
 }
 
@@ -36,13 +36,15 @@ export function waterTip(value, d) {
 export function waterPreview(grid, q) {
   if (
     !q ||
+    q.district ||
     !["pipe", "main"].includes(q.tool) ||
     !q.ids.length ||
     !q.edits.length
   )
     return null;
+  const limit = grid.limit;
   const cached = previews.get(q);
-  if (cached?.base === grid.dist) return cached;
+  if (cached?.base === grid.dist && cached.limit === limit) return cached;
   const mask = grid.lines.w.slice();
   for (const [i, v] of q.edits) mask[i] = v;
   const dist = pressure(mask, null, grid.waterOutlets);
@@ -54,7 +56,7 @@ export function waterPreview(grid, q) {
     const d = dist[i];
     if (closed(mask[i])) blocked = true;
     if (d === noSource) continue;
-    if (d > pipeLimit) over = Math.max(over, d - pipeLimit);
+    if (d > limit) over = Math.max(over, d - limit);
     else {
       reached++;
       furthest = Math.max(furthest, d);
@@ -66,17 +68,17 @@ export function waterPreview(grid, q) {
     : over
       ? tiles(over) +
         " too far. Use Main to stay within the " +
-        pipeLimit +
+        limit +
         "-tile limit."
       : !reached
         ? "No water source · Connect a working pump, well or tank."
-        : furthest === pipeLimit
-          ? "At the " + pipeLimit + "-tile limit. Continue with Main."
-          : tiles(pipeLimit - furthest) +
+        : furthest === limit
+          ? "At the " + limit + "-tile limit. Continue with Main."
+          : tiles(limit - furthest) +
             " of small pipe left · " +
             furthest +
             " / " +
-            pipeLimit +
+            limit +
             " used.";
   const title = blocked
     ? "Valve closed"
@@ -87,6 +89,7 @@ export function waterPreview(grid, q) {
         : "Disconnected";
   const result = {
     base: grid.dist,
+    limit,
     dist,
     mask,
     summary,

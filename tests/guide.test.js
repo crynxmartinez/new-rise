@@ -1,3 +1,4 @@
+import { missingInputs } from "../src/utilityicons.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -5,6 +6,7 @@ import {
   groups,
   blueprintTab,
   connectionIssue,
+  serviceNeeds,
   constructionTabs,
 } from "../src/guide.js";
 import { buildings } from "../src/land.js";
@@ -56,4 +58,25 @@ test("connection warnings distinguish a missing pair from a single missing line"
   assert.equal(connectionIssue(grid, 3, 5), "Missing cable");
   grid.lines.w[5] = 2;
   assert.equal(connectionIssue(grid, 11, 5), "Missing cable");
+});
+
+test("utility badges show separate inputs and distinguish outlets from demand", () => {
+  const grid = { sleep: new Set(), lit: new Set(), water: { lit: new Set() } };
+  assert.equal(serviceNeeds(4), "");
+  assert.match(serviceNeeds(11), /5 kW/);
+  assert.match(serviceNeeds(11), /2 L\/min/);
+  assert.equal(missingInputs(grid, 11, 4), 3);
+  assert.equal(missingInputs(grid, 57, 4), 1);
+  assert.match(serviceNeeds(57, grid, 4), /Outlet · Off/);
+  grid.lit.add(4);
+  assert.equal(missingInputs(grid, 57, 4), 0);
+  assert.equal(missingInputs(grid, 11, 4), 2);
+  assert.match(serviceNeeds(11, grid, 4), /5 kW · On/);
+  assert.match(serviceNeeds(11, grid, 4), /2 L\/min · Off/);
+  assert.equal(missingInputs(grid, 61, 4), 2);
+  grid.water.lit.add(4);
+  assert.equal(missingInputs(grid, 11, 4), 0);
+  grid.sleep.add(5);
+  assert.equal(missingInputs(grid, 10, 5), 0);
+  assert.match(serviceNeeds(10, grid, 5), /Paused/);
 });
