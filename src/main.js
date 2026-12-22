@@ -1611,9 +1611,13 @@ function loop(time) {
   tip.hidden =
     state.hover === -1 || state.mailDrop != null || replayAt !== null;
   if (state.plan && pointer) tip.hidden = false;
+  const previewLine = drag?.line != null ? manager.linePreview() : null;
+  const reach = pointer && previewLine;
+  if (reach) tip.hidden = false;
   if (!tip.hidden) {
-    const label =
-      state.management && state.hover >= 0
+    const label = reach
+      ? reach.title + "\n" + reach.summary
+      : state.management && state.hover >= 0
         ? manager.description(state.hover)
         : state.tool === "carry"
           ? dropError(
@@ -1630,9 +1634,30 @@ function loop(time) {
                 " panels · " +
                 (state.plan.cost ? state.plan.cost + " timber" : "Starter kit")
             : details(state.hover);
-    if (tip.textContent !== label) tip.textContent = label;
-    tip.style.left = Math.max(4, Math.min(w - 280, pointer.x + 16)) + "px";
-    tip.style.top = Math.max(4, pointer.y - 52) + "px";
+    const water = state.management?.tab === "power" && label.includes("\n");
+    if (
+      tip.textContent !== label ||
+      water !== tip.classList.contains("waterHint")
+    ) {
+      tip.classList.toggle("waterHint", water);
+      if (water) {
+        const title = document.createElement("strong"),
+          [heading, body] = label.split("\n");
+        title.textContent = heading;
+        tip.classList.toggle(
+          "waterGood",
+          !!reach?.reached && !reach.over && !reach.blocked,
+        );
+        tip.replaceChildren(title, "\n" + body);
+      } else tip.textContent = label;
+    }
+    tip.style.left =
+      Math.max(8, Math.min(w - (water ? 300 : 280), pointer.x + 16)) + "px";
+    tip.style.top =
+      (water
+        ? pointer.y + (pointer.y < 155 ? 22 : -22)
+        : Math.max(4, pointer.y - 52)) + "px";
+    tip.style.transform = water && pointer.y >= 155 ? "translateY(-100%)" : "";
   }
   canvas.style.cursor =
     drag?.moved && !drag.stroke && !drag.work

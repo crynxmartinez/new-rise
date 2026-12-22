@@ -273,6 +273,27 @@
   padding: 6px 9px;
   color: #ffdf86;
 }
+#tip.waterHint {
+  z-index: 9;
+  width: min(284px, calc(100vw - 16px));
+  white-space: pre-line;
+  line-height: 1.4;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: normal;
+}
+#tip.waterHint strong {
+  color: #ffad8d;
+  font-size: 15px;
+}
+#tip.waterHint.waterGood strong,
+#management .pressureInfo {
+  color: #94efff;
+}
+#management .pressureInfo,
+#management #netQuote {
+  white-space: pre-line;
+}
 #management .netMeter {
   display: grid;
   grid-template-columns: 1fr auto;

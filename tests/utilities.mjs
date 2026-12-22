@@ -39,10 +39,32 @@ try {
   await p.screenshot({ path: "tests/utilities-start.png" });
   const start = await save();
   await run("cable", 4359, 4759, 5);
+  // A bent run from a powered, unpiped pump is two steps beyond the limit.
+  await grid("pipe");
+  await p.mouse.move(...tile(4759));
+  await p.mouse.down();
+  await p.mouse.move(...tile(4353), { steps: 12 });
+  await p.locator("#tip").filter({ hasText: "2 tiles too far" }).waitFor();
+  assert.match(await p.locator("#netQuote").innerText(), /8-tile limit/);
+  await p.screenshot({ path: "tests/pipe-reach.png" });
+  await p.mouse.up();
+  assert.match(await p.locator(".quote").innerText(), /2 tiles too far/);
+  await grid("accept");
+  await grid("inspect");
+  await p.mouse.move(...tile(4453));
+  await p.locator("#tip").filter({ hasText: "Low pressure" }).waitFor();
+  assert.match(
+    await p.locator("#tip").innerText(),
+    /Main and upgrade 1 small pipe tile/,
+  );
+  await p.screenshot({ path: "tests/pipe-hover.png" });
+  await p.mouse.click(...tile(4453));
+  assert.match(await p.locator(".pressureInfo").innerText(), /Low pressure/);
+  await run("cutPipe", 4759, 4353, 0);
   await run("main", 4759, 4756, 8);
   await p.waitForTimeout(900);
   const done = await save();
-  assert.equal(done.coins, start.coins - 13);
+  assert.equal(done.coins, start.coins - 24);
   assert.equal(done.plots[4954].watered, true);
   assert.equal(done.plots[4559].building, 0);
   assert.ok(
@@ -67,6 +89,9 @@ try {
   await p.click("#utilities");
   await run("valve", 4758, 4758, 3);
   await run("valve", 4758, 4758, 0);
+  await p.mouse.move(...tile(4758));
+  await p.locator("#tip").filter({ hasText: "Valve closed" }).waitFor();
+  assert.match(await p.locator("#tip").innerText(), /reopen/);
   await p.reload();
   await p.locator('[data-grid="cable"]').waitFor();
   const restored = await save();

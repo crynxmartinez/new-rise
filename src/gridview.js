@@ -7,7 +7,8 @@ import {
   appliance,
   refreshGrid,
 } from "./grid.js";
-import { tools, control, closed, large, install, quoteLine } from "./lines.js";
+import { waterTip, waterPreview } from "./waterreach.js";
+import { tools, closed, install, quoteLine } from "./lines.js";
 import { buildings } from "./land.js";
 import { owned } from "./farm.js";
 import {
@@ -81,21 +82,27 @@ export function serviceStatus(s, i) {
   ].filter(Boolean);
   return demand.length ? "Online · " + demand.join(" + ") : "";
 }
-export function utilityTip(s, i) {
+export function utilityTip(s, i, m = {}) {
   const g = power(s),
     c = g.lines.c[i],
     w = g.lines.w[i];
+  if (m.layerFilter !== "c") {
+    const preview = waterPreview(g, m.pending);
+    const value = preview?.mask[i] ?? w;
+    if (value) {
+      const tip = waterTip(value, (preview?.dist ?? g.dist)[i]);
+      if (closed(value)) return tip;
+      if (s.plots[i]?.building === PUMP && g.faults.get(i) === "Missing cable")
+        return "Pump needs power\nUse Cable to connect the pump to a generator.";
+      if (tip.includes("\n") || preview) return tip;
+      if (!appliance(s.plots[i]) && !c) return tip;
+    }
+  }
   return [
     name(s, i) + " · " + coords(i),
     serviceStatus(s, i),
-    c ? (closed(c) ? "Switch off" : "Cable") : "",
-    w
-      ? closed(w)
-        ? "Valve closed"
-        : large(w)
-          ? "Water main"
-          : "Small pipe"
-      : "",
+    c && m.layerFilter !== "w" ? (closed(c) ? "Switch off" : "Cable") : "",
+    w && m.layerFilter !== "c" ? waterTip(w, g.dist[i]) : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -125,6 +132,9 @@ function inspect(s, i) {
       "<p>Water circuit · " +
       networkSummary(g.water, g.w[i]) +
       " L/min used / supplied</p>";
+  if (g.lines.w[i])
+    html +=
+      '<p class="pressureInfo">' + waterTip(g.lines.w[i], g.dist[i]) + "</p>";
   if (appliance(p)) {
     const id = p.building;
     if (electric[id] || flow[id])
@@ -192,6 +202,7 @@ export function gridPage(s, m) {
       "</div>";
   if (q) {
     const remove = tools[q.tool][2] === 0;
+    const plan = waterPreview(g, q);
     html +=
       '<div class="quote"><b>' +
       (q.error ||
@@ -201,7 +212,9 @@ export function gridPage(s, m) {
           (q.edits.length === 1 ? " tile · " : " tiles · ") +
           q.cost +
           " gold") +
-      '</b><div class="netButtons">' +
+      "</b>" +
+      (plan ? '<p class="pressureInfo">' + plan.summary + "</p>" : "") +
+      '<div class="netButtons">' +
       btn("accept", remove ? "Remove" : "Confirm", true, !!q.error) +
       (q.a % 100 !== q.b % 100 &&
       Math.floor(q.a / 100) !== Math.floor(q.b / 100)
@@ -216,9 +229,13 @@ export function gridPage(s, m) {
         ? "Click a building or line to inspect. Drag to pan."
         : tools[tool][2] === 3
           ? "Click a line to fit a control or toggle it."
-          : "Drag between building centers. " +
-            tools[tool][2] +
-            " gold per new tile.") +
+          : tool === "pipe"
+            ? "Drag from a water source. Small pipes reach 8 tiles. Red marks low pressure."
+            : tool === "main"
+              ? "Drag over a pipe to upgrade it for 1 gold per tile. Mains preserve pressure."
+              : "Drag between building centers. " +
+                tools[tool][2] +
+                " gold per new tile.") +
       "</p>";
   html += "</div>";
   if (m.site !== undefined && m.site >= 0) html += inspect(s, m.site);

@@ -1,5 +1,6 @@
 import { power, electric, flow } from "./grid.js";
-import { large, closed, control } from "./lines.js";
+import { waterPreview } from "./waterreach.js";
+import { large, closed, control, pipeLimit, noSource } from "./lines.js";
 import {
   WIND,
   SOLAR,
@@ -41,7 +42,7 @@ function pipeColor(grid, layer, i) {
   const net = (layer === "c" ? grid : grid.water).nets.get(grid[layer][i]);
   if (closed(grid.lines[layer][i])) return bad;
   if (!net?.active) return "#a2afbb";
-  if (layer === "w" && grid.dist[i] === 255) return bad;
+  if (layer === "w" && grid.dist[i] > pipeLimit) return bad;
   if (net.demand > net.used) return amber;
   return layer === "c" ? gold : blue;
 }
@@ -278,7 +279,62 @@ export function drawGrid(g, state, cells, visible) {
     focus = cells[state.hover] || cells[m.site];
   g.save();
   g.lineJoin = g.lineCap = "round";
-  if (path.length) {
+  const water = waterPreview(grid, q);
+  if (water) {
+    const color = (i) =>
+      closed(water.mask[i])
+        ? bad
+        : water.dist[i] === noSource
+          ? "#a2afbb"
+          : water.dist[i] > pipeLimit
+            ? bad
+            : blue;
+    g.lineWidth = 13;
+    g.strokeStyle = "#0b202e";
+    g.beginPath();
+    for (const i of path) g.lineTo(cells[i].x, cells[i].y);
+    g.stroke();
+    // Batch continuous runs, splitting only where pressure changes at a tile edge.
+    g.lineWidth = 9;
+    let previous = cells[path[0]],
+      ink = color(path[0]);
+    g.strokeStyle = ink;
+    g.beginPath();
+    g.moveTo(previous.x, previous.y);
+    for (let k = 1; k < path.length; k++) {
+      const i = path[k],
+        cell = cells[i],
+        next = color(i);
+      if (next !== ink) {
+        const x = (previous.x + cell.x) / 2,
+          y = (previous.y + cell.y) / 2;
+        g.lineTo(x, y);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(x, y);
+        g.strokeStyle = ink = next;
+      }
+      g.lineTo(cell.x, cell.y);
+      previous = cell;
+    }
+    g.stroke();
+    const overview = state.camera.z < 0.48;
+    for (const i of path) {
+      const { x, y } = cells[i],
+        d = water.dist[i];
+      const stop = closed(water.mask[i]) || (d > pipeLimit && d !== noSource);
+      const limit = d === pipeLimit && !large(water.mask[i]);
+      if (overview && path.length > 1 && !limit && i !== q.b) continue;
+      dot(g, x, y, stop || limit ? 9 : 5, limit ? "#ffeca2" : color(i));
+      if (stop || limit) {
+        g.fillStyle = "#112932";
+        g.font = "bold 13px system-ui";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(stop ? "×" : String(pipeLimit), x, y);
+      }
+    }
+  } else if (path.length) {
     g.strokeStyle = q.error
       ? bad
       : q.tool.startsWith("cut")

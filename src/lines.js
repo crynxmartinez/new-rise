@@ -171,31 +171,39 @@ export function components(mask) {
   }
   return group;
 }
-// Mains preserve pressure. A small branch reaches eight tiles beyond a main or source.
-// Bucketed distances keep a long main independent of the order its branches were drawn.
+// Mains carry pressure without using a step. Count past the limit too, so
+// both the inspector and the planning overlay can explain how to fix a run.
+export const pipeLimit = 8,
+  noSource = 65535;
 export function pressure(mask, group, sources) {
-  const dist = new Uint8Array(area).fill(255),
-    buckets = Array.from({ length: 9 }, () => []);
+  const dist = new Uint16Array(area).fill(noSource);
+  let current = [],
+    next = [];
+  const open = (i) => (group ? group[i] : mask[i] && !closed(mask[i]));
   for (const i of sources)
-    if (group[i]) {
+    if (open(i)) {
       dist[i] = 0;
-      buckets[0].push(i);
+      current.push(i);
     }
   function visit(i, d) {
-    if (!group[i]) return;
-    const next = d + (large(mask[i]) ? 0 : 1);
-    if (next <= 8 && next < dist[i]) {
-      dist[i] = next;
-      buckets[next].push(i);
-    }
+    if (!open(i)) return;
+    const main = large(mask[i]),
+      cost = main ? d : d + 1;
+    if (cost >= dist[i]) return;
+    dist[i] = cost;
+    (main ? current : next).push(i);
   }
-  for (let d = 0; d <= 8; d++)
-    for (const j of buckets[d]) {
+  // Visit zero-cost mains in the current pass before following small pipes.
+  for (let d = 0; current.length; d++) {
+    for (const j of current) {
       if (dist[j] !== d) continue;
       if (j % N) visit(j - 1, d);
       if (j % N !== N - 1) visit(j + 1, d);
       visit(j - N, d);
       visit(j + N, d);
     }
+    current.length = 0;
+    [current, next] = [next, current];
+  }
   return dist;
 }

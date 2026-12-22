@@ -1,3 +1,5 @@
+import { waterPreview } from "../src/waterreach.js";
+import { utilityTip } from "../src/gridview.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fresh, owned, valid, setPlot } from "../src/farm.js";
@@ -225,4 +227,63 @@ test("corrupt utility records are rejected on import", () => {
   delete s.valley.lines;
   s.valley.waterReserve = 101;
   assert.ok(!valid(s));
+});
+
+test("a pipe preview predicts connected reach, main upgrades and hover repairs without spending", () => {
+  const s = farm([4340, 8], [4352, 10]);
+  lay(s, "pipe", 4340, 4345);
+  const before = s.coins,
+    prev = power(s),
+    q = quoteLine(s, "pipe", 4345, 4352, owned);
+  const plan = waterPreview(prev, q);
+  assert.equal(waterPreview(prev, q), plan);
+  assert.equal(plan.over, 4);
+  assert.equal(plan.dist[4348], 8);
+  assert.equal(plan.dist[4349], 9);
+  assert.equal(plan.reached, 4);
+  assert.equal(s.coins, before);
+  assert.equal(lines(s).w[4352], 0);
+  assert.equal(install(s, q, owned), "");
+  assert.deepEqual(plan.dist, power(s).dist);
+  assert.match(
+    utilityTip(s, 4352),
+    /Low pressure.*4 tiles.*\n.*Main.*4 small pipe tiles/,
+  );
+  assert.match(utilityTip(s, 4348), /pressure limit/);
+  assert.match(utilityTip(s, 4346), /2 tiles of small pipe left/);
+  const fix = quoteLine(s, "main", 4341, 4344, owned);
+  const preview = waterPreview(power(s), fix);
+  assert.equal(preview.dist[4352], 8);
+  assert.equal(install(s, fix, owned), "");
+  assert.equal(piped(s, 4352), true);
+  assert.deepEqual(preview.dist, power(s).dist);
+});
+test("pressure preview handles inactive pumps, valves, reverse drags and source changes", () => {
+  const s = utilityFarm(t);
+  const q = quoteLine(s, "pipe", 4353, 4759, owned, true);
+  const off = waterPreview(power(s), q);
+  assert.equal(off.reached, 0);
+  assert.match(off.summary, /No water source/);
+  lay(s, "cable", 4359, 4759);
+  const on = waterPreview(power(s), q);
+  assert.equal(on.over, 2);
+  assert.equal(on.dist[4353], 10);
+  assert.equal(on.dist[4759], 0);
+  assert.equal(install(s, q, owned), "");
+  lay(s, "valve", 4756);
+  lay(s, "valve", 4756);
+  assert.match(utilityTip(s, 4756), /Valve closed.*\n.*reopen/);
+  assert.match(utilityTip(s, 4353), /No water source/);
+  assert.ok(
+    waterPreview(power(s), quoteLine(s, "main", 4759, 4753, owned)).blocked,
+  );
+});
+test("preview finds a shorter route through another source and never wraps map edges", () => {
+  const s = farm([4399, 8], [4409, 8], [4424, 8]);
+  lay(s, "pipe", 4399);
+  const plan = waterPreview(power(s), quoteLine(s, "pipe", 4400, 4424, owned));
+  assert.equal(plan.dist[4400], 9);
+  assert.equal(plan.dist[4422], 2);
+  assert.equal(plan.dist[4417], 7);
+  assert.equal(plan.over, 1);
 });

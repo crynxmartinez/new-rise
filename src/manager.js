@@ -1,4 +1,6 @@
 import { townTabs, townPage, townEdit } from "./townpanel.js";
+import { waterPreview } from "./waterreach.js";
+import { power as utilityGrid } from "./grid.js";
 import { utilityTip, gridAction } from "./gridview.js";
 import { quoteLine } from "./lines.js";
 import { retryNow } from "./dispatch.js";
@@ -690,7 +692,7 @@ export function farmManager(state, ui, commit) {
     change();
   };
   function description(i) {
-    if (m.tab === "power") return utilityTip(s, i);
+    if (m.tab === "power") return utilityTip(s, i, m);
     const view = m.view,
       n = view?.marks.get(i);
     if (m.layer === "zones")
@@ -720,6 +722,23 @@ export function farmManager(state, ui, commit) {
     close,
     tick,
     description,
+    // Pointer events can arrive several times per frame. Price and draw only the latest run.
+    linePreview() {
+      if (m?.tab !== "power" || !m.preview) return null;
+      const q = m.preview,
+        plan = q.layer === "w" ? waterPreview(utilityGrid(s), q) : null;
+      const label = document.getElementById("netQuote");
+      if (label) {
+        const text =
+          (q.error ||
+            q.edits.length +
+              (q.edits.length === 1 ? " tile · " : " tiles · ") +
+              q.cost +
+              " gold") + (plan ? "\n" + plan.summary : "");
+        if (label.textContent !== text) label.textContent = text;
+      }
+      return plan;
+    },
     line(a, b, end = false) {
       if (m?.tab !== "power") return;
       const tool = m.lineTool || "inspect";
@@ -735,14 +754,6 @@ export function farmManager(state, ui, commit) {
         render();
       } else {
         m.preview = q;
-        const label = document.getElementById("netQuote");
-        if (label)
-          label.textContent =
-            q.error ||
-            q.edits.length +
-              (q.edits.length === 1 ? " tile · " : " tiles · ") +
-              q.cost +
-              " gold";
       }
     },
     inspect(i) {

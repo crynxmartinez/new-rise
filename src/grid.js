@@ -1,6 +1,6 @@
 import { gameNow } from "./clock.js";
 import { calendar, waterAt } from "./seasons.js";
-import { lines, components, pressure, closed } from "./lines.js";
+import { lines, components, pressure, closed, pipeLimit } from "./lines.js";
 import {
   WIND,
   SOLAR,
@@ -315,6 +315,16 @@ export function updatePower(s, now = gameNow(), force = false) {
       continue;
     }
     if (flow[id]) g.water.demand += flow[id];
+    // Keep available outlets even before the player lays their first pipe.
+    const pumpReady = id === PUMP && g.lit.has(i) && riverside(i);
+    if (
+      id === 2 ||
+      id === 8 ||
+      pumpReady ||
+      ((id === TOWER || id === RAIN) &&
+        (p.volume > 0 || (id === RAIN && sky.wet)))
+    )
+      sources.push(i);
     if (!c.w[i]) {
       if (id !== 2 && !g.faults.has(i))
         g.faults.set(i, closed(c.plan.w[i]) ? "Valve closed" : "Missing pipe");
@@ -324,18 +334,16 @@ export function updatePower(s, now = gameNow(), force = false) {
     if (id === TOWER || id === RAIN) {
       net.stores.push(i);
       if (id === RAIN && sky.wet) net.generated += 20 * rank;
-      if (p.volume > 0 || (id === RAIN && sky.wet)) sources.push(i);
     } else if (id === 2 || id === 8 || id === PUMP) {
       if (id === PUMP) {
         if (!g.lit.has(i)) continue;
-        if (!riverside(i)) {
+        if (!pumpReady) {
           g.faults.set(i, "Needs river within two tiles");
           continue;
         }
       }
       net.generated += (id === PUMP ? 40 : id === 8 ? 8 : 4) * rank;
       net.sources.push(i);
-      sources.push(i);
     }
   }
   const signature = sources.join();
@@ -344,9 +352,10 @@ export function updatePower(s, now = gameNow(), force = false) {
     c.dist = pressure(c.plan.w, c.w, sources);
   }
   g.dist = c.dist;
+  g.waterOutlets = sources;
   for (const net of g.water.nets.values())
     net.stores = net.stores.filter((i) => {
-      if (c.dist[i] !== 255) return true;
+      if (c.dist[i] <= pipeLimit) return true;
       g.faults.set(i, "Storage needs a water main");
       return false;
     });
@@ -354,7 +363,7 @@ export function updatePower(s, now = gameNow(), force = false) {
     const id = s.plots[i].building;
     if (!c.w[i] || g.sleep.has(i) || (!flow[id] && id !== FILTER)) continue;
     const net = g.water.nets.get(c.w[i]);
-    if (c.dist[i] === 255) {
+    if (c.dist[i] > pipeLimit) {
       if (!g.faults.has(i))
         g.faults.set(
           i,
@@ -375,7 +384,7 @@ export function updatePower(s, now = gameNow(), force = false) {
       id === FILTER &&
       g.treated.has(c.w[i]) &&
       g.lit.has(i) &&
-      c.dist[i] !== 255
+      c.dist[i] <= pipeLimit
     )
       g.water.lit.add(i);
     if (id === PUMP && g.lit.has(i) && !g.water.lit.has(i) && !g.faults.has(i))

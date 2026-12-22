@@ -20,7 +20,7 @@ try {
     s.valley.lines = { c: {}, w: {} };
     for (let r = 0; r < 100; r++) {
       s.valley.lines.c[r] = "1".repeat(100);
-      s.valley.lines.w[r] = "2".repeat(100);
+      s.valley.lines.w[r] = "1".repeat(100);
     }
     const ids = [52, 53, 54, 59, 8, 10, 7, 11, 47, 3];
     for (let i = 0; i < 10000; i++)
@@ -81,6 +81,14 @@ try {
       drawGrid(ctx, state, cells, cells);
       draw.push(performance.now() - t);
     }
+    // Change the proposed water main on a fully piped map, with no installs.
+    const waterDraw = [];
+    for (let j = 0; j < 60; j++) {
+      const t = performance.now();
+      state.management.preview = quoteLine(s, "main", 0, 9999 - j, owned);
+      drawGrid(ctx, state, cells, cells);
+      waterDraw.push(performance.now() - t);
+    }
     const describe = (a) => ({
       median: percentile(a, 0.5),
       p95: percentile(a, 0.95),
@@ -89,6 +97,7 @@ try {
     return {
       rasterMs,
       dragOverlayMs: describe(draw),
+      waterReachMs: describe(waterDraw),
       initial,
       same,
       end: gridStats(s),
