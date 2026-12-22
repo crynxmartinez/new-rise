@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { fresh, index, construct, valid } from "../src/farm.js";
+import { fresh, index, construct, valid, upgrade } from "../src/farm.js";
 import { command, hire, enqueue } from "../src/valley.js";
 import { unpack } from "../src/snapshots.js";
 import { url } from "./saved.js";
@@ -40,6 +40,8 @@ try {
   assert.equal(construct(s, mill, 3), "");
   assert.ok(enqueue(s, mill, now));
   s.plots[mill].queue[0] = now + 7000;
+  assert.ok(upgrade(s, now));
+  const duration = 5 * 3600000;
   s.valley.workerTime = now;
   assert.ok(valid(s));
   const context = await browser.newContext({ viewport: null });
@@ -137,6 +139,7 @@ try {
     await wait(250);
   }
   assert.equal(background.clock, now + 16000);
+  assert.equal(background.game.barnUntil - background.clock, duration - 16000);
   assert.equal(background.game.plots[i]?.id, 0);
   assert.deepEqual(background.game.plots[i + 1], {});
   assert.equal(background.game.valley.workers[0].queue.length, 0);
@@ -207,6 +210,11 @@ try {
   const back = await open(now + 90 * 86400000);
   const saved = await snapshot();
   assert.equal(saved.clock, closingAt);
+  assert.equal(
+    saved.game.barnUntil - saved.clock,
+    duration - (closingAt - now),
+  );
+  await back.locator("#level").filter({ hasText: /4:59:/ }).waitFor();
   assert.equal(saved.game.plots[i].id, 0);
   assert.equal(saved.game.valley.stock[0], 1);
   await back.close();

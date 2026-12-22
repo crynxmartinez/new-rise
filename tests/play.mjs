@@ -1,4 +1,4 @@
-import { checkpoint, url, newProfile } from "./saved.js";
+import { checkpoint, url, newProfile, finishBarn } from "./saved.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { ground, limits } from "../src/world.js";
@@ -78,8 +78,25 @@ try {
   for (let i = 0; i < 2; i++) await action("trade:1:1");
   await action("upgrade");
   await page.screenshot({ path: "tests/barn.png" });
+  assert.match(await page.locator('[data-do="build"]').innerText(), /1 hour/i);
   await action("build");
-  assert.equal((await readSave()).level, 2);
+  const pending = await readSave();
+  assert.equal(pending.level, 1);
+  assert.equal(await page.locator('[data-do="build"]').count(), 0);
+  await page.reload();
+  await click("home");
+  await page.waitForSelector("[data-barn-clock]");
+  await action("upgrade");
+  const saved = await readSave();
+  assert.equal(saved.barnUntil, pending.barnUntil);
+  assert.equal(saved.coins, pending.coins);
+  await page
+    .locator("dialog[open]")
+    .screenshot({ path: "tests/barn-timer.png" });
+  await finishBarn(page, saved);
+  await page.waitForSelector('[data-do="build"]');
+  assert.match(await page.locator('[data-do="build"]').innerText(), /2 hours/i);
+  await click("close");
   await click("plow");
   const beforePlow = (await readSave()).coins;
   await tile(52, 51);
@@ -189,8 +206,12 @@ try {
   await click("home");
   await page.screenshot({ path: "tests/inventory.png" });
   await action("upgrade");
+  assert.match(await page.locator('[data-do="build"]').innerText(), /4 hours/i);
   await action("build");
-  assert.equal((await readSave()).level, 5);
+  const active = await readSave();
+  assert.equal(active.level, 4);
+  await finishBarn(page, active);
+  await click("close");
   assert.match(await page.locator("#level").textContent(), /60 × 60/);
   assert.equal(
     await page.evaluate(

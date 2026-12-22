@@ -50,10 +50,28 @@ test("Starter kit, new fields and harvests finish a chapter once and survive exp
   assert.equal(copy.coins, gold + 25);
   assert.equal(claimChapter(copy), 0);
   copy.materials = [100, 100];
-  assert.ok(upgrade(copy));
+  assert.ok(upgrade(copy, now));
+  assert.ok(questProgress(copy).claimed);
+  updateValley(copy, now + 3600000);
+  assert.equal(copy.coins, gold + 25 - 65);
   assert.equal(questProgress(copy).claimed, false);
   assert.equal(questProgress(copy).completed, 0);
 });
+test("A chapter finished during construction pays once when the barn opens", () => {
+  const s = coop();
+  s.materials = [10, 10];
+  assert.ok(upgrade(s, now));
+  for (const i of [4242, 4243, 4244, 4245])
+    assert.equal(tend(s, i, "plow", 0, now), "");
+  for (const i of s.plots.flatMap((p, i) => (p?.id === 0 ? [i] : [])))
+    assert.equal(tend(s, i, "harvest", 0, now + 100000), "");
+  const balance = s.coins;
+  updateValley(s, now + 3600000);
+  updateValley(s, now + 3600001);
+  assert.equal(s.coins, balance + 25);
+  assert.equal(s.level, 2);
+});
+
 test("Breeding spends wheat once, waits through full homes and survives a frozen save", () => {
   const s = coop();
   assert.equal(breed(s, 0, 1, now), false);

@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { fresh } from "../src/farm.js";
 import { startProject, updateValley } from "../src/valley.js";
-import { url, checkpoint } from "./saved.js";
+import { url, checkpoint, finishBarn } from "./saved.js";
 
 const browser = await chromium.launch({
   executablePath: process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
@@ -83,8 +83,13 @@ try {
   await fit();
   await act("upgrade");
   await act("build");
-  await page.click("#quests");
-  await page.waitForSelector(".objective");
+  await fit();
+  await act("quests");
+  await page.waitForSelector("[data-barn-clock]");
+  await fit();
+  assert.equal(await page.locator(".objective").count(), 3);
+  await finishBarn(page, await checkpoint(page));
+  await page.locator(".objective").nth(3).waitFor();
   assert.equal(await page.locator(".objective").count(), 4);
   await fit();
   await page

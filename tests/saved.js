@@ -11,6 +11,21 @@ export async function checkpoint(page, key = "new-rise.homestead.6") {
     return unpack((await result.json()).parts).game;
   }, key);
 }
+// Advance only the isolated test page's farm clock. Normal simulation completes the upgrade.
+export async function finishBarn(page, pending) {
+  const title = page.locator("#level");
+  await page.evaluate(async (end) => {
+    const clock = await import("/src/clock.js");
+    clock.freezeClock(end);
+    clock.resumeClock();
+  }, pending.barnUntil);
+  await title
+    .filter({ hasText: "Barn Lv. " + (pending.level + 1) + " ·" })
+    .waitFor({ state: "attached" });
+  const after = await checkpoint(page);
+  if (after.barnUntil !== undefined || after.level !== pending.level + 1)
+    throw Error("Upgrade failed");
+}
 export async function newProfile(page) {
   await page.goto("about:blank");
   await page.addInitScript(() => {

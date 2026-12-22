@@ -95,7 +95,7 @@ export const upgrades = [
   { coins: 1200, wood: 28, stone: 22 },
   { coins: 1650, wood: 36, stone: 28 },
   { coins: 2200, wood: 45, stone: 35 },
-];
+].map((cost, level) => cost && { ...cost, hours: level });
 export const inside = (u, v) => u >= 0 && v >= 0 && u < SIZE && v < SIZE;
 export const index = (u, v) => v * SIZE + u;
 export const center = (i) =>
@@ -419,6 +419,8 @@ export function valid(s) {
     count(s.level) &&
     s.level >= 1 &&
     s.level <= upgrades.length &&
+    (s.barnUntil === undefined ||
+      (s.level < upgrades.length && count(s.barnUntil) && s.barnUntil > 0)) &&
     count(s.coins) &&
     bag(s.seeds, crops.length) &&
     bag(s.produce, crops.length) &&
@@ -623,18 +625,20 @@ export function affordable(s) {
   const next = upgrades[s.level];
   return (
     !!next &&
+    s.barnUntil === undefined &&
     s.coins >= next.coins &&
     s.materials[0] >= next.wood &&
     s.materials[1] >= next.stone
   );
 }
-export function upgrade(s) {
+export function upgrade(s, now = gameNow()) {
   if (!affordable(s)) return false;
   const next = upgrades[s.level];
   s.coins -= next.coins;
   s.materials[0] -= next.wood;
   s.materials[1] -= next.stone;
-  s.level++;
+  // The saved game clock excludes time while closed.
+  s.barnUntil = now + next.hours * 3600000;
   return true;
 }
 export function recovery(s) {

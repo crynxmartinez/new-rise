@@ -1,3 +1,4 @@
+import { gameNow } from "./clock.js";
 import { upgrades } from "./farm.js";
 import { buildings } from "./land.js";
 import { treeFor } from "./orchard.js";
@@ -354,6 +355,30 @@ export function claimChapter(s) {
   return q.reward;
 }
 
+export function barnCountdown(s, now = gameNow()) {
+  const seconds = Math.max(0, Math.ceil((s.barnUntil - now) / 1000));
+  const pad = (n) => String(n).padStart(2, "0");
+  return (
+    Math.floor(seconds / 3600) +
+    ":" +
+    pad(Math.floor(seconds / 60) % 60) +
+    ":" +
+    pad(seconds % 60)
+  );
+}
+
+export function barnProgress(s) {
+  const duration = upgrades[s.level].hours * 3600000;
+  const start = s.barnUntil - duration;
+  const now = gameNow();
+  return `<section class="barn-progress">
+    <strong>Upgrading to level ${s.level + 1}</strong>
+    <time data-barn-clock>${barnCountdown(s, now)}</time>
+    <progress aria-label="Barn construction" data-began="${start}" data-endtime="${s.barnUntil}" value="${Math.max(0, (now - start) / duration)}"></progress>
+    <small>Paid in full. Construction continues while minimized and pauses when you close the game.</small>
+  </section>`;
+}
+
 export function questPage(s, q, b, portrait) {
   const next = upgrades[s.level],
     complete = q.completed === q.rows.length;
@@ -383,32 +408,41 @@ export function questPage(s, q, b, portrait) {
     '"></progress><span>' +
     (q.claimed
       ? "Chapter reward collected"
-      : "Finish before upgrading to earn " + q.reward + " gold") +
+      : !next
+        ? "Complete all goals to earn " + q.reward + " gold"
+        : "Finish before the barn upgrade completes to earn " +
+          q.reward +
+          " gold") +
     "</span></section>" +
-    (next
-      ? '<div class="quest-cost">' +
-        parts
-          .map(
-            ([have, need, label, icon]) =>
-              '<span class="' +
-              (have >= need ? "met" : "") +
-              '">' +
-              portrait(icon) +
-              "<b>" +
-              have +
-              " / " +
-              need +
-              "</b>" +
-              label +
-              "</span>",
-          )
-          .join("") +
-        "</div><p>Level " +
-        (s.level + 1) +
-        " unlocks " +
-        unlocks[s.level + 1] +
-        ". Upgrade with the resources above, even if quests are unfinished.</p>"
-      : "<p>The entire valley is yours. Complete your final farm goals at your own pace.</p>") +
+    (s.barnUntil
+      ? barnProgress(s)
+      : next
+        ? '<div class="quest-cost">' +
+          parts
+            .map(
+              ([have, need, label, icon]) =>
+                '<span class="' +
+                (have >= need ? "met" : "") +
+                '">' +
+                portrait(icon) +
+                "<b>" +
+                have +
+                " / " +
+                need +
+                "</b>" +
+                label +
+                "</span>",
+            )
+            .join("") +
+          "</div><p>Level " +
+          (s.level + 1) +
+          " unlocks " +
+          unlocks[s.level + 1] +
+          ". Construction takes " +
+          next.hours +
+          (next.hours === 1 ? " hour" : " hours") +
+          ". Quests are optional.</p>"
+        : "<p>The entire valley is yours. Complete your final farm goals at your own pace.</p>") +
     q.rows
       .map(
         (g) =>
@@ -431,7 +465,7 @@ export function questPage(s, q, b, portrait) {
     html,
     title: "Farm quests",
     foot:
-      (next ? b("Materials", "materials") : "") +
+      (next && !s.barnUntil ? b("Materials", "materials") : "") +
       b("Breeding", "nursery") +
       (complete && !q.claimed
         ? b("Claim " + q.reward + " gold", "claimChapter", false, true)

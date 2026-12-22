@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { updateValley } from "../src/valley.js";
+import { partsOf, unpack } from "../src/snapshots.js";
 import { ground, moveCamera, project, tileAt, zoomAt } from "../src/world.js";
 import {
   fresh,
@@ -35,7 +37,24 @@ test("each of 10000 tiles round trips at each expansion. Barn blocks exactly nin
     assert.equal(count, size * size - 9);
     s.coins = 10000;
     s.materials = [100, 100];
-    assert.equal(upgrade(s), size !== 100);
+    const started = 1_800_000_000_000;
+    const level = s.level;
+    assert.equal(upgrade(s, started), size !== 100);
+    if (size === 100) {
+      assert.equal(s.barnUntil, undefined);
+      continue;
+    }
+    const due = started + level * 3600000;
+    assert.equal(s.barnUntil, due);
+    assert.equal(s.level, level);
+    assert.ok(!upgrade(s, started + 1));
+    updateValley(s, due - 1);
+    assert.equal(s.level, level);
+    updateValley(s, due);
+    assert.equal(s.level, level + 1);
+    assert.equal(s.barnUntil, undefined);
+    updateValley(s, due + 1);
+    assert.equal(s.level, level + 1);
   }
 });
 test("only plowed land accepts seeds. Exactly one crop is stored and sold", () => {
@@ -57,13 +76,22 @@ test("only plowed land accepts seeds. Exactly one crop is stored and sold", () =
   assert.equal(s.coins, 135 - 1 + crops[0].price);
   assert.ok(valid(JSON.parse(JSON.stringify(s))));
 });
-test("upgrade unlocks crops and tiles, consumes purchased materials", () => {
-  const s = fresh();
+test("paid barn construction survives a reload and unlocks land and crops only at completion", () => {
+  const now = Date.now();
+  let s = fresh(now);
   assert.ok(!trade(s, "seeds", 2, 1));
   assert.ok(!upgrade(s));
   assert.ok(trade(s, "materials", 0, 3));
   assert.ok(trade(s, "materials", 1, 2));
-  assert.ok(upgrade(s));
+  assert.ok(upgrade(s, now));
+  assert.ok(!trade(s, "seeds", 2, 1));
+  assert.ok(!owned(s, index(35, 35)));
+  assert.ok(!valid({ ...s, barnUntil: -1 }));
+  assert.ok(!valid({ ...s, level: 9 }));
+  const saved = unpack(partsOf(s, [], now + 1800000));
+  s = saved.game;
+  assert.equal(s.barnUntil - saved.clock, 1800000);
+  updateValley(s, now + 3600000);
   assert.deepEqual(s.materials, [0, 0]);
   assert.equal(s.coins, 26);
   assert.ok(trade(s, "seeds", 2, 1));

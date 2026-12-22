@@ -1,6 +1,6 @@
 import { seedOrder } from "./seedorder.js";
 import { tracked, footprintIds } from "./layout.js";
-import { claimChapter } from "./quests.js";
+import { barnCountdown, barnProgress } from "./quests.js";
 import { farmDesk } from "./desk.js";
 import { siteReview, removalChoices } from "./review.js";
 import { residence, tickShelter } from "./residences.js";
@@ -519,17 +519,29 @@ export function hud(state, commit) {
       }
     }
   }
+  function barnLabel(now) {
+    const n = estate(s).size;
+    const label = state.saveError
+      ? "Session only · Save unavailable"
+      : s.barnUntil
+        ? "Lv. " +
+          s.level +
+          " → " +
+          (s.level + 1) +
+          " · " +
+          barnCountdown(s, now)
+        : "Barn Lv. " + s.level + " · " + n + " × " + n;
+    if ($("level").textContent !== label) $("level").textContent = label;
+  }
   function refresh() {
     order.sync();
     if (dialog.open) {
       updateShop();
       if (current === "zones") refreshField(state, dialog);
     }
-    const n = estate(s).size;
-    $("level").textContent = state.saveError
-      ? "Session only · Save unavailable"
-      : "Barn Lv. " + s.level + " · " + n + " × " + n;
-    $("badge").textContent = "Lv. " + s.level;
+    barnLabel(gameNow());
+    $("badge").textContent =
+      "Lv. " + s.level + (s.barnUntil ? " → " + (s.level + 1) : "");
     $("coins").textContent = s.coins.toLocaleString();
     $("stock").textContent =
       total(s.produce) +
@@ -1169,10 +1181,10 @@ export function hud(state, commit) {
       title = "Barn · Level " + s.level;
       tabs = [
         ["barn", "Storage"],
-        ["upgrade", "Upgrade"],
+        ["upgrade", s.barnUntil ? "Upgrading" : "Upgrade"],
       ];
       if (view === "barn") {
-        html = shelves(s);
+        html = (s.barnUntil ? barnProgress(s) : "") + shelves(s);
         foot =
           button("Place items", "place") +
           button("Open market", "sell", false, true);
@@ -1200,14 +1212,28 @@ export function hud(state, commit) {
             "</small></div>" +
             (crop ? portrait("seeds" + crops.indexOf(crop)) : "") +
             "</div>";
-          html +=
-            row("coin", "Gold", s.coins + " / " + next.coins) +
-            row("materials0", "Timber", s.materials[0] + " / " + next.wood) +
-            row("materials1", "Stone", s.materials[1] + " / " + next.stone);
-          foot =
-            button("Quests", "quests") +
-            button("Buy materials", "materials") +
-            button("Upgrade barn", "build", !affordable(s), true);
+          if (s.barnUntil) {
+            html += barnProgress(s);
+            foot =
+              button("Quests", "quests") +
+              button("Open storage", "barn", false, true);
+          } else {
+            html +=
+              row("coin", "Gold", s.coins + " / " + next.coins) +
+              row("materials0", "Timber", s.materials[0] + " / " + next.wood) +
+              row("materials1", "Stone", s.materials[1] + " / " + next.stone);
+            foot =
+              button("Quests", "quests") +
+              button("Buy materials", "materials") +
+              button(
+                "Upgrade · " +
+                  next.hours +
+                  (next.hours === 1 ? " hour" : " hours"),
+                "build",
+                !affordable(s),
+                true,
+              );
+          }
         } else
           html +=
             "<p>Your barn is fully upgraded. The entire world is yours.</p>";
@@ -1872,19 +1898,10 @@ export function hud(state, commit) {
         if (current === "sell") open(current);
       }
     } else if (cmd === "build") {
-      if (!affordable(s)) return;
-      const bonus = claimChapter(s);
       if (upgrade(s)) {
         commit();
-        tool("");
-        say(
-          "Barn upgraded · " +
-            estate(s).size +
-            " × " +
-            estate(s).size +
-            " farm" +
-            (bonus ? " · +" + bonus + " quest gold" : ""),
-        );
+        refresh();
+        open("upgrade");
       }
     } else open(cmd);
   };
@@ -1974,7 +1991,14 @@ export function hud(state, commit) {
             0,
           ) + " queued";
     if (changed) refresh();
+    else if (s.barnUntil) barnLabel(now);
     if (!dialog.open) return;
+    const timer = dialog.querySelector("[data-barn-clock]");
+    if (timer) {
+      if (!s.barnUntil) return open(current);
+      const value = barnCountdown(s, now);
+      if (timer.textContent !== value) timer.textContent = value;
+    }
     if (current === "review") return review.sync();
     if (
       (newDay &&

@@ -1,4 +1,5 @@
 import { performRanch, spareWheat, refillWheat } from "./breeding.js";
+import { claimChapter } from "./quests.js";
 import { orderJobs } from "./jobs.js";
 import {
   fitsMove,
@@ -34,6 +35,7 @@ import {
 } from "./catalog.js";
 import {
   setPlot,
+  barn,
   construct,
   penStats,
   settleHome,
@@ -397,6 +399,19 @@ export function updateValley(s, now = gameNow()) {
     }
   }
   if (machines.length && runMachines(s, now, machines)) v.dirty = true;
+  if (s.barnUntil <= now) {
+    const bonus = claimChapter(s);
+    delete s.barnUntil;
+    s.level++;
+    invalidateYards(s);
+    notify(
+      index(barn.u + 1, barn.v + 1),
+      "Barn level " +
+        s.level +
+        " ready" +
+        (bonus ? " · +" + bonus + " quest gold" : ""),
+    );
+  }
   return events;
 }
 

@@ -769,6 +769,30 @@ footer {
   font-size: 14px;
   color: var(--gold);
 }
+.barn-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 5px 10px;
+  margin: 12px 0;
+  padding: 14px;
+  background: #2b514d;
+  border: 1px solid #799379;
+  border-radius: 10px;
+}
+.barn-progress time,
+#level {
+  font-variant-numeric: tabular-nums;
+}
+.barn-progress time {
+  color: var(--gold);
+  font-size: 18px;
+  font-weight: bold;
+}
+.barn-progress progress,
+.barn-progress small {
+  grid-column: 1 / -1;
+}
 #body progress {
   display: block;
   height: 7px;
