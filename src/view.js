@@ -3,12 +3,17 @@
 export function spatialIndex(cells, size = 384) {
   const bands = new Map();
   for (const cell of cells) {
-    const row = Math.floor(cell.y / size),
-      col = Math.floor(cell.x / size);
-    if (!bands.has(row)) bands.set(row, new Map());
-    const band = bands.get(row);
-    if (!band.has(col)) band.set(col, []);
-    band.get(col).push(cell);
+    const row = Math.floor(cell.y / size);
+    if (!bands.has(row)) bands.set(row, []);
+    bands.get(row).push(cell);
+  }
+  // Depth order is fixed for the lifetime of the world. Moving the
+  // camera only selects columns from each already sorted strip.
+  for (const band of bands.values()) {
+    band.sort(
+      (a, b) =>
+        a.y - b.y || (a.i < 0 ? Infinity : a.i) - (b.i < 0 ? Infinity : b.i),
+    );
   }
   let key, visible;
   return (x, y, halfX, halfY) => {
@@ -22,16 +27,10 @@ export function spatialIndex(cells, size = 384) {
     for (let r = top; r <= bottom; r++) {
       const band = bands.get(r);
       if (!band) continue;
-      const strip = [];
-      for (let c = left; c <= right; c++) {
-        const chunk = band.get(c);
-        if (chunk) strip.push(...chunk);
+      for (const cell of band) {
+        const col = Math.floor(cell.x / size);
+        if (col >= left && col <= right) visible.push(cell);
       }
-      strip.sort(
-        (a, b) =>
-          a.y - b.y || (a.i < 0 ? Infinity : a.i) - (b.i < 0 ? Infinity : b.i),
-      );
-      visible.push(...strip);
     }
     key = next;
     return visible;
@@ -65,12 +64,22 @@ export function activeFrameLimit(valley, graphics) {
 }
 
 export function graphicsMonitor(game, guarded = false) {
-  const workers = Object.values(game.valley.workers);
-  const loaded =
-    workers.reduce((n, w) => n + w.queue.length, 0) >= 1000 ||
-    game.plots.reduce((n, p) => n + Number(!!p), 0) >= 2000;
+  // Check at startup and when evaluating a return to full detail.
+  // A small save can grow into a busy farm without a reload.
+  function busy() {
+    let jobs = 0,
+      occupied = 0;
+    for (const worker of Object.values(game.valley.workers)) {
+      jobs += worker.queue.length;
+      if (jobs >= 1000) return true;
+    }
+    for (const plot of game.plots) {
+      if (plot && ++occupied >= 2000) return true;
+    }
+    return false;
+  }
   let stressed = false,
-    automatic = loaded,
+    automatic = busy(),
     elapsed = 0,
     frames = 0,
     slow = 0,
@@ -126,10 +135,21 @@ export function graphicsMonitor(game, guarded = false) {
         memory?.jsHeapSizeLimit > 0 &&
         memory.usedJSHeapSize > memory.jsHeapSizeLimit * 0.78;
       const average = totalCost / frames;
-      const strained = stats.fps < 48 || average > 16 || longest > 120;
+      // Leave time for compositing on every refresh. Upgrading detail
+      // at the edge of the frame budget resizes the world canvas and can
+      // immediately push a busy scene back into reduced mode.
+      const strained =
+        stats.fps < 48 ||
+        (stats.fps < 54 && average >= 9) ||
+        average > 13 ||
+        longest > 120;
       slow = strained ? slow + 1 : 0;
       healthy =
-        !pressure && stats.fps >= 48 && average < 9 && longest < 65
+        !pressure &&
+        stats.fps >= 48 &&
+        average < 9 &&
+        longest < 65 &&
+        (!automatic || average < 6 || !busy())
           ? healthy + 1
           : 0;
       if (slow >= 2 || longest > 350 || pressure) automatic = true;

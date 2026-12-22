@@ -103,7 +103,10 @@ export function prepareSprites(state) {
   const z = state.camera.z;
   reduced = !!state.lowPower;
   far = z < (reduced ? 0.68 : 0.44);
-  const density = z * state.dpr;
+  // A jump to the map crosses several detail bands in a handful of
+  // frames. Prepare the destination sprites once as we enter the overview.
+  const jump = far && state.zoomTarget < 0.25 && state.zoomTarget < z;
+  const density = (jump ? state.zoomTarget : z) * state.dpr;
   scale = far
     ? density < 0.32
       ? 0.375
@@ -117,6 +120,7 @@ export function prepareSprites(state) {
           : 3;
   images.beginFrame(scale + (reduced ? 10 : 0));
   images.warming = state.warming;
+  images.herdTime = 0;
   images.started = false;
   images.deadline = performance.now() + 4;
   if (images.crowded) scale = Math.min(1, scale);
@@ -125,6 +129,7 @@ export function prepareSprites(state) {
 }
 // Reuse one surface per actor and scale. Only the pose updates at sprite
 // cadence. Positions, depth order, paths and hit testing still update every frame.
+const previousPoses = new WeakMap();
 const actorIds = new WeakMap();
 let nextActor = 0;
 export function drawPose(
@@ -163,10 +168,14 @@ export function drawPose(
     : crowdedHerd && reduced && scale <= 1.5
       ? 1
       : Math.min(reduced ? 1.5 : 2, scale);
-  // At map scale, share matching adult poses. Keep individual positions,
-  // products, coats, reactions, juveniles and highlighted animals distinct.
+  // Share matching adult poses in large herds. Positions, reactions,
+  // juveniles and selected animals remain independent.
   const share =
-    crowdedHerd && far && !highlight && !data?.born && !(a.reaction > 0);
+    crowdedHerd &&
+    (far || scale <= 1.5) &&
+    !highlight &&
+    !data?.born &&
+    !(a.reaction > 0);
   // At this zoom, workers with identical clothes and strides differ by
   // less than a pixel. Keep tool swings, visitors and freight independent.
   const hand =
@@ -180,9 +189,14 @@ export function drawPose(
     a.swing == null &&
     ((a.walking && !a.working) ||
       (a.working && ["Harvest", "Pick", "Plow"].includes(a.job?.action)));
+  const ready = share && data.ready <= now;
+  const steps = 8;
   const stride =
-    a.next != null
-      ? Math.floor(((a.distance / (a.kind === 0 ? 3.3 : 6)) * 4) / Math.PI) % 8
+    share && a.next != null
+      ? Math.round(
+          ((a.distance || 0) * steps) /
+            ((a.kind === 0 ? 3.3 : 6) * 2 * Math.PI),
+        ) % steps
       : -1;
   const key = share
     ? "herd:" +
@@ -192,12 +206,12 @@ export function drawPose(
         a.coat,
         a.rare,
         a.face,
-        a.action,
+        a.action === "Sleeping",
         stride,
-        stride < 0 || a.kind === 7 ? Math.floor(t * 5 + a.id) % 4 : 0,
+        stride < 0 || a.kind === 7 ? Math.floor(t * 5 + a.id * 1.618) % 4 : 0,
         Math.round(a.dip * 2),
         Math.round(a.settle * 2),
-        data.ready <= now,
+        ready,
         a.kind === 2
           ? Math.min(4, Math.max(0, Math.ceil((data.ready - now) / 30000)))
           : 0,
@@ -212,6 +226,24 @@ export function drawPose(
           Math.round(Math.sin(a.step) * 5),
         ].join()
       : "actor" + id;
+  // Spread new herd artwork across frames. While an animation pose
+  // waits, keep moving its last sprite with the animal. Selection,
+  // facing, products and reactions always take effect immediately.
+  const miss = share && !images.entries.has(density + ":" + key);
+  if (miss && images.herdTime > 2) {
+    const prior = previousPoses.get(a);
+    if (
+      prior?.image.width &&
+      t >= prior.time &&
+      t - prior.time < 0.15 &&
+      prior.face === a.face &&
+      prior.data === data &&
+      prior.ready === ready
+    ) {
+      g.drawImage(prior.image, a.x - 58, a.y - 100, 116, 120);
+      return;
+    }
+  }
   if (!images.warm(key, density)) {
     oval(g, a.x, a.y - 8, 10, 9, a.k !== undefined ? "#df9839" : "#fff2cf");
     return;
@@ -220,6 +252,7 @@ export function drawPose(
     share || hand
       ? 0
       : [frame, rate, highlight, a.face, a.action, a.job?.action].join();
+  const started = miss ? performance.now() : 0;
   const image = images.get(
     key,
     density,
@@ -232,6 +265,19 @@ export function drawPose(
     },
     pose,
   );
+  if (miss) images.herdTime += performance.now() - started;
+  if (share) {
+    let prior = previousPoses.get(a);
+    if (!prior) {
+      prior = {};
+      previousPoses.set(a, prior);
+    }
+    prior.image = image;
+    prior.time = t;
+    prior.face = a.face;
+    prior.data = data;
+    prior.ready = ready;
+  } else previousPoses.delete(a);
   g.drawImage(image, a.x - 58, a.y - 100, 116, 120);
 }
 export function drawField(g, p, x, y, i, t, now, patchScale = 0) {
@@ -482,6 +528,20 @@ export function drawBarn(g, level, t, night) {
     370,
   );
   barnFlag(g, level, t);
+}
+export const fenceSpan = 10;
+export function boundaryRun(g, x, y, axis) {
+  const dx = axis ? -38 : 48,
+    dy = axis ? 29 : 23;
+  const span = dx * (fenceSpan - 1);
+  const w = 116 + Math.abs(span),
+    h = 78 + dy * (fenceSpan - 1);
+  const image = images.get("edgeRun" + axis, scale, w, h, 38, (ctx) => {
+    for (let j = 0; j < fenceSpan; j++) {
+      boundary(ctx, j * dx - span / 2, j * dy, axis, true);
+    }
+  });
+  g.drawImage(image, x + (span - w) / 2, y - 38, w, h);
 }
 export function boundary(g, x, y, axis, rail) {
   const image = images.get("edge" + axis + rail, scale, 116, 78, 38, (ctx) => {

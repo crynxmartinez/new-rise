@@ -219,5 +219,6 @@ With the local server running, use these checks in isolated Opera GX profiles on
 
 - `npm run test:utilities` checks utility controls, background routing and a fully wired 100×100 map.
 - `npm run test:rendering` exercises camera and crop updates and compares incremental redraws against a clean render.
+- `npm run test:frames` measures frames painted by the foreground game at 1280×800 with the 60 FPS limit, 10 working farmhands, 66 animals and thousands of crops. It reports opening, barn, panning, zoom and overview separately. Compare the intervals between rendered frames (`gap`) with the 16.7 ms target. The simulation and drawing times measure work inside each frame. Neither measure guarantees a physical display rate.
 - `npm run test:estate` exercises 50 farmers and 200 chickens. It extends the test roster in memory only. Add `-- --frames` for a wide-view animation sample or `-- --fast` to advance two simulated hours.
 - `npm run test:soak` runs for two real hours. It steps workers and animals four times per second, draws twice per second and rotates through three zoom levels. The reported times measure simulation and drawing work, not monitor frame rate.

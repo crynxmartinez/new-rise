@@ -175,3 +175,24 @@ test("sprite memory budget releases old backing stores first", () => {
   assert.equal(cache.bytes, 160000);
   assert.equal(cache.entries.get("b"), b);
 });
+
+test("busy farms keep headroom before switching to full resolution", () => {
+  const s = fresh(time);
+  s.plots.fill({});
+  const monitor = graphicsMonitor(s);
+  for (let j = 0; j < 720; j++) monitor.sample(1000 / 60, 8);
+  assert.equal(monitor.light, true);
+  assert.equal(activeFrameLimit(s.valley, monitor), 60);
+  for (let j = 0; j < 720; j++) monitor.sample(1000 / 60, 4);
+  assert.equal(monitor.light, false);
+  for (let j = 0; j < 180; j++) monitor.sample(1000 / 60, 14);
+  assert.equal(monitor.light, true);
+  // Clear the farm, then grow it again during the same session.
+  s.plots.fill(null);
+  for (let j = 0; j < 720; j++) monitor.sample(1000 / 60, 8);
+  assert.equal(monitor.light, false);
+  s.plots.fill({});
+  for (let j = 0; j < 180; j++) monitor.sample(1000 / 60, 14);
+  for (let j = 0; j < 720; j++) monitor.sample(1000 / 60, 8);
+  assert.equal(monitor.light, true);
+});

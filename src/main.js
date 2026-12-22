@@ -1590,6 +1590,14 @@ function loop(time) {
   last = time;
   c.z = 1 / ((1 - k) / c.z + k / target.z);
   for (const a of ["x", "y"]) c[a] += (target[a] - c[a]) * k;
+  // Stop invalidating screen-space caches once the remaining motion is
+  // smaller than one tenth of a display pixel.
+  if (
+    Math.abs(c.z - target.z) * Math.max(w, h) < 0.1 * c.z &&
+    Math.abs(c.x - target.x) * c.z < 0.1 &&
+    Math.abs(c.y - target.y) * c.z < 0.1
+  )
+    Object.assign(c, target);
   constrain(c, w, h);
   const tip = $("tip");
   state.hover =
@@ -1681,6 +1689,7 @@ function loop(time) {
   badge.style.left = w / 2 + (barn.x - c.x) * c.z + "px";
   badge.style.top = h / 2 + (barn.y - c.y - 220) * c.z + "px";
   state.warming = warmFrames < 18;
+  state.zoomTarget = target.z;
   state.managingZones = modal.open && modal.dataset.view === "zones";
   const preview = modal.open && state.review?.camera;
   paint(

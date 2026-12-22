@@ -8,8 +8,10 @@ const size = 640,
   pixels = 212;
 const side = size + 2 * pad,
   scale = pixels / side;
-let allocated = 0;
-export const layerBytes = () => allocated * pixels * pixels * 4;
+let allocated = 0,
+  compositePixels = 0;
+export const layerBytes = () =>
+  (allocated * pixels * pixels + compositePixels) * 4;
 const thresholds = [0.25, 0.5, 0.58, 0.61125, 0.6425, 0.67375, 0.69, 1];
 const fieldCode = (p, now, patch) => {
   if (p.id === undefined) return 1;
@@ -131,6 +133,9 @@ export function overviewLayers(cells) {
   }
   for (const block of blocks.values()) block.items.sort((a, b) => a.y - b.y);
   let frame = 0;
+  // A settled wide view needs one blit per layer. Bound each surface
+  // and keep using the individual patches while the camera is moving.
+  const views = { fields: {}, orders: {} };
   const visible = [],
     pending = [];
   return function drawPatches(g, state, now, orders) {
@@ -177,11 +182,52 @@ export function overviewLayers(cells) {
       painted++;
       if (performance.now() >= deadline) break;
     }
-    for (const block of visible) {
-      const ctx = block[layer].ctx;
-      if (ctx) g.drawImage(ctx.canvas, block.x, block.y, side, side);
+    const view = views[layer];
+    const remaining = pending.length - painted;
+    const { width: w, height: h } = g.canvas;
+    const distant = c.z < 0.25 && w * h <= 1800000;
+    const transform = distant && g.getTransform();
+    const key =
+      distant &&
+      [w, h, transform.a, transform.d, transform.e, transform.f].join();
+    const stable = distant && view.key === key && view.game === game;
+    view.key = key;
+    view.game = game;
+    if (!stable || painted) view.valid = false;
+    if (!view.valid) {
+      let target = g;
+      if (stable && !painted && !remaining) {
+        const canvas = (view.canvas ??= document.createElement("canvas"));
+        if (!view.ctx || canvas.width !== w || canvas.height !== h) {
+          if (view.ctx) compositePixels -= canvas.width * canvas.height;
+          canvas.width = w;
+          canvas.height = h;
+          compositePixels += w * h;
+          // Match the destination backing store. A GPU surface copied
+          // to a software canvas forces a synchronous readback on edits.
+          view.ctx = canvas.getContext("2d", {
+            willReadFrequently:
+              g.getContextAttributes?.().willReadFrequently === true,
+          });
+        }
+        target = view.ctx;
+        target.resetTransform();
+        target.clearRect(0, 0, w, h);
+        target.setTransform(transform);
+        view.valid = true;
+      }
+      for (const block of visible) {
+        const ctx = block[layer].ctx;
+        if (ctx) target.drawImage(ctx.canvas, block.x, block.y, side, side);
+      }
     }
-    return pending.length - painted;
+    if (view.valid) {
+      g.save();
+      g.resetTransform();
+      g.drawImage(view.canvas, 0, 0);
+      g.restore();
+    }
+    return remaining;
   };
 }
 

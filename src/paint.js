@@ -18,6 +18,8 @@ import {
   drawWildflower,
   drawDecor,
   boundary,
+  boundaryRun,
+  fenceSpan,
   marker,
 } from "./sprites.js";
 import { gameNow } from "./clock.js";
@@ -235,6 +237,8 @@ function drawOrders(g, state, visible) {
   }
 }
 function workerMarkers(g, state, now) {
+  // At map scale a dash is less than a pixel. Draw all routes in one pass.
+  const routes = state.camera.z < 0.25 ? new Path2D() : null;
   g.save();
   const box = state.selection;
   if (box && box.a >= 0 && box.b >= 0) {
@@ -269,24 +273,27 @@ function workerMarkers(g, state, now) {
       continue;
     }
     if (a.walking && a.path?.length) {
-      g.beginPath();
+      const line = routes || g;
+      if (!routes) g.beginPath();
       let connected = workerInView(a, state);
-      if (connected) g.moveTo(a.x, a.y);
+      if (connected) line.moveTo(a.x, a.y);
       for (let j = a.path.length - 1; j >= 0; j--) {
         const p = cells[a.path[j]];
         if (!workerInView(p, state)) {
           connected = false;
           continue;
         }
-        if (connected) g.lineTo(p.x, p.y);
-        else g.moveTo(p.x, p.y);
+        if (connected) line.lineTo(p.x, p.y);
+        else line.moveTo(p.x, p.y);
         connected = true;
       }
-      g.strokeStyle = "#fff3aa";
-      g.lineWidth = 3;
-      g.setLineDash([4, 6]);
-      g.stroke();
-      g.setLineDash([]);
+      if (!routes) {
+        g.strokeStyle = "#fff3aa";
+        g.lineWidth = 3;
+        g.setLineDash([4, 6]);
+        g.stroke();
+        g.setLineDash([]);
+      }
     }
     if (job && !job.done && workerInView(cells[job.i], state))
       footprint(g, { ...cells[job.i], size: 1 }, "#ffe25624", "#fff39a");
@@ -327,6 +334,11 @@ function workerMarkers(g, state, now) {
       g.fillStyle = "#ffca58";
       g.fillRect(a.x - width / 2 + 6, a.y - 63, (width - 12) * progress, 3);
     }
+  }
+  if (routes) {
+    g.strokeStyle = "#fff3aa66";
+    g.lineWidth = 3;
+    g.stroke(routes);
   }
   g.restore();
 }
@@ -393,19 +405,28 @@ function terrain(g, state) {
 function fence(g, front, { camera: c, w, h, game, cart }) {
   const { u, size } = estate(game);
   const n = front ? u + size + 0.025 : u - 0.025;
-  for (let i = u; i <= u + size; i++) {
-    for (let axis = 0; axis < 2; axis++) {
+  for (let axis = 0; axis < 2; axis++) {
+    const nearCart = cart && Math.abs((axis ? cart.u : cart.v) - n) < 3;
+    const along = cart && (axis ? cart.v : cart.u);
+    for (let i = u; i <= u + size;) {
       const p = axis ? ground(n, i) : ground(i, n);
+      // Keep the merchant's crossing and the final post individually drawn.
+      const run =
+        c.z < 0.25 &&
+        i + fenceSpan <= u + size &&
+        !(nearCart && along > i - 1 && along < i + fenceSpan + 1);
+      const pad = run ? 48 * fenceSpan : 0;
       if (
-        Math.abs(c.x - p.x) > w / 2 / c.z + 60 ||
-        Math.abs(c.y - p.y) > h / 2 / c.z + 65
-      )
-        continue;
-      const gate =
-        cart &&
-        Math.abs((axis ? cart.u : cart.v) - n) < 3 &&
-        Math.abs((axis ? cart.v : cart.u) - i - 0.5) < 1.25;
-      boundary(g, p.x, p.y, axis, i < u + size && !gate);
+        Math.abs(c.x - p.x) <= w / 2 / c.z + 60 + pad &&
+        Math.abs(c.y - p.y) <= h / 2 / c.z + 65 + pad
+      ) {
+        if (run) boundaryRun(g, p.x, p.y, axis);
+        else {
+          const gate = nearCart && Math.abs(along - i - 0.5) < 1.25;
+          boundary(g, p.x, p.y, axis, i < u + size && !gate);
+        }
+      }
+      i += run ? fenceSpan : 1;
     }
   }
 }

@@ -106,10 +106,14 @@ try {
         const c = document.createElement("canvas");
         c.width = w;
         c.height = h;
-        return c.getContext("2d", { willReadFrequently: true });
+        return c.getContext(
+          "2d",
+          burst ? { alpha: false } : { willReadFrequently: true },
+        );
       };
       const g = make(view.w, view.h),
         mini = make(220, 160);
+      if (burst) document.body.replaceChildren(g.canvas, mini.canvas);
       let seed = 77;
       const random = () =>
         (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -135,6 +139,7 @@ try {
       const wall = performance.now(),
         end = burst ? 16000 : long ? 7200000 : 120000,
         step = burst ? 16 : long ? 250 : 50;
+      const presented = [];
       const ticks = [],
         frames = [],
         samples = [];
@@ -206,7 +211,7 @@ try {
           console.log(JSON.stringify(row));
           nextLog += 600000;
         }
-        if (burst) await new Promise(requestAnimationFrame);
+        if (burst) presented.push(await new Promise(requestAnimationFrame));
         else if (soak)
           await new Promise((r) =>
             setTimeout(
@@ -217,7 +222,25 @@ try {
         else if (elapsed % 2000 === 0)
           await new Promise((r) => setTimeout(r, 2));
       }
+      function cadence(times) {
+        const intervals = times.slice(1).map((time, i) => time - times[i]);
+        return {
+          fps:
+            Math.round((10000 * intervals.length) / (times.at(-1) - times[0])) /
+            10,
+          over25: intervals.filter((t) => t > 25).length,
+          gapMs: stats(intervals),
+        };
+      }
       return {
+        cadence: burst
+          ? {
+              full: cadence(presented),
+              afterTwoSeconds: cadence(
+                presented.filter((t) => t >= wall + 2000),
+              ),
+            }
+          : undefined,
         minutes: end / 60000,
         wallSeconds: (performance.now() - wall) / 1000,
         walked: walked.size,
@@ -240,7 +263,7 @@ try {
   assert.deepEqual(errors, []);
   assert.equal(result.valid, true);
   assert.equal(result.walked, 50);
-  if (!process.argv.includes("--frames")) assert.equal(result.worked, 50);
+  assert.equal(result.worked, 50);
   assert.equal(result.animals, 200);
   assert.equal(result.failures, 0);
   if (soak) assert.ok(result.wallSeconds >= 7200);

@@ -56,6 +56,8 @@ try {
         frames.push(performance.now() - start);
         if (frames.length > 200) throw Error("Overlay failed to settle");
       } while (remaining);
+      // Include the settled projection used on the following frame.
+      draw(fn, mask);
       return {
         frames: frames.length,
         total: frames.reduce((a, b) => a + b),
@@ -86,6 +88,12 @@ try {
     }
     const read = () => ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const catchup = settle(render);
+    // Move the viewport, then reuse the settled layer. Check the
+    // translated composite against a clean redraw at the same position.
+    ctx.translate(137, -72);
+    state.camera.x -= 137;
+    state.camera.y += 72;
+    settle(render);
     const updated = read();
     settle(overviewLayers(cells));
     const clean = read();
