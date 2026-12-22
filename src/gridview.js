@@ -7,6 +7,7 @@ import {
   appliance,
   refreshGrid,
 } from "./grid.js";
+import { cablePreview, cableStatus } from "./cable.js";
 import { waterTip, waterPreview } from "./waterreach.js";
 import { tools, closed, install, quoteLine } from "./lines.js";
 import { buildings } from "./land.js";
@@ -82,10 +83,45 @@ export function serviceStatus(s, i) {
   ].filter(Boolean);
   return demand.length ? "Online · " + demand.join(" + ") : "";
 }
+export function lineForecast(s, g, q) {
+  return q?.layer === "c" ? cablePreview(s, g, q) : waterPreview(g, q);
+}
 export function utilityTip(s, i, m = {}) {
   const g = power(s),
     c = g.lines.c[i],
     w = g.lines.w[i];
+  const cable = m.layerFilter !== "w" && c ? cableStatus(s, g, i) : null;
+  if (
+    m.layerFilter !== "w" &&
+    m.pending?.tool === "cable" &&
+    m.pending.ids.includes(i)
+  ) {
+    const plan = cablePreview(s, g, m.pending);
+    if (plan) return plan.title + "\n" + plan.summary;
+  }
+  if (cable && closed(c)) return cable.title + "\n" + cable.summary;
+  if (
+    m.layerFilter !== "w" &&
+    g.faults.get(i) === "Missing cable" &&
+    (!w || !closed(w))
+  )
+    return (
+      name(s, i) +
+      " · Missing cable\nUse Cable to connect this dot to a working generator."
+    );
+  if (cable && (cable.tone !== "good" || m.layerFilter === "c" || !w)) {
+    const building = s.plots[i]?.building,
+      need = electric[building];
+    const status =
+      need && !s.plots[i]?.until
+        ? name(s, i) +
+          " (" +
+          need +
+          " kW) " +
+          (g.lit.has(i) ? "has power. " : "has no power. ")
+        : "";
+    return cable.title + "\n" + status + cable.summary;
+  }
   if (m.layerFilter !== "c") {
     const preview = waterPreview(g, m.pending);
     const value = preview?.mask[i] ?? w;
@@ -122,11 +158,17 @@ function inspect(s, i) {
     "</strong><p>" +
     serviceStatus(s, i) +
     "</p>";
-  if (g.lines.c[i])
+  if (g.lines.c[i]) {
+    const status = cableStatus(s, g, i);
     html +=
-      "<p>Power circuit · " +
-      networkSummary(g, g.c[i]) +
-      " kW used / generated</p>";
+      '<p class="circuitInfo ' +
+      status.tone +
+      '"><b>' +
+      status.title +
+      "</b><br>" +
+      status.summary +
+      "</p>";
+  }
   if (g.lines.w[i])
     html +=
       "<p>Water circuit · " +
@@ -202,7 +244,7 @@ export function gridPage(s, m) {
       "</div>";
   if (q) {
     const remove = tools[q.tool][2] === 0;
-    const plan = waterPreview(g, q);
+    const plan = lineForecast(s, g, q);
     html +=
       '<div class="quote"><b>' +
       (q.error ||
@@ -213,7 +255,17 @@ export function gridPage(s, m) {
           q.cost +
           " gold") +
       "</b>" +
-      (plan ? '<p class="pressureInfo">' + plan.summary + "</p>" : "") +
+      (plan?.tone
+        ? '<p class="circuitInfo ' +
+          plan.tone +
+          '"><b>' +
+          plan.title +
+          "</b><br>" +
+          plan.summary +
+          "</p>"
+        : plan
+          ? '<p class="pressureInfo">' + plan.summary + "</p>"
+          : "") +
       '<div class="netButtons">' +
       btn("accept", remove ? "Remove" : "Confirm", true, !!q.error) +
       (q.a % 100 !== q.b % 100 &&
@@ -229,13 +281,15 @@ export function gridPage(s, m) {
         ? "Click a building or line to inspect. Drag to pan."
         : tools[tool][2] === 3
           ? "Click a line to fit a control or toggle it."
-          : tool === "pipe"
-            ? "Drag from a water source. Small pipes reach 8 tiles. Red marks low pressure."
-            : tool === "main"
-              ? "Drag over a pipe to upgrade it for 1 gold per tile. Mains preserve pressure."
-              : "Drag between building centers. " +
-                tools[tool][2] +
-                " gold per new tile.") +
+          : tool === "cable"
+            ? "Drag between building dots. Check available power and affected buildings before paying 1 gold per new tile."
+            : tool === "pipe"
+              ? "Drag from a water source. Small pipes reach 8 tiles. Red marks low pressure."
+              : tool === "main"
+                ? "Drag over a pipe to upgrade it for 1 gold per tile. Mains preserve pressure."
+                : "Drag between building centers. " +
+                  tools[tool][2] +
+                  " gold per new tile.") +
       "</p>";
   html += "</div>";
   if (m.site !== undefined && m.site >= 0) html += inspect(s, m.site);
@@ -246,7 +300,7 @@ export function gridPage(s, m) {
     "</div>";
   if (m.help)
     html +=
-      "<p>Build a wind generator and river pump. Drag a cable from the generator dot to the pump dot and confirm. Drag a water main from the pump to a sprinkler. Simple pipes reach eight tiles. Cables and pipes can cross on the same tile.</p><p>Click Power or Water to isolate it, then click again to show both. Remove tools affect one layer only. Switches and valves cost 3 gold to fit and are free to toggle.</p>";
+      "<p>Build a wind generator and river pump. Drag a cable from the generator dot to the pump dot. A check means the building will receive power. A cross marks a building that will lack power. Check the forecast before confirming. Drag a water main from the pump to a sprinkler. Simple pipes reach eight tiles. Cables and pipes can cross on the same tile.</p><p>Click Power or Water to isolate it, then click again to show both. Remove tools affect one layer only. Switches and valves cost 3 gold to fit and are free to toggle.</p>";
   html +=
     '<div class="totals">' +
     meter("Power", g, "kW") +

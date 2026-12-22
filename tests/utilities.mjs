@@ -29,10 +29,19 @@ try {
     await p.mouse.move(...tile(a));
     await p.mouse.down();
     await p.mouse.move(...tile(b), { steps: 6 });
+    if (cmd === "cable") {
+      await p.locator("#tip").filter({ hasText: "8 kW spare" }).waitFor();
+      assert.match(
+        await p.locator("#netQuote").innerText(),
+        /River pump \(2 kW\) will receive power/i,
+      );
+      await p.screenshot({ path: "tests/cable-preview.png" });
+    }
     await p.mouse.up();
     const text = await p.locator(".quote").innerText();
     console.log(text);
     assert.ok(text.includes(cost + " gold"));
+    if (cmd === "cable") assert.match(text, /2 kW needed · 10 kW generated/);
     await grid("accept");
   }
   await p.locator('[data-grid="cable"]').waitFor();
@@ -97,6 +106,19 @@ try {
   const restored = await save();
   assert.equal(restored.valley.lines.w[47][58], "6");
   assert.equal(restored.plots[4756].priority, 2);
+  await run("switch", 4559, 4559, 3);
+  await run("switch", 4559, 4559, 0);
+  await grid("inspect");
+  await p.mouse.move(...tile(4559));
+  await p.locator("#tip").filter({ hasText: "Switch off" }).waitFor();
+  assert.match(await p.locator("#tip").innerText(), /Select Switch/);
+  await p.screenshot({ path: "tests/cable-hover.png" });
+  await p.mouse.click(...tile(4559));
+  assert.match(
+    await p.locator(".circuitInfo").innerText(),
+    /restore the connection/,
+  );
+  await run("switch", 4559, 4559, 0);
   await run("cutCable", 4759, 4759, 0);
   const after = await save();
   assert.equal(after.valley.lines.w[47][59], "2");

@@ -1,7 +1,7 @@
 import { townTabs, townPage, townEdit } from "./townpanel.js";
-import { waterPreview } from "./waterreach.js";
+
 import { power as utilityGrid } from "./grid.js";
-import { utilityTip, gridAction } from "./gridview.js";
+import { utilityTip, gridAction, lineForecast } from "./gridview.js";
 import { quoteLine } from "./lines.js";
 import { retryNow } from "./dispatch.js";
 import { owned } from "./farm.js";
@@ -726,7 +726,7 @@ export function farmManager(state, ui, commit) {
     linePreview() {
       if (m?.tab !== "power" || !m.preview) return null;
       const q = m.preview,
-        plan = q.layer === "w" ? waterPreview(utilityGrid(s), q) : null;
+        plan = lineForecast(s, utilityGrid(s), q);
       const label = document.getElementById("netQuote");
       if (label) {
         const text =
@@ -734,7 +734,10 @@ export function farmManager(state, ui, commit) {
             q.edits.length +
               (q.edits.length === 1 ? " tile · " : " tiles · ") +
               q.cost +
-              " gold") + (plan ? "\n" + plan.summary : "");
+              " gold") +
+          (plan
+            ? "\n" + (plan.tone ? plan.title + "\n" : "") + plan.summary
+            : "");
         if (label.textContent !== text) label.textContent = text;
       }
       return plan;

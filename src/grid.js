@@ -121,7 +121,8 @@ function byPriority(s, a, b) {
 function capacity(p, water) {
   return (p.rank || 1) * (water ? (p.building === RAIN ? 3600 : 18000) : 1800);
 }
-function distribute(s, map, grid, water, dt, now) {
+function distribute(s, map, grid, water, dt, now, preview = false) {
+  let timber = s.materials[0];
   const key = water ? "volume" : "charge",
     network = water ? grid.water : grid;
   for (const net of map.values()) {
@@ -151,15 +152,20 @@ function distribute(s, map, grid, water, dt, now) {
           p.fuelUntil > now ||
           (net.demand >
             available + Math.floor(usable(true) / Math.max(1, dt)) &&
-            s.materials[0] > 0 &&
+            timber > 0 &&
             p.standby !== false &&
             dt > 0)
         ) {
           if (!(p.fuelUntil > now)) {
-            p.fuelUntil = now + 60000;
-            s.materials[0]--;
-            s.valley.dirty = true;
+            timber--;
+            net.starts = (net.starts || 0) + 1;
+            if (!preview) {
+              p.fuelUntil = now + 60000;
+              s.materials[0]--;
+              s.valley.dirty = true;
+            }
           }
+          net.backupKw = (net.backupKw || 0) + 12 * (p.rank || 1);
           net.generated += 12 * (p.rank || 1);
           available += 12 * (p.rank || 1);
         }
@@ -207,7 +213,7 @@ function distribute(s, map, grid, water, dt, now) {
       const gain = Math.min(spare, b.max - b.now);
       spare -= gain;
       const next = dt ? b.now + gain : b.p[key] || 0;
-      if (next !== (b.p[key] || 0)) {
+      if (!preview && next !== (b.p[key] || 0)) {
         b.p[key] = next;
         s.valley.dirty = true;
       }
@@ -238,6 +244,61 @@ function riverside(i) {
       if (waterAt(v * 100 + u)) return true;
   return false;
 }
+function solveElectric(s, g, sky, dt, now, preview = false) {
+  const bonus = s.valley.town?.learned?.includes(7) ? 2 : 0;
+
+  for (const i of g.sites) {
+    const p = s.plots[i];
+    if (p.until) continue;
+    const id = p.building,
+      rank = p.rank || 1;
+
+    if (!electric[id] && ![WIND, SOLAR, BACKUP, BATTERY, RELAY].includes(id))
+      continue;
+    if (electric[id]) g.demand += electric[id];
+    if (!g.c[i]) {
+      g.faults.set(i, closed(g.lines.c[i]) ? "Switch off" : "Missing cable");
+      continue;
+    }
+    const net = district(g.nets, g.c[i]);
+    if (id === WIND || id === SOLAR) {
+      const kw =
+        id === WIND
+          ? sky.weather === "Breeze"
+            ? 15
+            : sky.weather === "Thunder"
+              ? 12
+              : 10
+          : sky.night
+            ? 0
+            : sky.wet
+              ? 5
+              : ["Clouds", "Fog"].includes(sky.weather)
+                ? 9
+                : 15;
+      net.generated += kw ? (kw + bonus) * rank : 0;
+      net.sources.push(i);
+    } else if (id === BATTERY) net.stores.push(i);
+    else if (id === BACKUP) net.backup.push(i);
+    else if (id === RELAY) net.sources.push(i);
+    else net.loads.push(i);
+  }
+  distribute(s, g.nets, g, false, dt, now, preview);
+}
+
+// Run the same dispatch rules for the next two-second tick without changing stores or fuel.
+export function forecastPower(s, grid, mask) {
+  const g = {
+    ...totals(),
+    sites: grid.sites,
+    lines: { c: mask },
+    c: components(mask),
+    faults: new Map(),
+  };
+  solveElectric(s, g, grid.sky, 2, grid.now, true);
+  return g;
+}
+
 export function updatePower(s, now = gameNow(), force = false) {
   const c = cache(s);
   topology(s, c);
@@ -265,47 +326,14 @@ export function updatePower(s, now = gameNow(), force = false) {
     sleep: new Set(),
     treated: new Set(),
   };
-  const bonus = s.valley.town?.learned?.includes(7) ? 2 : 0;
+  g.sky = sky;
+  g.now = now;
+  solveElectric(s, g, sky, dt, now);
   const active = [];
-  for (const i of c.sites) {
-    const p = s.plots[i];
-    if (p.until) continue;
-    const id = p.building,
-      rank = p.rank || 1;
-    active.push(i);
-    if (!electric[id] && ![WIND, SOLAR, BACKUP, BATTERY, RELAY].includes(id))
-      continue;
-    if (electric[id]) g.demand += electric[id];
-    if (!c.c[i]) {
-      g.faults.set(i, closed(c.plan.c[i]) ? "Switch off" : "Missing cable");
-      continue;
-    }
-    const net = district(g.nets, c.c[i]);
-    if (id === WIND || id === SOLAR) {
-      const kw =
-        id === WIND
-          ? sky.weather === "Breeze"
-            ? 15
-            : sky.weather === "Thunder"
-              ? 12
-              : 10
-          : sky.night
-            ? 0
-            : sky.wet
-              ? 5
-              : ["Clouds", "Fog"].includes(sky.weather)
-                ? 9
-                : 15;
-      net.generated += kw ? (kw + bonus) * rank : 0;
-      net.sources.push(i);
-    } else if (id === BATTERY) net.stores.push(i);
-    else if (id === BACKUP) net.backup.push(i);
-    else if (id === RELAY) net.sources.push(i);
-    else net.loads.push(i);
-  }
-  distribute(s, g.nets, g, false, dt, now);
   const sources = [];
-  for (const i of active) {
+  for (const i of c.sites) {
+    if (s.plots[i].until) continue;
+    active.push(i);
     const p = s.plots[i],
       id = p.building,
       rank = p.rank || 1;

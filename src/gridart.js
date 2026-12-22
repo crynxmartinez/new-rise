@@ -1,4 +1,5 @@
 import { power, electric, flow } from "./grid.js";
+import { cablePreview } from "./cable.js";
 import { waterPreview } from "./waterreach.js";
 import { large, closed, control, pipeLimit, noSource } from "./lines.js";
 import {
@@ -279,7 +280,8 @@ export function drawGrid(g, state, cells, visible) {
     focus = cells[state.hover] || cells[m.site];
   g.save();
   g.lineJoin = g.lineCap = "round";
-  const water = waterPreview(grid, q);
+  const water = waterPreview(grid, q),
+    cable = cablePreview(state.game, grid, q);
   if (water) {
     const color = (i) =>
       closed(water.mask[i])
@@ -335,12 +337,14 @@ export function drawGrid(g, state, cells, visible) {
       }
     }
   } else if (path.length) {
+    const wire =
+      cable?.tone === "bad" ? bad : cable?.tone === "warn" ? amber : gold;
     g.strokeStyle = q.error
       ? bad
       : q.tool.startsWith("cut")
         ? "#ff946b"
         : q.layer === "c"
-          ? gold
+          ? wire
           : blue;
     g.lineWidth = 9;
     g.beginPath();
@@ -351,7 +355,20 @@ export function drawGrid(g, state, cells, visible) {
     g.stroke();
     for (const i of path) {
       const { x, y } = cells[i];
-      dot(g, x, y, 5, "#fff");
+      dot(g, x, y, 5, cable ? wire : "#fff");
+    }
+    if (cable) {
+      const mark = (i, on) => {
+        const { x, y } = cells[i];
+        dot(g, x, y, 11, on ? "#93f8cd" : bad);
+        g.fillStyle = "#112932";
+        g.font = "bold 15px system-ui";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(on ? "✓" : "×", x, y);
+      };
+      if (cable.target !== undefined) mark(cable.target, cable.powered);
+      for (const i of cable.lost || []) if (i !== cable.target) mark(i, false);
     }
   }
   if (focus) {

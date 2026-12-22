@@ -273,7 +273,7 @@
   padding: 6px 9px;
   color: #ffdf86;
 }
-#tip.waterHint {
+#tip.utilityHint {
   z-index: 9;
   width: min(284px, calc(100vw - 16px));
   white-space: pre-line;
@@ -282,13 +282,23 @@
   font-size: 13px;
   font-weight: normal;
 }
-#tip.waterHint strong {
+#tip.utilityHint strong {
   color: #ffad8d;
   font-size: 15px;
 }
-#tip.waterHint.waterGood strong,
+#tip.utilityHint.utilityGood strong,
+#management .circuitInfo.good b,
 #management .pressureInfo {
   color: #94efff;
+}
+#management .circuitInfo.bad b {
+  color: #ffad8d;
+}
+#management .circuitInfo.warn b {
+  color: #ffd580;
+}
+#management .circuitInfo {
+  color: #fff6dc;
 }
 #management .pressureInfo,
 #management #netQuote {

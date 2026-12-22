@@ -1634,30 +1634,34 @@ function loop(time) {
                 " panels · " +
                 (state.plan.cost ? state.plan.cost + " timber" : "Starter kit")
             : details(state.hover);
-    const water = state.management?.tab === "power" && label.includes("\n");
+    const utility = state.management?.tab === "power" && label.includes("\n");
     if (
       tip.textContent !== label ||
-      water !== tip.classList.contains("waterHint")
+      utility !== tip.classList.contains("utilityHint")
     ) {
-      tip.classList.toggle("waterHint", water);
-      if (water) {
+      tip.classList.toggle("utilityHint", utility);
+      if (utility) {
         const title = document.createElement("strong"),
           [heading, body] = label.split("\n");
         title.textContent = heading;
         tip.classList.toggle(
-          "waterGood",
-          !!reach?.reached && !reach.over && !reach.blocked,
+          "utilityGood",
+          reach?.tone
+            ? reach.tone === "good"
+            : heading.startsWith("Power available") ||
+                (!!reach?.reached && !reach.over && !reach.blocked),
         );
         tip.replaceChildren(title, "\n" + body);
       } else tip.textContent = label;
     }
     tip.style.left =
-      Math.max(8, Math.min(w - (water ? 300 : 280), pointer.x + 16)) + "px";
+      Math.max(8, Math.min(w - (utility ? 300 : 280), pointer.x + 16)) + "px";
+    const below =
+      pointer.y < 155 || (reach && pointer.y > drag.y && pointer.y < h - 245);
     tip.style.top =
-      (water
-        ? pointer.y + (pointer.y < 155 ? 22 : -22)
-        : Math.max(4, pointer.y - 52)) + "px";
-    tip.style.transform = water && pointer.y >= 155 ? "translateY(-100%)" : "";
+      (utility ? pointer.y + (below ? 28 : -28) : Math.max(4, pointer.y - 52)) +
+      "px";
+    tip.style.transform = utility && !below ? "translateY(-100%)" : "";
   }
   canvas.style.cursor =
     drag?.moved && !drag.stroke && !drag.work

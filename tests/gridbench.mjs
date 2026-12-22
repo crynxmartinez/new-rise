@@ -89,6 +89,27 @@ try {
       drawGrid(ctx, state, cells, cells);
       waterDraw.push(performance.now() - t);
     }
+    // Reconnect a different part of a divided grid each time. Previews cannot spend or install.
+    const cut = quoteLine(s, "cutCable", 5000, 5099, owned);
+    if (install(s, cut, owned)) throw Error("Cable cut failed");
+    power(s);
+    const cableDraw = [],
+      before = gridStats(s),
+      balance = s.coins;
+    for (let j = 0; j < 60; j++) {
+      const t = performance.now();
+      state.management.preview = quoteLine(
+        s,
+        "cable",
+        4900 + j,
+        5100 + j,
+        owned,
+      );
+      drawGrid(ctx, state, cells, cells);
+      cableDraw.push(performance.now() - t);
+    }
+    if (gridStats(s).solves !== before.solves || s.coins !== balance)
+      throw Error("Preview changed the live grid");
     const describe = (a) => ({
       median: percentile(a, 0.5),
       p95: percentile(a, 0.95),
@@ -98,6 +119,7 @@ try {
       rasterMs,
       dragOverlayMs: describe(draw),
       waterReachMs: describe(waterDraw),
+      cableForecastMs: describe(cableDraw),
       initial,
       same,
       end: gridStats(s),
@@ -109,7 +131,7 @@ try {
   });
   assert.deepEqual(stats.initial, stats.same);
   assert.equal(stats.sites, 1000);
-  assert.equal(stats.end.builds, stats.initial.builds + 60);
+  assert.equal(stats.end.builds, stats.initial.builds + 61);
   console.log(JSON.stringify(stats));
 } finally {
   await browser.close();

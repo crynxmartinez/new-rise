@@ -1,3 +1,4 @@
+import { cablePreview } from "../src/cable.js";
 import { waterPreview } from "../src/waterreach.js";
 import { utilityTip } from "../src/gridview.js";
 import { test } from "node:test";
@@ -286,4 +287,97 @@ test("preview finds a shorter route through another source and never wraps map e
   assert.equal(plan.dist[4422], 2);
   assert.equal(plan.dist[4417], 7);
   assert.equal(plan.over, 1);
+});
+
+test("cable preview accounts only for connected generation, prioritizes loads and warns about displaced buildings", () => {
+  const s = farm(
+    [4300, 52],
+    [4301, 47],
+    [4303, 18, { priority: 3 }],
+    [4307, 52],
+  );
+  lay(s, "cable", 4300, 4301);
+  lay(s, "cable", 4307);
+  const g = power(s),
+    q = quoteLine(s, "cable", 4301, 4303, owned);
+  const before = structuredClone(s),
+    stats = gridStats(s);
+  const plan = cablePreview(s, g, q);
+  assert.equal(plan, cablePreview(s, g, q));
+  assert.equal(plan.tone, "warn");
+  assert.match(plan.title, /4 kW short/);
+  assert.match(plan.summary, /Workshop .*will receive power/);
+  assert.match(plan.summary, /will lose power/);
+  assert.deepEqual(plan.lost, [4301]);
+  assert.deepEqual(s, before);
+  assert.deepEqual(gridStats(s), stats);
+  assert.equal(install(s, q, owned), "");
+  assert.ok(powered(s, 4303));
+  assert.ok(!powered(s, 4301));
+  assert.match(utilityTip(s, 4302), /Overload.*4 kW short.*\n.*Add 4 kW/);
+  const join = quoteLine(s, "cable", 4306, 4304, owned);
+  const fix = cablePreview(s, power(s), join);
+  assert.match(fix.title, /6 kW spare/);
+  assert.match(fix.summary, /will receive power/);
+  assert.equal(install(s, join, owned), "");
+  assert.ok(powered(s, 4301));
+});
+test("cable reports show the target's own outcome, a disabled switch and a missing generator", () => {
+  const s = farm([4400, 52], [4401, 18], [4404, 11]);
+  lay(s, "cable", 4400, 4402);
+  const reverse = quoteLine(s, "cable", 4404, 4402, owned);
+  assert.match(
+    cablePreview(s, power(s), reverse).summary,
+    /Bakery .*will have no power/,
+  );
+  lay(s, "switch", 4402);
+  lay(s, "switch", 4402);
+  assert.match(utilityTip(s, 4402), /Switch off.*\nSelect Switch/);
+  assert.equal(cablePreview(s, power(s), reverse).title, "Switch off");
+  lay(s, "cable", 4403, 4404);
+  assert.match(
+    utilityTip(s, 4403),
+    /No active power source.*\n.*Connect a generator/,
+  );
+  assert.doesNotMatch(utilityTip(s, 4402, { layerFilter: "w" }), /Switch off/);
+});
+test("night solar, battery support and backup previews never consume fuel or charge", () => {
+  const s = farm([4400, 53], [4401, 54], [4402, 3], [4403, 62]);
+  s.materials[0] = 1;
+  s.valley.offset = DAY / 2;
+  const q = quoteLine(s, "cable", 4400, 4402, owned),
+    backup = quoteLine(s, "cable", 4400, 4403, owned);
+  let g = updatePower(s, t);
+  assert.match(cablePreview(s, g, q).summary, /idle at night/);
+  const saved = structuredClone(s);
+  const fallback = cablePreview(s, g, backup);
+  assert.match(fallback.title, /Backup power/);
+  assert.match(fallback.summary, /1 timber/);
+  assert.deepEqual(s, saved);
+  s.materials[0] = 0;
+  assert.match(cablePreview(s, g, backup).summary, /Stock timber/);
+  s.plots[4401].charge = 28;
+  g = updatePower(s, t + 2000, true);
+  assert.match(cablePreview(s, g, q).title, /Battery support/);
+  assert.equal(s.plots[4401].charge, 28);
+  s.valley.offset = 0;
+  g = updatePower(s, t + 4000, true);
+  assert.match(cablePreview(s, g, q).title, /12 kW spare/);
+  assert.equal(s.plots[4401].charge, 28);
+});
+
+test("drawing to an outer building tile warns when the connection dot is still missing", () => {
+  const s = farm([4300, 52], [4305, 11, { wings: [1, 100, 101] }]);
+  for (const d of s.plots[4305].wings) setPlot(s, 4305 + d, { wing: 4305 });
+  const q = quoteLine(s, "cable", 4300, 4405, owned, true);
+  const plan = cablePreview(s, power(s), q);
+  assert.equal(plan.title, "Building not connected");
+  assert.match(plan.summary, /Bakery dot/);
+  const connected = cablePreview(
+    s,
+    power(s),
+    quoteLine(s, "cable", 4300, 4305, owned),
+  );
+  assert.equal(connected.powered, true);
+  assert.match(connected.summary, /5 kW/);
 });
