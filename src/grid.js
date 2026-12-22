@@ -142,7 +142,7 @@ function byPriority(s, a, b) {
     s.plots[i].priority ?? ([57, 7].includes(s.plots[i].building) ? 3 : 1);
   return priority(b) - priority(a) || a - b;
 }
-function capacity(p, water) {
+export function capacity(p, water) {
   return (p.rank || 1) * (water ? (p.building === RAIN ? 3600 : 18000) : 1800);
 }
 function distribute(s, map, grid, water, dt, now, preview = false) {
@@ -152,9 +152,11 @@ function distribute(s, map, grid, water, dt, now, preview = false) {
   for (const net of map.values()) {
     let available = net.generated;
     const reserve = water ? (s.valley.waterReserve ?? 20) : 0;
+    net.capacity = 0;
     const banks = net.stores.map((i) => {
       const p = s.plots[i],
         max = capacity(p, water);
+      net.capacity += max;
       network.capacity += max;
       return { p, max, now: p[key] || 0 };
     });
@@ -248,6 +250,9 @@ function distribute(s, map, grid, water, dt, now, preview = false) {
       net.stored += next;
       net.usable += Math.max(0, next - (b.max * reserve) / 100);
     }
+    // Battery support on one circuit cannot be offset by surplus on another.
+    net.drawn = Math.max(0, net.used - net.generated);
+    network.drawn += net.drawn;
     network.generated += net.generated;
     network.used += net.used;
     if (net.active)
@@ -261,6 +266,7 @@ const totals = () => ({
   used: 0,
   demand: 0,
   capacity: 0,
+  drawn: 0,
   charged: 0,
   nets: new Map(),
 });

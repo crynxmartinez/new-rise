@@ -593,7 +593,9 @@ export function farmManager(state, ui, commit) {
         body.scrollTop = 0;
       if (saved) change();
       else render();
-      if (drawer && m[actionGrid]) {
+      if (actionGrid === "storage" && body.querySelector(".batteryLink"))
+        body.scrollTop = 0;
+      else if (drawer && m[actionGrid]) {
         body.scrollTop = body.scrollHeight;
         body
           .querySelector('[data-grid="' + actionGrid + '"]')

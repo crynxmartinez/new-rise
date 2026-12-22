@@ -11,7 +11,8 @@ try {
   const page = await browser.newPage();
   await page.goto(url + "src/world.js");
   const stats = await page.evaluate(async (game) => {
-    const { overviewLayers } = await import("/src/layers.js");
+    const { overviewLayers, worldSurface, groundLayer } =
+      await import("/src/layers.js");
     const { prepareSprites } = await import("/src/sprites.js");
     const { center, setPlot } = await import("/src/farm.js");
     const cells = game.plots.map((_, i) => ({ ...center(i), i }));
@@ -138,6 +139,34 @@ try {
     settle(overviewLayers(cells));
     if (picked !== canvas.toDataURL())
       throw Error("Maturity did not match a fresh render");
+    // A partially prepared or obsolete surface must never replace live scenery.
+    state.sky = { season: 0 };
+    for (const [complete, revision, expected] of [
+      [true, "a", 0],
+      [false, "a", 1],
+      [true, "b", 1],
+    ]) {
+      delete state.groundLayer;
+      const layer = (state.preparedGround = {});
+      worldSurface(ctx, state, "a", layer);
+      layer.valid = complete;
+      let rebuilds = 0;
+      groundLayer(
+        ctx,
+        state,
+        () => {
+          rebuilds++;
+        },
+        revision,
+        true,
+      );
+      if (
+        rebuilds !== expected ||
+        state.preparedGround ||
+        !state.groundLayer.valid
+      )
+        throw Error("Incorrect first-zoom terrain reuse");
+    }
     samples.sort((a, b) => a - b);
     return {
       jobs: jobs.length,

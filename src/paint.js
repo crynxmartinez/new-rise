@@ -5,10 +5,12 @@ import { onMap, foundation } from "./footprints.js";
 import { buildingOrigin } from "./architecture.js";
 import { treeFor } from "./orchard.js";
 import { fruitTree } from "./cropart.js";
-import { overviewLayers, groundLayer } from "./layers.js";
+import { overviewLayers, groundLayer, worldSurface } from "./layers.js";
 import { workerInView, spatialIndex, jobTiles } from "./view.js";
 import {
   prepareSprites,
+  primeMapSprites,
+  roomForSprites,
   drawPose,
   drawField,
   drawBuilding,
@@ -547,7 +549,7 @@ function ownership(g, e) {
 
 // Reuse grass, bridges, and water at rest. Keep nearby trees in depth order
 // with moving actors, and render work sites live even at minimum zoom.
-function scenery(g, state, visible, now, overview) {
+function* scenery(g, state, visible, now, overview, sliced = false) {
   const { game, camera: c } = state;
   if (c.z >= 0.25) terrain(g, state);
   landscape(g, state);
@@ -563,7 +565,10 @@ function scenery(g, state, visible, now, overview) {
   objects.length = pathsOnGround.length = fields.length = 0;
   const multi = new Set();
   let expires = Infinity;
+  let count = 0;
+  if (sliced) yield;
   for (const tile of visible) {
+    if (sliced && ++count % 128 === 0) yield;
     const { x, y, i, r } = tile;
     const p = game.plots[i];
     if (p?.wing !== undefined || p?.wings?.length) {
@@ -669,6 +674,79 @@ function drawFarmGround(g, state, t, now) {
     g.restore();
   }
 }
+// One pass after opening. Prime the same bounded sprite cache used by
+// paint and one bounded terrain surface. Live actors are always drawn separately.
+function* mapArtwork(g, state) {
+  const { game } = state;
+  const target = document.createElement("canvas");
+  target.width = target.height = 1;
+  const ctx = target.getContext("2d", { willReadFrequently: true });
+  drawBarn(ctx, game.level, 0, state.sky.night);
+  yield;
+  for (let axis = 0; axis < 2; axis++) {
+    boundaryRun(ctx, 0, 0, axis);
+    yield;
+  }
+  drawRock(ctx);
+  for (let k = 0; k < 3; k++) {
+    drawTree(ctx, k, state.sky.season === 2);
+    yield;
+  }
+  const layer = (state.preparedGround = {});
+  const { ctx: surface, view } = worldSurface(
+    g,
+    state,
+    groundKey(state, true, true),
+    layer,
+  );
+  yield* scenery(surface, view, worldCells, gameNow(), true, true);
+  layer.valid = true;
+  yield;
+  const seen = new Set();
+  for (let i = 0; i < game.plots.length; i++) {
+    if (i % 256 === 0) yield;
+    const p = game.plots[i];
+    if (!p || p.wing !== undefined || p.building === undefined) continue;
+    const key = [p.building, p.rank, p.rotated, p.gate, p.color].join();
+    if (seen.has(key)) continue;
+    if (!roomForSprites()) return;
+    seen.add(key);
+    drawBuilding(ctx, state, p, i, performance.now() / 1000, gameNow());
+    yield;
+  }
+}
+function groundKey(state, distant, overview) {
+  const { game } = state;
+  return [
+    distant ? sceneryRevision(game) : mapRevision(game),
+    game.level,
+    game.mailbox,
+    state.camp,
+    overview,
+    Object.keys(game.valley.found).length,
+    Object.keys(game.clearing ?? {}).join("."),
+  ].join();
+}
+export function primeOverview(g, state, budget) {
+  if (state.mapReady) return;
+  if (state.camera.z < 0.44 || state.stressed) state.mapReady = true;
+  else
+    primeMapSprites(() => {
+      const deadline = performance.now() + budget;
+      const items = (state.mapArtwork ??= mapArtwork(g, state));
+      do {
+        if (items.next().done) {
+          state.mapReady = true;
+          break;
+        }
+      } while (performance.now() < deadline);
+    });
+  if (state.mapReady) {
+    delete state.mapArtwork;
+    if (!state.preparedGround?.valid) delete state.preparedGround;
+  }
+}
+
 export function paint(g, state, time) {
   const { game, w, h, camera: c, dpr, hover } = state;
   const now = gameNow(),
@@ -684,23 +762,21 @@ export function paint(g, state, time) {
     halfY = h / (2 * c.z);
   const visible = visibleCells(c.x, c.y, halfX, halfY);
   const overview = c.z < 0.78;
-  const distant = c.z < 0.25;
-  const key = [
-    distant ? sceneryRevision(game) : mapRevision(game),
-    game.level,
-    game.mailbox,
-    state.camp,
-    overview,
-    Object.keys(game.valley.found).length,
-    Object.keys(game.clearing ?? {}).join("."),
-  ].join();
+  const distant =
+    c.z < 0.25 ||
+    (state.zoomTarget < 0.25 &&
+      c.z < 0.44 &&
+      (state.preparedGround?.valid ||
+        state.groundLayer?.key?.startsWith("world,")));
+  const key = groundKey(state, distant, overview);
+  if (state.preparedGround?.expires <= now) delete state.preparedGround;
   if (state.groundLayer?.expires <= now) state.groundLayer.valid = false;
   if (distant) terrain(g, state);
   groundLayer(
     g,
     state,
     (ctx, view) =>
-      scenery(ctx, view, distant ? worldCells : visible, now, overview),
+      scenery(ctx, view, distant ? worldCells : visible, now, overview).next(),
     key,
     distant,
   );

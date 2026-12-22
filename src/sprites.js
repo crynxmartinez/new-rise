@@ -52,8 +52,10 @@ export class SpriteCache {
   // a terrain texture or slow down the simulation to prepare artwork.
   warm(key, density) {
     if (!this.warming || this.entries.has(density + ":" + key)) return true;
-    if (this.started && performance.now() >= this.deadline) return false;
-    this.started = true;
+    if (this.buildTime >= 3) {
+      this.deferred = true;
+      return false;
+    }
     return true;
   }
   get(key, scale, w, h, top, draw, pose) {
@@ -70,6 +72,7 @@ export class SpriteCache {
       }
       this.entries.delete(id);
     } else {
+      const start = this.warming ? performance.now() : 0;
       image = document.createElement("canvas");
       image.width = Math.ceil(w * scale);
       image.height = Math.ceil(h * scale);
@@ -86,6 +89,7 @@ export class SpriteCache {
       draw(ctx);
       ctx.restore();
       this.bytes += image.width * image.height * 4;
+      if (this.warming) this.buildTime += performance.now() - start;
     }
     image.pose = pose;
     image.lastUsed = this.frame;
@@ -119,13 +123,39 @@ export function prepareSprites(state) {
           ? 2
           : 3;
   images.beginFrame(scale + (reduced ? 10 : 0));
-  images.warming = state.warming;
+  // Charge only new sprite creation against this budget. Keep spreading
+  // outstanding work after a jump, instead of flushing it on one frame.
+  if (state.warming || (jump && z - state.zoomTarget > 0.002))
+    images.remaining = 60;
+  else if (images.deferred && images.remaining > 0) images.remaining--;
+  else images.remaining = 0;
+  images.warming = images.remaining > 0;
+  images.deferred = false;
+  images.buildTime = 0;
   images.herdTime = 0;
-  images.started = false;
-  images.deadline = performance.now() + 4;
   if (images.crowded) scale = Math.min(1, scale);
   images.limit = (reduced ? 14 : 32) * 1048576;
   images.trim();
+}
+export function roomForSprites() {
+  return images.bytes < images.limit * 0.95 && images.entries.size < 465;
+}
+// Prepare only a few map sprites between frames. Leave the current
+// view's scale unchanged and skip extra buildings near the cache limit.
+export function primeMapSprites(work) {
+  const oldScale = scale,
+    oldFar = far,
+    oldWarming = images.warming;
+  try {
+    scale = 0.375;
+    far = true;
+    images.warming = false;
+    work();
+  } finally {
+    scale = oldScale;
+    far = oldFar;
+    images.warming = oldWarming;
+  }
 }
 // Reuse one surface per actor and scale. Only the pose updates at sprite
 // cadence. Positions, depth order, paths and hit testing still update every frame.

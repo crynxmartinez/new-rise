@@ -53,6 +53,14 @@ try {
   });
   await page.goto(url);
   await page.waitForFunction(() => framesDrawn.length >= 4);
+  assert.equal(await page.locator("#openingFarm,main[inert]").count(), 0);
+  console.log(
+    "First farm frame finished at",
+    await page.evaluate(() =>
+      Math.round(framesDrawn[0].time + framesDrawn[0].cost),
+    ),
+    "ms after navigation",
+  );
   console.log(
     "Opera",
     browser.version(),

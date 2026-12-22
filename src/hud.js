@@ -3,6 +3,7 @@ import { utilityIcon } from "./utilityicons.js";
 import { baseSize, foundation, sizeLabel } from "./footprints.js";
 import { drawEstate, dimensions, millRotor } from "./architecture.js";
 import { power } from "./grid.js";
+import { buildingPower } from "./gridview.js";
 import { navigation } from "./trail.js";
 import {
   mark,
@@ -99,7 +100,7 @@ export const $ = (s) => document.getElementById(s);
 const total = (a) => a.reduce((x, y) => x + y, 0);
 function icon(canvas, level) {
   canvas.width = canvas.height = 144;
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d", { willReadFrequently: true });
   g.scale(3, 3);
   g.translate(24, 24);
   const kind = canvas.dataset.icon;
@@ -2212,6 +2213,11 @@ export function hud(state, commit) {
     if (changed) refresh();
     else if (s.barnUntil) barnLabel(now);
     if (!dialog.open) return;
+    const supply = dialog.querySelector("[data-site-power]");
+    if (supply) {
+      const content = buildingPower(s, +supply.dataset.sitePower);
+      if (supply.innerHTML !== content) supply.innerHTML = content;
+    }
     const timer = dialog.querySelector("[data-barn-clock]");
     if (timer) {
       if (!s.barnUntil) return open(current);

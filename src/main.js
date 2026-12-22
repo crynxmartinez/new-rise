@@ -79,7 +79,7 @@ import {
   remaining,
   recovery,
 } from "./farm.js";
-import { paint, miniMap } from "./paint.js";
+import { paint, miniMap, primeOverview } from "./paint.js";
 import { hud, $ } from "./hud.js";
 import { buildingPlan } from "./expansion.js";
 import { foundation, baseSize } from "./footprints.js";
@@ -151,7 +151,6 @@ const state = {
   item: 0,
   hover: -1,
 };
-document.querySelector("main").hidden = false;
 let target,
   drag,
   pointer,
@@ -1699,10 +1698,28 @@ function loop(time) {
       : state,
     time,
   );
-  if (time - lastMiniMap >= 120) {
+  if (warmFrames === 0) {
+    const main = document.querySelector("main");
+    main.hidden = false;
+    main.inert = false;
+    $("openingFarm")?.remove();
+  }
+  if (warmFrames > 0 && time - lastMiniMap >= 120) {
     miniMap(mini, state);
     lastMiniMap = time;
   }
+  if (
+    !boot.guarded &&
+    !state.mapReady &&
+    !state.warming &&
+    !drag &&
+    !keys.size &&
+    !state.management &&
+    !modal.open &&
+    c.z === target.z &&
+    performance.now() - start < 11
+  )
+    primeOverview(g, state, 1.5);
   if (++warmFrames === 12) boot.ready();
   if (
     !resting &&
@@ -1712,6 +1729,9 @@ function loop(time) {
       performance.memory,
       cacheBytes() +
         layerBytes() +
+        4 *
+          (state.preparedGround?.canvas?.width || 0) *
+          (state.preparedGround?.canvas?.height || 0) +
         4 *
           (state.groundLayer?.canvas?.width || 0) *
           (state.groundLayer?.canvas?.height || 0),

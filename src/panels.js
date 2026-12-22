@@ -5,8 +5,9 @@ import {
   serviceNeeds,
   connectionIssue,
 } from "./guide.js";
+import { BATTERY } from "./sites.js";
 import { trees } from "./orchard.js";
-import { utilityHelp, serviceStatus } from "./gridview.js";
+import { utilityHelp, serviceStatus, buildingPower } from "./gridview.js";
 import { hireOptions } from "./residences.js";
 import { bed } from "./community.js";
 import { maxLevel, nextGrowth, sizeLabel } from "./footprints.js";
@@ -588,7 +589,10 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
       const note = grid.sleep.has(i)
         ? grid.paused.get(i)
         : fault ||
-          serviceStatus(s, i).replace(/^Online · .*$/, "Online") ||
+          (id === BATTERY ? "Battery shed" : serviceStatus(s, i)).replace(
+            /^Online · .*$/,
+            "Online",
+          ) ||
           "Utility connection";
       const help = fault ? utilityHelp(id, fault) : "";
       services +=
@@ -612,6 +616,11 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
             " tiles</small>"
           : "") +
         (help ? "<small>" + help + "</small>" : "") +
+        '<div data-site-power="' +
+        i +
+        '">' +
+        buildingPower(s, i) +
+        "</div>" +
         "</div>" +
         b("Utilities", "townSite:power", false, !!fault) +
         "</section>";

@@ -1,5 +1,8 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
+import { utilityFarm } from "../src/tour.js";
+import { setPlot, owned, valid } from "../src/farm.js";
+import { install, quoteLine } from "../src/lines.js";
 import { url, checkpoint } from "./saved.js";
 const browser = await chromium.launch({
   executablePath: process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
@@ -201,6 +204,60 @@ try {
       .locator(".mgBody")
       .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   );
+  const sample = utilityFarm();
+  sample.level = 5;
+  setPlot(sample, 4356, { building: 54, charge: 900 });
+  for (const [a, b] of [
+    [4356, 4359],
+    [4359, 4759],
+  ]) {
+    assert.equal(
+      install(sample, quoteLine(sample, "cable", a, b, owned), owned),
+      "",
+    );
+  }
+  assert.ok(valid(sample));
+  const charged = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  charged.setDefaultTimeout(10000);
+  charged.on("pageerror", (e) => errors.push(e.message));
+  await charged.addInitScript(
+    (s) => localStorage.setItem("new-rise.utilities.1", JSON.stringify(s)),
+    sample,
+  );
+  await charged.goto(url + "?utilities");
+  const battery = charged.locator(".batteryLink");
+  await battery.click();
+  assert.match(await charged.innerText(".powerGauge"), /kW spare/);
+  assert.match(await battery.innerText(), /\d+%/);
+  for (const selector of [
+    ".batteryLink .supplyTrack",
+    ".powerGauge .supplyTrack",
+    ".netMeter.w .supplyTrack",
+  ]) {
+    assert.ok(
+      await charged
+        .locator(selector)
+        .evaluate((el) => el.offsetWidth >= 100 && el.offsetHeight >= 7),
+      selector,
+    );
+  }
+  assert.match(await charged.innerText(".gridGuide"), /Charging/);
+  assert.ok(
+    await charged
+      .locator(".mgBody")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await charged.screenshot({ path: "tests/charge-mobile.png" });
+  await charged.click('[data-grid="find:4356"]');
+  assert.match(await charged.innerText(".utilitySite"), /This battery/);
+  await charged.setViewportSize({ width: 1280, height: 820 });
+  await charged.screenshot({ path: "tests/charge-circuit.png" });
+  await charged.click('[data-grid="detail"]');
+  await charged.locator("dialog[open] .chargeGauge").waitFor();
+  await charged.screenshot({ path: "tests/charge-building.png" });
+  await charged.close();
   assert.deepEqual(errors, []);
   console.log(
     "Utilities preview, drag, charge, irrigation, objectives, valve, reload, removal and phone width passed",

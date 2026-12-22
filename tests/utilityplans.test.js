@@ -22,7 +22,12 @@ import { utilityFarm } from "../src/tour.js";
 import { updateValley } from "../src/valley.js";
 import { partsOf, unpack } from "../src/snapshots.js";
 import { retrofit, recordUsage } from "../src/utilitytech.js";
-import { gridPage, gridAction } from "../src/gridview.js";
+import {
+  gridPage,
+  gridAction,
+  buildingPower,
+  serviceStatus,
+} from "../src/gridview.js";
 import { DAY } from "../src/seasons.js";
 const now = Date.now();
 function farm(...entries) {
@@ -194,4 +199,45 @@ test("large outage lists are paged and only the confirmed change affects the far
   assert.ok(power(s).lit.has(4306));
   gridAction(state, m, { say() {} }, "accept");
   assert.equal(power(s).lit.has(4306), false);
+});
+
+test("power gauges distinguish battery support, isolated supply, and empty storage", () => {
+  const s = farm(
+    [4500, 54, { charge: 900 }],
+    [4501, 3],
+    [4505, 52],
+    [4506, 54, { rank: 2, charge: 3600 }],
+  );
+  lay(s, "cable", 4500, 4501);
+  lay(s, "cable", 4505, 4506);
+  const g = updatePower(s, now);
+  assert.equal(g.drawn, 3);
+  assert.equal(g.nets.get(g.c[4500]).capacity, 1800);
+  assert.equal(g.capacity, 5400);
+  const page = gridPage(s, { storage: true });
+  assert.match(page, /3 kW from batteries/);
+  assert.match(page, /83%/);
+  assert.match(page, /Supplying 3 kW · 5m 0s left/);
+  assert.match(page, /Full/);
+  assert.match(buildingPower(s, 4500), /50%/);
+  assert.match(serviceStatus(s, 4506), /100%/);
+  assert.match(gridPage(s, { site: 4505 }), /kW spare/);
+  s.plots[4500].charge = 0;
+  updatePower(s, now + 2000, true);
+  assert.match(gridPage(s, {}), /3 kW unmet/);
+  assert.match(buildingPower(s, 4500), />0%</);
+  assert.doesNotMatch(buildingPower(s, 4500), /from batteries/);
+});
+test("battery percentage follows upgrades and charging without changing the save", () => {
+  const s = farm([4500, 52], [4501, 54, { rank: 2, charge: 900 }]);
+  assert.match(buildingPower(s, 4501), /25%/);
+  assert.doesNotMatch(gridPage(s, {}), /batteryLink/);
+  lay(s, "cable", 4500, 4501);
+  updatePower(s, now, true);
+  assert.match(gridPage(s, { storage: true }), /Charging/);
+  assert.match(gridPage(s, { site: 4501 }), /25%/);
+  assert.equal(s.plots[4501].charge, 900);
+  updatePower(s, now + 10000);
+  assert.ok(s.plots[4501].charge > 900);
+  assert.doesNotMatch(buildingPower(s, 4501), /25%/);
 });

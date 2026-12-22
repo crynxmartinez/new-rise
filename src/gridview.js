@@ -4,6 +4,7 @@ import { retrofits, upgraded, retrofit, pumpRate } from "./utilitytech.js";
 import { mark, serviceNeeds, connectionIssue } from "./guide.js";
 import {
   power,
+  capacity,
   electric,
   flow,
   priorities,
@@ -80,7 +81,9 @@ export function serviceStatus(s, i) {
         ? "Backup connected"
         : "Standby · 1 timber/min";
   if (id === BATTERY)
-    return Math.floor((p.charge || 0) / 60) + " kW·min stored";
+    return (
+      "Battery · " + percent(p.charge || 0, capacity(p, false)) + " charged"
+    );
   if (id === RAIN || id === TOWER)
     return Math.floor((p.volume || 0) / 60) + " L stored";
   if (id === FILTER)
@@ -244,8 +247,12 @@ function inspectNetwork(s, g, m, i, layer) {
     " · " +
     districts[zone] +
     "</b>";
-  if (net?.stores.length)
-    html += "<small>" + mark("time") + "Storage · " + runtime(net) + "</small>";
+  if (layer === "c" && net) html += powerGauge(net);
+  if (net?.stores.length) {
+    if (layer === "c" && (net.stores.length > 1 || net.stores[0] !== i))
+      html += chargeBar(net.stored, net.capacity, "Circuit batteries");
+    html += "<small>" + mark("time") + storageState(net, layer) + "</small>";
+  }
   if (
     consumer &&
     !s.plots[i]?.until &&
@@ -299,8 +306,12 @@ function inspect(s, i, m) {
         utilityHelp(p.building, fault) +
         "</p>"
       : "<p>" +
-        serviceStatus(s, i).replace(/^Online · .*$/, "Online") +
+        (p?.building === BATTERY && !p.until
+          ? ""
+          : serviceStatus(s, i).replace(/^Online · .*$/, "Online")) +
         "</p>");
+  if (p?.building === BATTERY && !p.until)
+    html += chargeBar(p.charge || 0, capacity(p, false), "This battery");
   html += inspectNetwork(s, g, m, i, "c") + inspectNetwork(s, g, m, i, "w");
   const fix = suggestedTool(fault);
   if (fix)
@@ -354,10 +365,116 @@ function inspect(s, i, m) {
   return html + "</article>";
 }
 
+function percent(amount, total) {
+  if (!amount) return "0%";
+  if (amount >= total) return "100%";
+  return amount * 100 < total
+    ? "Under 1%"
+    : Math.floor((amount * 100) / total) + "%";
+}
+
+function track(value, total, accent) {
+  const fill = total ? Math.min(100, Math.max(0, (value * 100) / total)) : 0;
+  return (
+    '<span class="supplyTrack" aria-hidden="true" style="--fill:' +
+    fill +
+    "%;--tone:" +
+    accent +
+    '"></span>'
+  );
+}
+
+function chargeBar(amount, max, label) {
+  if (!max) return "";
+  const tone =
+    amount <= max * 0.1
+      ? "#ff9678"
+      : amount <= max * 0.25
+        ? "#ffce70"
+        : "#74e2ae";
+  return (
+    '<span class="chargeGauge"><span>' +
+    mark("battery") +
+    label +
+    "<strong>" +
+    percent(amount, max) +
+    "</strong></span>" +
+    track(amount, max, tone) +
+    "</span>"
+  );
+}
+function powerGauge(net) {
+  const { generated, used, demand, drawn } = net;
+  const gap = demand - used;
+  const status = gap
+    ? gap + " kW unmet"
+    : drawn
+      ? drawn + " kW from batteries"
+      : generated > used
+        ? generated - used + " kW spare"
+        : demand
+          ? "At capacity"
+          : "No demand";
+  const tone = gap
+    ? "#ff9678"
+    : drawn || generated === used
+      ? "#ffd06e"
+      : "#74e2ae";
+  return (
+    '<span class="powerGauge"><strong>' +
+    generated +
+    " kW supply</strong>" +
+    "<small>" +
+    used +
+    " / " +
+    demand +
+    " kW served</small>" +
+    track(used, demand, tone) +
+    '<small style="color:' +
+    tone +
+    '">' +
+    status +
+    "</small></span>"
+  );
+}
+
+export function buildingPower(s, i) {
+  const p = s.plots[i];
+  if (!p || p.until) return "";
+  const g = power(s),
+    net = g.nets.get(g.c[i]);
+  const charge =
+    p.building === BATTERY
+      ? chargeBar(p.charge || 0, capacity(p, false), "Battery charge")
+      : "";
+  if (
+    !net ||
+    !(
+      electric[p.building] ||
+      [BATTERY, WIND, SOLAR, BACKUP].includes(p.building)
+    )
+  )
+    return charge;
+  return (
+    charge +
+    '<span class="sitePower">Circuit power' +
+    powerGauge(net) +
+    "</span>"
+  );
+}
+
+function storageState(net, layer) {
+  if (layer === "c" && net.drawn)
+    return "Supplying " + net.drawn + " kW · " + runtime(net);
+  if (net.stored >= net.capacity) return "Full";
+  if (net.generated > net.used) return layer === "c" ? "Charging" : "Filling";
+  if (!net.stored) return "Empty";
+  return runtime(net);
+}
+
 function meter(layer, net, filter) {
   const isPower = layer === "c",
-    unit = isPower ? " kW" : " L/min";
-  const ratio = net.demand ? Math.min(100, (100 * net.used) / net.demand) : 0;
+    unit = " L/min";
   const unmet = net.demand - net.used;
   const title = isPower ? "Power" : "Water";
   return (
@@ -374,22 +491,24 @@ function meter(layer, net, filter) {
     mark(isPower ? "power" : "water") +
     title +
     "</b>" +
-    "<strong>" +
-    net.generated +
-    unit +
-    " supply</strong>" +
-    "<small>" +
-    net.used +
-    " / " +
-    net.demand +
-    unit +
-    " served</small>" +
-    '<i style="--fill:' +
-    ratio +
-    '%"></i>' +
-    (unmet > 0
-      ? '<small class="warn">' + unmet + unit + " unmet</small>"
-      : "<small>" + (net.demand ? "Demand met" : "No demand") + "</small>") +
+    (isPower
+      ? powerGauge(net)
+      : "<strong>" +
+        net.generated +
+        unit +
+        " supply</strong>" +
+        "<small>" +
+        net.used +
+        " / " +
+        net.demand +
+        unit +
+        " served</small>" +
+        track(net.used, net.demand, unmet ? "#ff9678" : "#85e6ff") +
+        (unmet > 0
+          ? '<small class="warn">' + unmet + unit + " unmet</small>"
+          : "<small>" +
+            (net.demand ? "Demand met" : "No demand") +
+            "</small>")) +
     "</button>"
   );
 }
@@ -468,7 +587,7 @@ function toolsPanel(m, tool) {
 }
 function guidePanel(limit) {
   return (
-    '<section class="gridGuide"><h3>Connect a sprinkler</h3>' +
+    '<section class="gridGuide"><h3>Read the power bar</h3><p>The bar shows how much demand is served. Green means spare power, gold means full load or battery use, and red means unmet demand. Select a cable to check its circuit. Batteries can only help buildings on the same circuit.</p><h3>Connect a sprinkler</h3>' +
     "<p><b>Water well</b> waters a 3×3 area at level 1 without pipes or power. It can also supply 4 L/min per level through a pipe.</p>" +
     "<p><b>Sprinkler</b> waters a 7×7 area on a schedule or when dry. It needs 4 L/min. Run a pipe from a well for the simplest setup.</p>" +
     "<h3>For larger fields</h3><p>At Barn 5, connect an <b>Industrial sprinkler</b> to both cable and pipe. It uses 3 kW and 10 L/min for 11×11 tiles. Each well or sprinkler upgrade extends reach one tile on every side.</p><ol><li>Build a wind generator, a river pump near water and a sprinkler.</li>" +
@@ -501,8 +620,10 @@ function storageTimes(s, g) {
         " · " +
         coords(i) +
         "<br><b>" +
-        runtime(net) +
-        "</b></span>" +
+        storageState(net, layer) +
+        "</b>" +
+        (layer === "c" ? chargeBar(net.stored, net.capacity, "Charge") : "") +
+        "</span>" +
         btn("find:" + i, "Find") +
         "</div>";
       if (++count === 3) break;
@@ -513,18 +634,23 @@ function storageTimes(s, g) {
         "<p>Estimates use current demand and generation. Inspect a line for its circuit time.</p>"
     : "<p>Connect a battery shed, water tower or rain collector to see time remaining.</p>";
 }
-function storagePanel(s, g) {
+function storagePanel(s, g, summary = false) {
   const stored = (net, unit) =>
-    Math.floor(net.charged / 60) +
+    Number((net.charged / 60).toFixed(1)) +
     " / " +
     Math.floor(net.capacity / 60) +
     " " +
     unit;
   return (
-    '<div class="gridGuide"><p>' +
-    mark("power") +
-    "Battery · " +
-    stored(g, "kW·min") +
+    '<div class="gridGuide">' +
+    (g.capacity
+      ? (summary
+          ? ""
+          : chargeBar(g.charged, g.capacity, "Connected batteries")) +
+        "<p>" +
+        stored(g, "kW·min") +
+        " stored"
+      : "<p>Connect a battery shed by cable to store spare power.") +
     "</p><p>" +
     mark("water") +
     "Water stored · " +
@@ -729,13 +855,23 @@ export function gridPage(s, m) {
     q = m.pending;
   const selected = m.site !== undefined && m.site >= 0;
   const all = tool === "inspect" && !m.layerFilter && !selected;
+  const topStorage = !q && g.capacity > 0 && !selected && tool === "inspect";
   let html = '<div class="utilityDesk">';
   if (!q && !selected && tool === "inspect")
     html +=
       '<div class="netTotals">' +
       meter("c", g, m.layerFilter) +
       meter("w", g.water, m.layerFilter) +
-      "</div>";
+      "</div>" +
+      (g.capacity
+        ? '<button class="batteryLink" data-grid="storage" aria-expanded="' +
+          !!m.storage +
+          '">' +
+          chargeBar(g.charged, g.capacity, "Battery storage") +
+          mark("down") +
+          "</button>"
+        : "");
+  if (topStorage && m.storage) html += storagePanel(s, g, true);
   html += '<div class="netControls">';
   if (m.routing)
     html += '<p role="status">Checking routes and available supply…</p>';
@@ -836,8 +972,10 @@ export function gridPage(s, m) {
       "</div>" +
       choice("district", "New lines", districtChoices, m.district || 0) +
       "<p>Only lines in the same district join. Each needs its own source. Inspect a line to move its entire open circuit. Closed switches and valves stay behind.</p></div>";
-  html += drawer("storage", "Storage & water reserve", "box", m.storage);
-  if (m.storage) html += storagePanel(s, g);
+  if (!topStorage) {
+    html += drawer("storage", "Storage & water reserve", "battery", m.storage);
+    if (m.storage) html += storagePanel(s, g);
+  }
   html += drawer("history", "Daily usage", "chart", m.history);
   if (m.history) html += historyPanel(s);
   html += drawer("retrofits", "Utility upgrades", "upgrade", m.retrofits);

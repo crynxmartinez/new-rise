@@ -231,6 +231,40 @@ export function overviewLayers(cells) {
   };
 }
 
+function worldScale(g) {
+  return Math.min(
+    0.2,
+    Math.max(
+      0.1,
+      Math.sqrt((2 * g.canvas.width * g.canvas.height) / (width * height)),
+    ),
+  );
+}
+
+export function worldSurface(g, state, variant, layer) {
+  const z = worldScale(g);
+  const canvas = (layer.canvas ??= document.createElement("canvas"));
+  const w = Math.ceil(width * z),
+    h = Math.ceil(height * z);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.resetTransform();
+  ctx.clearRect(0, 0, w, h);
+  ctx.scale(w / width, h / height);
+  layer.key = ["world", z, state.sky.season, variant].join();
+  return {
+    ctx,
+    view: {
+      ...state,
+      groundLayer: layer,
+      w,
+      h,
+      camera: { x: width / 2, y: height / 2, z },
+    },
+  };
+}
+
 // Reuse terrain and grid at rest. During pans render directly, avoiding a
 // second full-size canvas allocation on every animation frame.
 export function groundLayer(g, state, draw, variant = "", distant = false) {
@@ -239,27 +273,16 @@ export function groundLayer(g, state, draw, variant = "", distant = false) {
   if (distant) {
     // Reproject a single bounded world texture during wide pans and zooms.
     // Leave the grid, actors and fields live. Reuse the same surface up close.
-    const z = Math.min(
-      0.2,
-      Math.max(
-        0.1,
-        Math.sqrt((2 * g.canvas.width * g.canvas.height) / (width * height)),
-      ),
-    );
-    const key = ["world", z, sky.season, variant].join();
+    const key = ["world", worldScale(g), sky.season, variant].join();
+    const prepared = state.preparedGround;
+    if (prepared?.valid && prepared.key === key) {
+      Object.assign(layer, prepared);
+    }
+    delete state.preparedGround;
     if (layer.key !== key || !layer.valid) {
-      const canvas = (layer.canvas ??= document.createElement("canvas"));
-      const w = Math.ceil(width * z),
-        h = Math.ceil(height * z);
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.resetTransform();
-      ctx.clearRect(0, 0, w, h);
-      ctx.scale(w / width, h / height);
-      draw(ctx, { ...state, w, h, camera: { x: width / 2, y: height / 2, z } });
+      const { ctx, view } = worldSurface(g, state, variant, layer);
+      draw(ctx, view);
       layer.valid = true;
-      layer.key = key;
     }
     g.drawImage(layer.canvas, 0, 0, width, height);
     return;
