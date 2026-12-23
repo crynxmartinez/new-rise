@@ -35,7 +35,7 @@ try {
       return real.call(this);
     };
   });
-  const opened = () => page.waitForSelector("main:not([hidden])");
+  const opened = () => page.waitForSelector("main:not([hidden]):not([inert])");
   const coins = async () => {
     await opened();
     return page.textContent("#coins");

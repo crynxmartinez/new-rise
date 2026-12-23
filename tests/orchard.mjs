@@ -103,7 +103,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(...screen(index(51, 53)), { steps: 16 });
   await page.mouse.up();
-  assert.deepEqual((await read()).valley.stock.slice(13), [1, 1, 1, 1, 1]);
+  assert.deepEqual((await read()).valley.stock.slice(13, 18), [1, 1, 1, 1, 1]);
   // Use the tile-grid modifier to select this exact 4 × 3 field.
   await page.keyboard.down("Control");
   await page.keyboard.down("Alt");

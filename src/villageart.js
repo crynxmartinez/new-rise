@@ -1,9 +1,14 @@
 import { SEED_DEPOT } from "./catalog.js";
+import { materialIcon, conveyorTile } from "./worksart.js";
+import { CONVEYOR } from "./sites.js";
 import { neighbors } from "./village.js";
 import { model, oval, polygon, ornament } from "./models.js";
 import { offset } from "./world.js";
+import { boundsOf } from "./footprints.js";
 import {
   shirts,
+  planks,
+  VISITOR,
   outfit,
   hat,
   slung,
@@ -46,6 +51,7 @@ function wheel(g, x, y, t, wind = false) {
   g.restore();
 }
 export function productIcon(g, id) {
+  if (id >= 18 && materialIcon(g, id)) return;
   const dye = [
     "#eee1ba",
     "#cc742d",
@@ -106,7 +112,8 @@ export function productIcon(g, id) {
 // Slow wind-up, quick downstroke, then chip fragments at the point of impact.
 function strike(g, action, phase, lift, sleeve) {
   const mine = action === "Mine" || action === "Prospect",
-    chop = action === "Chop";
+    chop = action === "Chop",
+    hammer = ["Build", "Craft", "Tune"].includes(action);
   const angle = -1.73 * lift + (chop ? 0.27 : mine ? -0.06 : -0.25);
   const x = 14 - 7 * lift,
     y = -20 - 10 * lift;
@@ -144,12 +151,19 @@ function strike(g, action, phase, lift, sleeve) {
           [13, 10],
           [17, 3],
         ]
-      : [
-          [18, -8],
-          [24, -8],
-          [24, 7],
-          [17, 7],
-        ];
+      : hammer
+        ? [
+            [16, -9],
+            [23, -9],
+            [23, 9],
+            [16, 9],
+          ]
+        : [
+            [18, -8],
+            [24, -8],
+            [24, 7],
+            [17, 7],
+          ];
   polygon(
     g,
     "#99b0be",
@@ -178,7 +192,7 @@ function strike(g, action, phase, lift, sleeve) {
   }
 }
 export function person(g, a) {
-  const c = neighbors[a.guest]?.[4] ?? shirts[a.k];
+  const c = neighbors[a.guest]?.[4] ?? shirts[a.k] ?? shirts[0];
   const worker = a.guest === undefined,
     loaded = worker && a.load > 0 && !a.transport && !a.working,
     pose = loaded || a.transport ? null : gesture(a);
@@ -266,8 +280,9 @@ export function person(g, a) {
   oval(g, 3, -30, 8, 8, "#ffc18b");
   oval(g, 7, -31, 1.3, 1.8, "#192933");
   oval(g, 3.6, -27.6, 1.8, 1.1, "#f08f73");
-  hat(g, worker ? a.k : 5, c);
-  if (loaded) carried(g, a.cargoKind);
+  hat(g, worker ? a.k : VISITOR, c);
+  if (loaded && a.kit) planks(g);
+  else if (loaded) carried(g, a.cargoKind);
   else if (pose) reach(g, pose);
   if (
     a.activity &&
@@ -290,7 +305,7 @@ export function person(g, a) {
     } else if (a.k === 3) {
       line(g, 9, y, 17, y + 3, 4, "#ff933f");
       oval(g, 8, y, 3, 2, "#a3ce43");
-    } else if (a.k === 4) {
+    } else if (a.k >= 4) {
       g.fillStyle = "#ffeabb";
       g.fillRect(7, y - 5, 12, 11);
       line(g, 9, y, 16, y, 1, "#956336");
@@ -321,7 +336,7 @@ export function person(g, a) {
       oval(g, -8, -36, 3, 3, "#f9b6c9");
     }
   }
-  if (a.k === 5) line(g, -5, -24, 5, -23, 3, "#ffcd68");
+  if (!worker) line(g, -5, -24, 5, -23, 3, "#ffcd68");
   if (striking) {
     g.translate(0, -10);
     g.rotate(lift * 0.45 - 0.32);
@@ -373,11 +388,34 @@ export function person(g, a) {
   }
   g.restore();
 }
+// Poles and rails around a large building, sized to its footprint.
+function frame(g, w, d) {
+  const { box } = model(g);
+  const x = w / 2 - 0.06,
+    y = d / 2 - 0.06,
+    h = 1.35;
+  for (const v of [-y, y])
+    for (let n = 0; n <= w; n++)
+      box(-x + (n * 2 * x) / w - 0.03, v - 0.03, 0, 0.06, 0.06, h, wood);
+  for (let n = 1; n < d; n++)
+    box(x - 0.03, -y + (n * 2 * y) / d, 0, 0.06, 0.06, h, wood);
+  for (const z of [0.5, 1.1]) {
+    box(-x - 0.05, y - 0.02, z, 2 * x + 0.1, 0.05, 0.06, wood);
+    box(x - 0.02, -y - 0.05, z, 0.05, 2 * y + 0.1, 0.06, wood);
+  }
+}
 export function scaffold(g, t, p, now, staffed = false) {
   const { box } = model(g);
-  for (const x of [-0.44, 0.36])
-    for (const y of [-0.39, 0.31]) box(x, y, 0, 0.08, 0.08, 0.95, wood);
-  for (const z of [0.16, 0.54, 0.84]) box(-0.5, -0.43, z, 1, 0.88, 0.06, wood);
+  const { width, height } = boundsOf(p.wings);
+  const large = width * height > 1;
+  if (large) frame(g, width, height);
+  else {
+    for (const x of [-0.44, 0.36])
+      for (const y of [-0.39, 0.31]) box(x, y, 0, 0.08, 0.08, 0.95, wood);
+    for (const z of [0.16, 0.54, 0.84])
+      box(-0.5, -0.43, z, 1, 0.88, 0.06, wood);
+  }
+  if (large) g.translate(0, -28);
   if (!staffed) {
     const a = Math.sin(t * 9);
     line(g, 11, -33, 13 + 10 * a, -55, 5, "#7e4b29");
@@ -396,6 +434,7 @@ export function scaffold(g, t, p, now, staffed = false) {
   g.font = "bold 12px system-ui";
   g.fillStyle = "#133a34";
   g.fillText(Math.max(0, Math.ceil((p.until - now) / 1000)) + "s", 0, -83);
+  if (large) g.translate(0, 28);
 }
 export function chimneySmoke(g, t) {
   for (let j = 0; j < 3; j++) {
@@ -404,6 +443,7 @@ export function chimneySmoke(g, t) {
   }
 }
 export function facility(g, id, t, p = {}, season = 0) {
+  if (id === CONVEYOR) return conveyorTile(g);
   const { box, face } = model(g);
   const live = !!p.queue?.length;
   const color = roofs[p.color ?? id % 4];

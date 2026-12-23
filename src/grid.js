@@ -37,6 +37,16 @@ export const electric = {
   50: 2,
   57: 2,
   61: 2,
+  69: 4,
+  70: 5,
+  72: 6,
+  73: 6,
+  74: 8,
+  75: 3,
+  78: 4,
+  79: 3,
+  80: 4,
+  81: 4,
   [INDUSTRIAL]: 3,
 };
 export const flow = {
@@ -48,6 +58,8 @@ export const flow = {
   14: 2,
   20: 6,
   50: 2,
+  75: 2,
+  78: 2,
   [INDUSTRIAL]: 10,
 };
 export const devices = new Set([

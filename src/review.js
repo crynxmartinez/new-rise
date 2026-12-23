@@ -12,6 +12,7 @@ import {
   removalFilters,
 } from "./demolition.js";
 import { gameNow } from "./clock.js";
+import { costText, improveParts, shortText } from "./costs.js";
 
 export function removalChoices(filter) {
   const buttons = Object.entries(removalFilters).map(
@@ -178,8 +179,7 @@ export function siteReview(
         ([id, n]) => n + " × " + buildings[id].name,
       ).join(" · ");
       const refund = [
-        r.wood && r.wood + " timber",
-        r.stone && r.stone + " stone",
+        costText(r.wood, r.stone, r.parts),
         r.starter && r.starter + " starter pieces",
       ]
         .filter(Boolean)
@@ -243,7 +243,14 @@ export function siteReview(
     const plan = expansionPlan(s, r.site, gameNow(), r.direction);
     const active = plan.selected;
     const supply = s.valley.stock[8] > 0;
-    const cost = supply ? "1 supply" : upgradeCost(p) + " gold";
+    const parts = improveParts(p),
+      missing = shortText(s, 0, 0, parts);
+    const cost = [
+      supply ? "1 supply" : upgradeCost(p) + " gold",
+      costText(0, 0, parts),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const bad = active.cells.find((c) => c.reason);
     const issue = bad
       ? bad.reason === "Enlarge the pasture first"
@@ -253,7 +260,9 @@ export function siteReview(
         ? "Finish current work first"
         : !supply && s.coins < upgradeCost(p)
           ? "Not enough gold"
-          : "";
+          : missing
+            ? "Need " + missing
+            : "";
     const key = JSON.stringify([plan.options, r.direction, issue, cost]);
     if (key === r.key) return;
     r.key = key;

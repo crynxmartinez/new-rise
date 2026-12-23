@@ -16,13 +16,13 @@ import { crops, supplies } from "./farm.js";
 import { bagFor, held } from "./village.js";
 import { seasons } from "./seasons.js";
 import { gameNow } from "./clock.js";
-import { products, recipes } from "./catalog.js";
+import { products, recipes, codeStock } from "./catalog.js";
 import { species } from "./livestock.js";
 
 function unitCost(id) {
   const crop = crops[id];
   if (crop) return (crop.cost || 0) / (crop.regrow ? 3 : 1);
-  const recipe = Object.values(recipes).find((r) => r[0] === Number(id) - 40);
+  const recipe = Object.values(recipes).find((r) => r[0] === codeStock(+id));
   if (!recipe) return 0;
   return (
     recipe[3].reduce(
@@ -207,7 +207,7 @@ export function marketPanel(
           .map(([id, item]) => {
             const label =
               crops[id]?.name ||
-              products[id - 40]?.name ||
+              products[codeStock(+id)]?.name ||
               species[id - 60]?.product;
             const margin = Math.round(item.revenue - item.qty * unitCost(id));
             return { label, margin, ...item };

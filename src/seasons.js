@@ -6,12 +6,12 @@ export const unlocks = [
   "",
   "Husbandry · wells · grain mill · potato & onion",
   "Underground utilities · wind generator · river pump · sprinklers · ducks · corn · apple and lemon trees",
-  "Solar arrays · batteries · water towers · goats · dairy · bakery · feed mill · peach trees",
-  "Rabbits · farmhands · zones · cottages · Seed Depot · preserves · rice & chili · cherry trees",
-  "Pigs · industrial sprinklers · managed orchards · fishing · blueberry & lavender · pear trees",
-  "Bees · loom · sawmill · workshop · cotton & sugarcane · orange trees",
-  "Horses · roadside stall",
-  "Greenhouse · rare livestock",
+  "Sawmill · stonecutter · solar arrays · batteries · water towers · goats · dairy · bakery · feed mill · peach trees",
+  "Contracts · juice press · rabbits · farmhands · zones · cottages · Seed Depot · preserves · rice & chili · cherry trees",
+  "Carpenter · iron mine · smelter · glassworks · smokehouse · builders and crafters · pigs · industrial sprinklers · managed orchards · fishing · blueberry & lavender · pear trees",
+  "Bees · candle maker · loom · workshop · cotton & sugarcane · orange trees",
+  "Machine shop · tractors · conveyors · mechanics · restaurant · horses · roadside stall",
+  "Train station · research lab · greenhouse · rare livestock",
   "Entire valley",
 ];
 export function calendar(s, now = gameNow()) {

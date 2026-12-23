@@ -183,6 +183,7 @@ try {
   await p.locator('[data-do="design:57"]').waitFor();
   await p.click("#close");
   await p.setViewportSize({ width: 390, height: 844 });
+  await p.click("#farmMenu");
   await p.click("#utilities");
   await p.screenshot({ path: "tests/utilities-mobile.png" });
   await grid("tools");

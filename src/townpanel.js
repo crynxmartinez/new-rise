@@ -32,6 +32,7 @@ import { species } from "./livestock.js";
 import {
   products,
   professions,
+  hireLevel,
   workerType,
   workerNames,
   recipeFor,
@@ -257,7 +258,7 @@ function staff(s, m) {
             button(
               "temp:" + id,
               "Hire · " + Math.ceil(cost / 2) + "g",
-              s.level < 4 || s.coins < Math.ceil(cost / 2),
+              s.level < hireLevel(id) || s.coins < Math.ceil(cost / 2),
             ),
           ),
         )

@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { url, checkpoint } from "./saved.js";
+import { url, checkpoint, moveClock } from "./saved.js";
 import { limits } from "../src/world.js";
 import { fresh, setPlot, index, barn, valid } from "../src/farm.js";
 import { adopt } from "../src/valley.js";
@@ -64,7 +64,7 @@ try {
   assert.equal(restored.seeds[0], 1);
   assert.equal(restored.coins, save.coins - 4);
   await page.click("#close");
-  await page.clock.setFixedTime(t + 16000);
+  await moveClock(page, t + 16000);
   await page.waitForTimeout(1100);
   const pos = cartPosition(ARRIVE, 0, route),
     z = limits(1280, 800).start;
@@ -87,7 +87,7 @@ try {
     [194200, "outbound"],
     [196800, "corner"],
   ]) {
-    await page.clock.setFixedTime(t + ms);
+    await moveClock(page, t + ms);
     await page.waitForTimeout(600);
     await page.screenshot({ path: "tests/cart-" + label + ".png" });
   }

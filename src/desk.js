@@ -171,6 +171,7 @@ export function farmDesk(state, dialog, actions) {
           .join("") || "<p>All clear. No outstanding alerts.</p>") +
         '<h2>Farm tools</h2><div class="desk-grid">' +
         [
+          ["Works", "works", "stock19", "Orders, plans and contracts"],
           ["Layouts", "layouts", "building1", "Move or copy an area"],
           ["Automation", "automation", "worker0", "Check worker routines"],
           ["Manage herd", "herdDesk", "pet2", "Care for groups"],
@@ -292,10 +293,11 @@ export function farmDesk(state, dialog, actions) {
             "Available",
             b("Add", "attach:" + z.id, false, true),
           );
-      if (workerType(selectedWorker, w) === 4)
+      const role = workerType(selectedWorker, w);
+      if (role >= 4)
         html =
           b("Daily schedule & wellbeing", "staffHours:" + selectedWorker) +
-          b("Delivery rules", "townSite:freight");
+          (role === 4 ? b("Delivery rules", "townSite:freight") : "");
       else if (!allowed.length) html += "<p>Draw a matching zone first.</p>";
       foot =
         b("Automation", "automation") +
@@ -589,6 +591,7 @@ export function farmDesk(state, dialog, actions) {
       state.design = p.building;
       state.rotated = !!p.rotated;
       state.withYard = false;
+      delete state.planOnly;
       tool(treeFor(p) ? "sapling" : "construct");
     } else if (p?.item !== undefined) {
       state.item = p.item;

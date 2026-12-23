@@ -5,9 +5,11 @@ import {
   expedition,
   goldYield,
   extractStone,
+  isMine,
   goldJob,
 } from "./reserves.js";
 import { STONE_MINE, GOLD_MINE } from "./sites.js";
+import { hasParts, improveParts, takeParts } from "./costs.js";
 import { maxLevel } from "./footprints.js";
 import { automated, cleanWater, updatePower } from "./grid.js";
 import { instantBarn } from "./testing.js";
@@ -21,7 +23,7 @@ import {
   transport,
   storeOutput,
 } from "./freight.js";
-import { tickTown, learned } from "./town.js";
+import { tickTown, learned, PRECISION } from "./town.js";
 import { takeBreak, tired, moveSpeed, workSpeed } from "./workforce.js";
 import { rule, offShift } from "./policy.js";
 import { performRanch, spareWheat, refillWheat } from "./breeding.js";
@@ -65,6 +67,7 @@ import {
   capacityOf,
   workerType,
   professions,
+  hireLevel,
   candidate,
   COTTAGE,
 } from "./catalog.js";
@@ -107,10 +110,19 @@ import {
   rank,
   ready,
   recipeFor,
+  stockCode,
+  codeStock,
   workerNames,
   paths,
   products,
 } from "./catalog.js";
+import { runOrders, finishGoods } from "./chain.js";
+import { workFactor, wearDown } from "./machines.js";
+import { pausedForUpgrade, runGrowth } from "./plans.js";
+import { roams, performTrade, jobEffort } from "./trades.js";
+import { runTractors } from "./tractor.js";
+import { runBelts } from "./conveyor.js";
+import { expireContracts } from "./contracts.js";
 import { calendar, price, sale, sights, waterAt, wildSite } from "./seasons.js";
 import { collect, feed, species, buyAnimal } from "./livestock.js";
 export const bag = (s, key) => (key === "stock" ? s.valley.stock : s[key]);
@@ -118,7 +130,12 @@ export const batchSize = (p) => rank(p) + 1;
 export const speed = (p) =>
   Math.round((recipeFor(p)[1] * 1000) / (1 + (rank(p) - 1) * 0.35));
 export const batchDuration = (s, i) =>
-  Math.ceil(speed(s.plots[i]) * (cleanWater(s, i) ? 0.85 : 1));
+  Math.ceil(
+    (speed(s.plots[i]) *
+      (cleanWater(s, i) ? 0.85 : 1) *
+      (learned(s, PRECISION) ? 0.85 : 1)) /
+      workFactor(s.plots[i]),
+  );
 export const remainingTime = (end, now = gameNow()) =>
   Math.max(0, Math.ceil((end - now) / 1000)) + "s";
 export function enqueue(s, i, now = gameNow()) {
@@ -157,7 +174,7 @@ export function startProject(s, site, now = gameNow()) {
     const p = s.plots[home];
     p.started = now;
     p.until = now + buildTime(id) * 1000;
-    if (id === STONE_MINE) p.nextStone = p.until + 60000;
+    if (isMine(id)) p.nextStone = p.until + 60000;
     if (shelter(id)) {
       for (const a of s.animals) if (a.home === home) delete a.home;
       invalidateYards(s);
@@ -194,14 +211,17 @@ export function improve(s, i, now = gameNow(), direction) {
   const plan = expansionPlan(s, i, now, direction);
   if (plan?.blocked || (direction !== undefined && !plan?.selected))
     return false;
+  const parts = improveParts(p);
+  if (!hasParts(s, parts)) return false;
   if (s.valley.stock[8]) s.valley.stock[8]--;
   else if (s.coins >= upgradeCost(p))
     pay(s, -upgradeCost(p), "Building upgrades");
   else return false;
+  takeParts(s, parts);
   p.started = now;
   p.until = now + Math.min(rank(p), 4) * 15000;
   p.upgrading = true;
-  if (p.building === STONE_MINE) p.nextStone = p.until + 60000;
+  if (isMine(p.building)) p.nextStone = p.until + 60000;
   occupyWings(s, i, plan?.wings);
   waterChanged(s, p);
   invalidateYards(s);
@@ -247,17 +267,18 @@ export function sellProduct(s, n, q, now = gameNow()) {
     q > s.valley.stock[n]
   )
     return false;
-  const revenue = q * price(s, products[n].price, 40 + n, now);
+  const revenue = q * price(s, products[n].price, stockCode(n), now);
   if (room(s, 2) < revenue) return false;
   pay(s, revenue, "Workshop sales");
   s.valley.stock[n] -= q;
-  sale(s, 40 + n, q, now, revenue);
+  sale(s, stockCode(n), q, now, revenue);
   return true;
 }
 export function stockStall(s, i, n, now = gameNow(), reserve = 0) {
-  const item = n >= 40 ? products[n - 40] : crops[n];
-  const inventory = n >= 40 ? s.valley.stock : s.produce,
-    slot = n >= 40 ? n - 40 : n;
+  const stock = codeStock(n);
+  const item = stock >= 0 ? products[stock] : crops[n];
+  const inventory = stock >= 0 ? s.valley.stock : s.produce,
+    slot = stock >= 0 ? stock : n;
   if (!item || inventory[slot] <= reserve) return false;
   const p = s.plots[i];
   if (p?.route || !ready(p) || p.building !== 19 || p.listing) return false;
@@ -332,7 +353,7 @@ export function adopt(s, kind, rare, now = gameNow()) {
   return true;
 }
 export function runMachines(s, now = gameNow(), machines) {
-  let changed = false;
+  let changed = runOrders(s, now, enqueue, machines);
   const promised = Array(products.length).fill(0);
   for (const i of machines) {
     const p = s.plots[i],
@@ -342,6 +363,7 @@ export function runMachines(s, now = gameNow(), machines) {
   for (const i of machines) {
     const p = s.plots[i];
     if (p?.route || !ready(p) || !p.auto || !automated(s, i)) continue;
+    if (p.was !== undefined || pausedForUpgrade(s, i, now)) continue;
     const { target, reserve, product } = p.auto;
     if (p.building === 19) {
       if (
@@ -354,8 +376,8 @@ export function runMachines(s, now = gameNow(), machines) {
             reserve,
             held(
               s,
-              product >= 40 ? "stock" : "produce",
-              product >= 40 ? product - 40 : product,
+              codeStock(product) >= 0 ? "stock" : "produce",
+              codeStock(product) >= 0 ? codeStock(product) : product,
             ),
           ),
         )
@@ -432,21 +454,25 @@ export function updateValley(s, now = gameNow()) {
       waterPlot(p, now, s, i)
     )
       v.dirty = true;
-    if (p.building === STONE_MINE) {
+    if (isMine(p.building)) {
       const made = extractStone(s, p, now);
-      if (made) notify(i, "+" + made + " stone");
+      if (made)
+        notify(i, "+" + made + (p.building === STONE_MINE ? " stone" : " ore"));
     }
-    if (p.auto || p.queue?.length) machines.push(i);
+    if (p.auto || p.queue?.length || p.was !== undefined) machines.push(i);
     if (p.queue?.[0] <= now) {
       const [n, , amount] = recipeFor(p);
       let made = 0;
       while (p.queue[0] <= now) {
         made += amount;
+        wearDown(s, p, 1);
         p.queue.shift();
       }
       if (p.route) storeOutput(s, i, n, made);
       else v.stock[n] += made;
       notify(i, "+" + made + " " + products[n].name);
+      if (!p.route && finishGoods(s, n, made))
+        notify(i, products[n].name + " order complete");
     }
     const l = p.listing;
     if (l && l.next <= now) {
@@ -466,7 +492,12 @@ export function updateValley(s, now = gameNow()) {
   }
   tickTown(s, now, notify);
   processRoutes(s, now, notify);
-  if (machines.length && runMachines(s, now, machines)) v.dirty = true;
+  if (runBelts(s, now)) v.dirty = true;
+  if (runTractors(s, now, notify)) v.dirty = true;
+  if (runGrowth(s, now, improve)) v.dirty = true;
+  if (expireContracts(s, now, notify)) v.dirty = true;
+  if ((machines.length || v.orders) && runMachines(s, now, machines))
+    v.dirty = true;
   if (s.barnUntil && (instantBarn || s.barnUntil <= now)) {
     const bonus = finishBarnUpgrade(s);
     notify(
@@ -513,7 +544,7 @@ export function hire(
     !workerNames[k] ||
     !Number.isInteger(type) ||
     !role ||
-    s.level < 4 ||
+    s.level < hireLevel(type) ||
     s.coins < cost ||
     s.valley.workers[k]
   )
@@ -571,6 +602,7 @@ export function changeRole(s, id, type) {
     w.queue.length ||
     !Number.isInteger(type) ||
     !professions[type] ||
+    s.level < hireLevel(type) ||
     type === workerType(id, w)
   )
     return false;
@@ -585,6 +617,8 @@ export function changeRole(s, id, type) {
     "retry",
     "goal",
     "helpOff",
+    "haulOff",
+    "kit",
   ])
     delete w[key];
   return true;
@@ -594,7 +628,7 @@ export function command(s, k, action, i, choice = 0, batch = false) {
   if (
     !w ||
     w.leaving ||
-    workerType(k, w) === 4 ||
+    roams(workerType(k, w)) ||
     !professions[workerType(k, w)].tasks.includes(action) ||
     !owned(s, i) ||
     w.queue.length >= MAX_ORDERS
@@ -644,6 +678,8 @@ function perform(s, w, job, now) {
     return { message: "Delivered " + job.payout + " gold" };
   }
   if (action === "Load" || action === "Unload") return transport(s, w, job);
+  const trade = performTrade(s, w, job, now, startProject);
+  if (trade) return trade;
   if (action === "Break") return takeBreak(s, w, job, now);
   if (action === "Breed" || action === "Welcome")
     return performRanch(s, job, now);
@@ -769,7 +805,7 @@ function workPose(a, w, job, now) {
     a.y = start.y + (target.y + 6 - start.y) * 0.65 * reach;
     return;
   }
-  if (job.action === "Prospect") {
+  if (["Prospect", "Build", "Craft", "Tune"].includes(job.action)) {
     a.swing = (now % 940) / 940;
     return;
   }
@@ -837,7 +873,9 @@ export function stepWorkers(
   // blocked routes or deliveries make it useful.
   const map =
     !s.valley.paused &&
-    crew.some(([, w]) => w.on || w.cargo || w.role === 4 || w.queue[0]?.blocked)
+    crew.some(
+      ([, w]) => w.on || w.cargo || roams(w.role) || w.queue[0]?.blocked,
+    )
       ? prepareRoutes(s, now, entrance)
       : undefined;
   for (const [key, w] of crew) {
@@ -864,8 +902,9 @@ export function stepWorkers(
     a.k = workerType(key, w);
     a.transport = w.freight ? (learned(s, 3) ? 3 : learned(s, 0) ? 2 : 1) : 0;
     // What the basket shows. Animal goods travel without a crop index.
-    a.load = w.cargo ? loadOf(w) : 0;
-    a.cargoKind = a.load ? w.cargo.findIndex((n) => n > 0) : -1;
+    a.load = w.cargo ? loadOf(w) : w.kit || 0;
+    a.cargoKind = w.cargo ? w.cargo.findIndex((n) => n > 0) : -1;
+    a.kit = !!w.kit && !w.cargo;
     if (w.leaving) {
       a.sleeping = false;
       a.job = null;
@@ -1137,7 +1176,9 @@ export function stepWorkers(
         ? 15000
         : job.action === "Break"
           ? 5000
-          : Math.ceil(toolTime(w) / workSpeed(s, w, a.k)));
+          : Math.ceil(
+              (toolTime(w) * jobEffort(job.action)) / workSpeed(s, w, a.k),
+            ));
     if (animate) workPose(a, w, job, now);
     else a.working = true;
     if (now < job.actAt) continue;

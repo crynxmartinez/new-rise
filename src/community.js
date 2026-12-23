@@ -17,7 +17,13 @@ import { order } from "./orders.js";
 import { gameNow } from "./clock.js";
 import { DAY } from "./seasons.js";
 import { invite } from "./social.js";
-import { workerNames, workerType, professions, recipeFor } from "./catalog.js";
+import {
+  workerNames,
+  workerType,
+  professions,
+  recipeFor,
+  codeStock,
+} from "./catalog.js";
 import { buildings } from "./land.js";
 import { decor, canBuild, mapRevision } from "./farm.js";
 import { setHome } from "./routines.js";
@@ -270,7 +276,7 @@ export function community(
         "</p>" +
         (key === "produce" && i !== 5
           ? b("Seed shop", "seeds")
-          : key === "stock" && (i === 5 || i >= 13)
+          : key === "stock" && (i === 5 || (i >= 13 && i < 18))
             ? b("Fruit trees", "saplings")
             : "") +
         "</details>";
@@ -373,6 +379,7 @@ export function community(
           state.assignTo = n;
           state.design = 27;
           state.withYard = false;
+          delete state.planOnly;
           tool("construct");
         }
         break;
@@ -431,10 +438,10 @@ export function community(
           fill: i === "produce" ? ["produce", 1, 1] : null,
           contract: ["produce", n % 5, 4],
           list: [
-            n >= 40 ? "stock" : "produce",
-            n >= 40 ? n - 40 : n,
+            codeStock(n) >= 0 ? "stock" : "produce",
+            codeStock(n) >= 0 ? codeStock(n) : n,
             Math.min(
-              n >= 40 ? s.valley.stock[n - 40] : s.produce[n],
+              codeStock(n) >= 0 ? s.valley.stock[codeStock(n)] : s.produce[n],
               3 * (s.plots[state.selected]?.rank || 1),
             ),
           ],

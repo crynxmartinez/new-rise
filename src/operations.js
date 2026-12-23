@@ -1,7 +1,7 @@
 import { logGold } from "./ledger.js";
 import { room } from "./reserves.js";
 import { SIZE, crops, supplies, trade, decor, penStats } from "./farm.js";
-import { products, recipeFor, workerNames } from "./catalog.js";
+import { products, recipeFor, stockCode, workerNames } from "./catalog.js";
 import { held, bagFor, farmFacilities } from "./village.js";
 import { price, calendar } from "./seasons.js";
 import { gameNow } from "./clock.js";
@@ -156,7 +156,8 @@ export function surplus(s, limits, now = gameNow()) {
     if (!p || !Number.isSafeInteger(min) || min < 0) continue;
     const qty = bagFor(s, kind)[id] - Math.max(min, held(s, kind, id));
     if (qty <= 0) continue;
-    const code = id + (kind === "stock" ? 40 : kind === "goods" ? 60 : 0);
+    const code =
+      kind === "stock" ? stockCode(id) : id + (kind === "goods" ? 60 : 0);
     const gold = qty * price(s, p.price, code, now);
     rows.push({ kind, id, qty, gold });
     total += gold;

@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { supply } from "./supplied.js";
 import { fresh, upgrade, upgrades } from "../src/farm.js";
 import { readFarm } from "../src/transfer.js";
 
@@ -36,7 +37,7 @@ try {
   });
   const action = (name) => page.locator('[data-do="' + name + '"]').first();
   const coins = async () => {
-    await page.waitForSelector("main:not([hidden])");
+    await page.waitForSelector("main:not([hidden]):not([inert])");
     return page.textContent("#coins");
   };
   await page.goto(url);
@@ -88,6 +89,7 @@ try {
   const farm = fresh();
   farm.coins = 10000;
   farm.materials = [500, 500];
+  supply(farm);
   assert.ok(upgrade(farm));
   await barn.addInitScript((save) => {
     const key = "new-rise.homestead.6";
@@ -115,7 +117,7 @@ try {
       await barn.evaluate((n) => n.toLocaleString(), farm.coins),
     );
   };
-  await barn.waitForSelector("main:not([hidden])");
+  await barn.waitForSelector("main:not([hidden]):not([inert])");
   await barn.waitForTimeout(2000);
   assert.match(await barn.textContent("#level"), /Lv\. 1 → 2 ·/);
   await wait(upgrades[1].hours);

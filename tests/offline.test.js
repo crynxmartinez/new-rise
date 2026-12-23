@@ -1,3 +1,4 @@
+import { supply } from "./supplied.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -130,7 +131,7 @@ test("the rancher consumes only available wheat and skips a duplicate collection
   assert.ok(valid(s));
 });
 test("stall proceeds are only available after the sale", () => {
-  const s = farm();
+  const s = supply(farm());
   construct(s, field, 19);
   s.produce[0] = 2;
   stockStall(s, field, 0, t);

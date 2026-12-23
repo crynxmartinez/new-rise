@@ -17,6 +17,9 @@ import {
 } from "./models.js";
 import { drawEstate, dimensions, millRotor } from "./architecture.js";
 import { facility, chimneySmoke } from "./villageart.js";
+import { conveyorTile } from "./worksart.js";
+import { beltLinks } from "./conveyor.js";
+import { CONVEYOR } from "./sites.js";
 import { links, FENCE } from "./pastures.js";
 import { treeFor, treeGrowth } from "./orchard.js";
 import { fruitTree } from "./cropart.js";
@@ -393,9 +396,18 @@ function loadingSite(g) {
   g.fillStyle = "#8a5e3a";
   g.fillRect(-12, -15, 24, 4);
 }
+const smoky = new Set([11, 12, 13, 14, 17, 18, 72, 73, 74, 76, 78]);
 export function drawBuilding(g, state, p, i, t, now) {
   const id = p.building,
     game = state.game;
+  if (id === CONVEYOR) {
+    const links = beltLinks(game, i);
+    const image = images.get("belt" + links, scale, 92, 64, 38, (ctx) =>
+      conveyorTile(ctx, links),
+    );
+    g.drawImage(image, -46, -38, 92, 64);
+    return;
+  }
   if (p.wings?.length) {
     const shape = dimensions(p);
     const { w, d, tier } = shape;
@@ -415,7 +427,7 @@ export function drawBuilding(g, state, p, i, t, now) {
     g.drawImage(image, -width / 2, -top, width, height);
     if (id === 3)
       millRotor(g, shape, t * (p.finish > now || p.queue?.length ? 1.8 : 0.28));
-    if (!far && p.queue?.length && [11, 12, 13, 14, 17, 18].includes(id)) {
+    if (!far && p.queue?.length && smoky.has(id)) {
       g.save();
       g.translate(-w * 23 + 16, -(shape.wall + shape.peak) * 52 - w * 11);
       chimneySmoke(g, t);

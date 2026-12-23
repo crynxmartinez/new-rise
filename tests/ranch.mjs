@@ -25,7 +25,7 @@ async function open(s) {
     if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(s));
   }, s);
   await p.goto(url);
-  await p.waitForSelector("main:not([hidden])");
+  await p.waitForSelector("main:not([hidden]):not([inert])");
   return p;
 }
 try {

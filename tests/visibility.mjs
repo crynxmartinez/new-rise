@@ -95,13 +95,19 @@ try {
   await page.reload();
   await zoom();
   assert.equal((await checkpoint(page, key)).valley.clearView, true);
-  await setTime(2 * DAY + (17 * DAY) / 24);
+  // A running farm ignores a clock that moves backwards, so reopen it instead.
+  const reopen = async (ms) => {
+    await setTime(ms);
+    await page.reload();
+    await zoom();
+  };
+  await reopen(2 * DAY + (17 * DAY) / 24);
   const bright = await measure("night-clear");
   assert.ok(bright > reference * 0.94);
   await toggle();
   const night = await measure("night-fixed");
   assert.ok(night > bright * 0.67);
-  await setTime(2 * DAY + (13.5 * DAY) / 24);
+  await reopen(2 * DAY + (13.5 * DAY) / 24);
   await page.waitForTimeout(650);
   assert.match(await page.locator("#weather").textContent(), /Thunder/);
   const storm = await measure("storm-fixed");

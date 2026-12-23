@@ -13,14 +13,18 @@ import {
   distance,
   town,
   deliverTrade,
+  PRECISION,
 } from "./town.js";
+import { workFactor } from "./machines.js";
+import { pausedForUpgrade } from "./plans.js";
+import { giveBack } from "./chain.js";
 import { farmFacilities, held } from "./village.js";
 import { recipeFor, rank, ready } from "./catalog.js";
 import { retryPending } from "./dispatch.js";
 import { automated, cleanWater } from "./grid.js";
 import { rankAt, rule } from "./policy.js";
 import { price } from "./seasons.js";
-import { products } from "./catalog.js";
+import { products, stockCode, codeStock } from "./catalog.js";
 
 export const BARN = 5049;
 export const freightSite = (p) =>
@@ -103,9 +107,11 @@ export function connect(s, i) {
     p.listing
   )
     return false;
+  // A workshop borrowed for an order joins the route with its own recipe.
+  giveBack(p);
   p.route = { target: storageSite(p.building) ? 12 : 3, reserve: 0 };
   if (p.building === 19)
-    p.route.key = "stock." + (p.auto?.product >= 40 ? p.auto.product - 40 : 1);
+    p.route.key = "stock." + Math.max(1, codeStock(p.auto?.product));
   delete p.auto;
   return true;
 }
@@ -416,14 +422,15 @@ export function processRoutes(s, now, notify) {
         qty = Math.min(3 * rank(p), p.bin[r.key]);
       change(s, i, r.key, -qty);
       p.listing = {
-        n: 40 + n,
+        n: stockCode(n),
         qty,
-        each: Math.ceil(price(s, products[n].price, 40 + n, now) * 1.5),
+        each: Math.ceil(price(s, products[n].price, stockCode(n), now) * 1.5),
         next: now + 15000,
       };
     }
     const recipe = recipeFor(p);
     if (!recipe || p.queue?.length || p.finish || !automated(s, i)) continue;
+    if (pausedForUpgrade(s, i, now)) continue;
     const [product, seconds, amount, ingredients] = recipe;
     if ((p.bin?.["stock." + product] || 0) >= r.target || room(s, i) < amount)
       continue;
@@ -436,8 +443,10 @@ export function processRoutes(s, now, notify) {
           (seconds *
             1000 *
             (cleanWater(s, i) ? 0.85 : 1) *
+            (learned(s, PRECISION) ? 0.85 : 1) *
             (powered(s, i) ? (learned(s, 4) ? 0.6 : 0.8) : 1)) /
-            (1 + 0.35 * (rank(p) - 1)),
+            (1 + 0.35 * (rank(p) - 1)) /
+            workFactor(p),
         ),
     ];
   }

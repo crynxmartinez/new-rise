@@ -1,3 +1,4 @@
+import { supply } from "./supplied.js";
 import { lay, services } from "./networks.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -133,7 +134,7 @@ test("a farmer stores grain locally, preserves excess and leaves vegetables in t
   assert.equal(canDismantle(s, 4142), false);
 });
 test("grid relays, batteries, night, power loss and water pump placement", () => {
-  const s = start();
+  const s = supply(start());
   for (const [i, id] of [
     [4340, 53],
     [4342, 54],

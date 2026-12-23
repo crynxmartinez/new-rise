@@ -2,9 +2,15 @@ import { construct as buildFull } from "./farm.js";
 import { expansionPlan, occupyWings } from "./expansion.js";
 import { gameNow } from "./clock.js";
 import { assignZone, createZone, setHome } from "./routines.js";
-import { fresh, index, placeAnchor as construct, owned, tend } from "./farm.js";
+import { fresh, index, placeAnchor, owned, tend } from "./farm.js";
+import { giveParts, partsOf, refined } from "./costs.js";
 import { buildYard } from "./yard.js";
 import { enqueue, hire, command, stockStall, adopt } from "./valley.js";
+// Preview farms arrive built, so each building brings its own parts.
+function construct(s, i, id, ...rest) {
+  giveParts(s, partsOf(id));
+  return placeAnchor(s, i, id, ...rest);
+}
 export function tourFarm(now = gameNow()) {
   const s = fresh(now);
   s.level = 9;
@@ -182,8 +188,9 @@ export function buildingFarm(now = gameNow()) {
     [52, 41, 53],
     [56, 38, 12],
   ]) {
-    const i = index(x, y),
-      error = buildFull(s, i, id, false, now);
+    const i = index(x, y);
+    giveParts(s, partsOf(id));
+    const error = buildFull(s, i, id, false, now);
     if (error) throw Error(i + " " + error);
     const p = s.plots[i];
     for (let n = 10; n <= level; n += 10) {
@@ -194,5 +201,7 @@ export function buildingFarm(now = gameNow()) {
     }
     p.rank = level;
   }
+  // Leave enough parts in the barn to try out the next upgrades.
+  for (const n of refined) s.valley.stock[n] += 40;
   return s;
 }

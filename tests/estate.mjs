@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { checkpoint, url } from "./saved.js";
+import { supply } from "./supplied.js";
 import { fresh, index, center, barn } from "../src/farm.js";
 import { hire, adopt } from "../src/valley.js";
 import { limits } from "../src/world.js";
@@ -16,6 +17,7 @@ try {
   s.valley.showZones = true; // Old farms could save visible outlines.
   s.coins = 5000;
   s.materials = [100, 100];
+  supply(s, 100);
   s.valley.workerTime = start;
   const pen = index(43, 48),
     home = index(52, 51);
@@ -93,7 +95,7 @@ try {
     await page
       .locator('[data-do^="resident:"]')
       .evaluateAll((nodes) => nodes.map((n) => n.dataset.do)),
-    ["resident:0", "resident:1", "resident:2", "resident:3", "resident:4"],
+    [0, 1, 2, 3, 4, 5, 6, 7].map((role) => "resident:" + role),
   );
   assert.match(await page.locator(".residents").innerText(), /Hauler/);
   await act("residence:residents");

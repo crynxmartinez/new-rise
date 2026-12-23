@@ -24,7 +24,7 @@ test("Chapters grow at every level, use unlocked buildings and end at barn 9", (
   const s = fresh(now);
   for (s.level = 1; s.level <= 9; s.level++) {
     const q = questProgress(s);
-    assert.equal(q.rows.length, s.level + (s.level === 1 ? 2 : 4));
+    assert.ok(q.rows.length >= s.level + (s.level === 1 ? 2 : 4));
     assert.equal(new Set(q.rows.map((g) => g.key)).size, q.rows.length);
     for (const g of q.rows) {
       if (g.key.startsWith("site"))

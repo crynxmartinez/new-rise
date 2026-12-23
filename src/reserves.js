@@ -1,5 +1,13 @@
 import { pay } from "./ledger.js";
-import { BANK, LOG_YARD, STONE_YARD, GOLD_MINE, STONE_MINE } from "./sites.js";
+import {
+  BANK,
+  LOG_YARD,
+  STONE_YARD,
+  GOLD_MINE,
+  STONE_MINE,
+  IRON_MINE,
+} from "./sites.js";
+import { ORE } from "./costs.js";
 
 export const stores = [LOG_YARD, STONE_YARD, BANK];
 export const stockNames = ["Timber", "Stone", "Gold"];
@@ -51,13 +59,19 @@ export function claimResources(s) {
   return pending.reduce((n, amount, k) => n + credit(s, k, amount), 0);
 }
 
+// Ore piles up in the barn, so a mine rests once it is well stocked.
+export const oreLimit = (p) => 40 + 20 * (p.rank || 1);
+export const isMine = (id) => id === STONE_MINE || id === IRON_MINE;
 export function extractStone(s, p, now) {
-  if (p.building !== STONE_MINE || p.until) return 0;
+  if (!isMine(p.building) || p.until) return 0;
   p.nextStone ??= now + 60000;
   if (p.nextStone > now) return 0;
   const minutes = 1 + Math.floor((now - p.nextStone) / 60000);
-  const made = Math.min(minutes * 2 * (p.rank || 1), room(s, 1));
-  s.materials[1] += made;
+  const iron = p.building === IRON_MINE,
+    space = iron ? Math.max(0, oreLimit(p) - s.valley.stock[ORE]) : room(s, 1);
+  const made = Math.min(minutes * 2 * (p.rank || 1), space);
+  if (iron) s.valley.stock[ORE] += made;
+  else s.materials[1] += made;
   p.nextStone += minutes * 60000;
   s.valley.dirty = true;
   return made;

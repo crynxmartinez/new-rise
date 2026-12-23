@@ -1,5 +1,5 @@
 import { crops } from "./farm.js";
-import { products, professions, workerType } from "./catalog.js";
+import { products, professions, hireLevel, workerType } from "./catalog.js";
 import { species, coats } from "./livestock.js";
 import { credit } from "./reserves.js";
 import { festivals, ribbonsOf } from "./festival.js";
@@ -65,7 +65,7 @@ const buildAlbums = () => [
       key: "w" + i,
       name: p.name,
       icon: "worker" + i,
-      hint: "Hire one · Barn 4",
+      hint: "Hire one · Barn " + hireLevel(i),
     })),
   },
   {

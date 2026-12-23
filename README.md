@@ -131,6 +131,32 @@ Open the clock at the top for the farm journal. Turn on **Clear View** to keep d
 - **Explore** locates buildings, treasure, restoration sites and fishing piers. At level 5 click water or a pier with no tool selected. A catch arrives eight seconds later. Claim land around abandoned sites to restore them.
 - **Trade** shows current crop prices and a daily inn order. Selling ten units of an item reduces its price until the next day, up to a 30 percentage point reduction. Stock a stall for a customer sale every 15 seconds. Crops, clearing, construction, production, fishing and stocked sales advance only while playing.
 
+## Works, materials and automation
+
+Costs grow with the farm. Each barn level asks for better materials, and so do building levels 10, 20 and 30.
+
+| Barn | Materials | Made in |
+| --- | --- | --- |
+| 1–2 | Logs and stone | Gathered by hand |
+| 3–4 | Planks, stone blocks | Sawmill, stonecutter |
+| 5–6 | Beams, masonry, iron bars, glass | Carpenter, stonecutter, smelter, glassworks |
+| 7–9 | Frames, machine parts | Carpenter, machine shop |
+
+Farms saved before this update keep their level, buildings and stock. The merchant sells a few refined parts each visit at a high price.
+
+Open **Barn → Works**, or **Farm tools → Works**:
+
+- **Orders** makes a product and every part it needs. Workshops must be connected to power or water where they ask for it. **Make what’s missing** on the barn page orders the parts for the next upgrade.
+- **Holdups** names the first missing step behind each waiting workshop, with a button that fixes it.
+- **Plans** lists sites marked with **Build → Plan**. A builder starts each one when its parts are in the barn. Automatic upgrades spend gold only above the amount you choose to keep.
+- **Contracts** are large orders with a deadline. A train station adds bigger ones.
+
+New jobs: the **builder** (barn 4) carries materials and speeds up construction, the **crafter** (barn 5) helps at busy workshops and the **mechanic** (barn 7) tunes machines. Machines slow down with use but never stop.
+
+**Conveyors** move goods between two buildings, or a building and the barn, when deliveries are turned on there. A **tractor shed** harvests, replants and waters nearby fields using power or biofuel. The **research lab** unlocks four more improvements.
+
+Open `?works` for a separate preview farm with every works building.
+
 ## Village life
 
 - The first visitor arrives about 35 seconds after starting the new village clock. Look for a speech bubble or use **Visitors**. No stall or supplies are required. Choose **Accept & track** or deliver immediately. Bea also offers a free introduction.

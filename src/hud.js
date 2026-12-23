@@ -23,7 +23,7 @@ import { barnCountdown, barnProgress } from "./quests.js";
 import { farmDesk } from "./desk.js";
 import { siteReview, removalChoices } from "./review.js";
 import { residence, tickShelter } from "./residences.js";
-import { COTTAGE } from "./catalog.js";
+import { COTTAGE, paths } from "./catalog.js";
 import { plantTree, removeTree } from "./farm.js";
 import { trees, treeFor, treeStage, inSeason } from "./orchard.js";
 import { fruitTree, fruitIcon } from "./cropart.js";
@@ -38,9 +38,11 @@ import {
   products,
   recipeFor,
   rank,
+  stockCode,
   workerNames,
   workerType,
 } from "./catalog.js";
+import { costText, lacking, partsOf, refundParts, shortText } from "./costs.js";
 import { adopt, scheduleSite, remainingTime } from "./valley.js";
 import { happiness } from "./livestock.js";
 import { facility, person, productIcon } from "./villageart.js";
@@ -128,7 +130,11 @@ function icon(canvas, level) {
     g.translate(0, 20);
     g.scale(0.55, 0.55);
     fruitTree(g, buildings[+kind.slice(7)], 1, false, 0);
-  } else if (kind.startsWith("stock") && +kind.slice(5) >= 13)
+  } else if (
+    kind.startsWith("stock") &&
+    +kind.slice(5) >= 13 &&
+    +kind.slice(5) < 18
+  )
     fruitIcon(g, trees[+kind.slice(5) - 12]);
   else if (kind.startsWith("stock")) productIcon(g, +kind.slice(5));
   else if (kind.startsWith("friend")) {
@@ -361,7 +367,6 @@ function card(pic, name, quantity, details, actions = "", locked = false) {
   );
 }
 const byproducts = [
-  { key: "wax", name: "Beeswax", icon: "goods7", price: 18 },
   { key: "fertilizer", name: "Fertilizer", icon: "goods6", price: 12 },
 ];
 function saleCard(icon, name, have, unit, action, space, bonus = false) {
@@ -487,11 +492,7 @@ function letter(s, slot) {
     "</div></article>"
   );
 }
-function requirements(b) {
-  return [b.wood ? b.wood + " timber" : "", b.stone ? b.stone + " stone" : ""]
-    .filter(Boolean)
-    .join(" · ");
-}
+const requirements = (b, parts) => costText(b.wood, b.stone, parts);
 function buildingDescription(s, b, id) {
   if (id === 57)
     return b.description.replace("40 L/min", pumpRate(s) + " L/min");
@@ -505,14 +506,11 @@ function blueprint(s, b, i) {
     ? i === FENCE
       ? kit[i] + " free panels"
       : "Free starter home"
-    : requirements(b);
+    : requirements(b, partsOf(i));
   const yardCost = (kit[i] ? 0 : b.wood) + Math.max(0, 16 - kit[FENCE]);
   const locked = b.level > s.level;
-  const short = kit[i]
-    ? []
-    : [b.wood - s.materials[0], b.stone - s.materials[1]]
-        .map((n, id) => (n > 0 ? n + (id ? " stone" : " timber") : ""))
-        .filter(Boolean);
+  const short = kit[i] ? "" : shortText(s, b.wood, b.stone, partsOf(i)),
+    refinedShort = !kit[i] && lacking(s, partsOf(i)).length > 0;
   return (
     '<article class="goods" data-plan="' +
     i +
@@ -533,7 +531,7 @@ function blueprint(s, b, i) {
     (locked
       ? '<small class="missing">Unlock at Barn Lv. ' + b.level + "</small>"
       : short.length
-        ? '<small class="missing">Need ' + short.join(" and ") + " more</small>"
+        ? '<small class="missing">Need ' + short + " more</small>"
         : "") +
     '<div class="choices">' +
     (locked
@@ -546,11 +544,20 @@ function blueprint(s, b, i) {
             true,
           ) + button("Home only", "design:" + i, !canBuild(s, i))
         : button("Build", "design:" + i, !canBuild(s, i), true)) +
-    (!locked && short.length ? button("Get materials", "materials") : "") +
+    (!locked && short
+      ? refinedShort
+        ? button("Make materials", "makeFor:" + i)
+        : button("Get materials", "materials")
+      : "") +
+    (!locked && s.level >= 4 && !shelter(i) && i !== FENCE && short
+      ? button("Plan", "planSite:" + i)
+      : "") +
     "</div></div></article>"
   );
 }
 import { instantBarn } from "./testing.js";
+import { worksDesk } from "./worksdesk.js";
+import { importOffers } from "./imports.js";
 import { finishBarnUpgrade } from "./valley.js";
 import { revealTools } from "./unlocks.js";
 export function hud(state, commit) {
@@ -596,6 +603,16 @@ export function hud(state, commit) {
   const desk = farmDesk(state, dialog, {
     drawIcons,
     button,
+    portrait,
+    open,
+    tool,
+    commit,
+    refresh,
+    say,
+  });
+  const works = worksDesk(state, {
+    button,
+    row,
     portrait,
     open,
     tool,
@@ -702,7 +719,6 @@ export function hud(state, commit) {
       total(s.produce) +
         total(s.goods) +
         total(s.valley.stock) +
-        (s.wax || 0) +
         (s.fertilizer || 0),
     );
     state.ready = readyCount(s);
@@ -781,11 +797,12 @@ export function hud(state, commit) {
           "Water · Drag across dry crops and trees · Rain and sprinklers help",
         harvest:
           "Harvest · Alt + drag a box · Add Ctrl for tile grid · Esc to finish",
-        construct: [0, 21, 22].includes(state.design)
+        construct: paths.includes(state.design)
           ? buildings[state.design].name + " · Drag to build · Shift to pan"
           : state.design === FENCE
             ? "Fence · Drag a line or rectangle · R to rotate"
-            : buildings[state.design]?.name +
+            : (state.planOnly ? "Plan · " : "") +
+              buildings[state.design]?.name +
               (state.withYard
                 ? " · Place 5×5 yard"
                 : " · " +
@@ -828,7 +845,10 @@ export function hud(state, commit) {
     if (state.management && !["survey", "priority", "zone"].includes(name))
       state.closeManager();
     if (name !== "carry") delete state.carry;
-    if (name !== "construct") delete state.assignTo;
+    if (name !== "construct") {
+      delete state.assignTo;
+      delete state.planOnly;
+    }
     if (name !== "edit") state.moving = null;
     delete state.suggested;
     state.harvestBox = false;
@@ -940,7 +960,7 @@ export function hud(state, commit) {
       foot = "",
       tabs = [];
     const n = estate(s).size;
-    const page = desk.page(view) || social.page(view);
+    const page = works.page(view) || desk.page(view) || social.page(view);
     if (view === "review") ({ html, title, foot, tabs } = review.page());
     else if (page) ({ html, title, foot, tabs } = page);
     else if (views.includes(view)) {
@@ -1146,6 +1166,24 @@ export function hud(state, commit) {
           })
           .join(""),
       );
+      const parts = importOffers(s, clock.visit);
+      if (parts.length)
+        html +=
+          "<h2>Building materials</h2><p>A few refined parts each visit, for when a workshop is missing. Making your own is far cheaper.</p>" +
+          parts
+            .map((o) =>
+              row(
+                "stock" + o.n,
+                o.qty + " × " + products[o.n].name,
+                s.valley.stock[o.n] + " in barn",
+                button(
+                  o.sold ? "Sold out" : "Buy · " + o.cost + " gold",
+                  "buyImport:" + o.n + ":" + clock.visit,
+                  !parked || o.sold || s.coins < o.cost,
+                ),
+              ),
+            )
+            .join("");
       const n = clock.visit % 3;
       html += row(
         "goods" + n,
@@ -1419,8 +1457,8 @@ export function hud(state, commit) {
             '<small class="refund">' +
             (p.starter
               ? "Refund · Starter kit"
-              : requirements(b)
-                ? "Refund · " + requirements(b)
+              : requirements(b, refundParts(p))
+                ? "Refund · " + requirements(b, refundParts(p))
                 : "No materials to refund") +
             "</small>" +
             button("Dismantle", "remove", !canDismantle(s, state.selected));
@@ -1428,6 +1466,7 @@ export function hud(state, commit) {
       title = "Barn · Level " + s.level;
       tabs = [
         ["barn", "Storage"],
+        ["works", "Works"],
         ["upgrade", s.barnUntil ? "Upgrading" : "Upgrade"],
       ];
       if (view === "barn") {
@@ -1503,7 +1542,16 @@ export function hud(state, commit) {
                   "materials",
                   "Buy",
                 ],
+                ...next.parts.map(([n, q]) => [
+                  "stock" + n,
+                  products[n].name,
+                  s.valley.stock[n],
+                  q,
+                  "makePart:" + n + ":" + q,
+                  "Make",
+                ]),
               ]
+                .filter(([, , , need]) => need)
                 .map(([icon, name, have, need, cmd, label]) =>
                   row(
                     icon,
@@ -1523,7 +1571,13 @@ export function hud(state, commit) {
                 .join("");
             foot =
               button("Quests", "quests") +
-              button("Buy materials", "materials") +
+              (next.parts.length
+                ? button(
+                    "Make what’s missing",
+                    "makeBarn",
+                    !lacking(s, next.parts).length,
+                  )
+                : button("Buy materials", "materials")) +
               button(
                 instantBarn
                   ? "Upgrade · Instant"
@@ -1781,7 +1835,7 @@ export function hud(state, commit) {
             products
               .map((a, n) => {
                 const q = s.valley.stock[n],
-                  unit = price(s, a.price, 40 + n);
+                  unit = price(s, a.price, stockCode(n));
                 return q
                   ? saleCard(
                       "stock" + n,
@@ -1790,7 +1844,7 @@ export function hud(state, commit) {
                       unit,
                       "product:" + n,
                       goldSpace,
-                      inSeason(40 + n, calendar(s).season),
+                      inSeason(stockCode(n), calendar(s).season),
                     )
                   : "";
               })
@@ -1800,7 +1854,6 @@ export function hud(state, commit) {
         selling &&
         !total(s.produce) &&
         !total(s.goods) &&
-        !s.wax &&
         !s.fertilizer &&
         !total(s.valley.stock)
       )
@@ -1808,7 +1861,7 @@ export function hud(state, commit) {
           '<div class="empty">' +
           portrait("harvest") +
           "<h2>No produce to sell</h2><small>Harvest a crop or collect goods from an animal.</small></div>";
-      if (selling && (s.wax || s.fertilizer))
+      if (selling && s.fertilizer)
         html +=
           "<h2>Byproducts</h2>" +
           grid(
@@ -1916,6 +1969,11 @@ export function hud(state, commit) {
         directory: "barn",
         construct: "building2",
         manage: "building" + s.plots[state.selected]?.building,
+        makers: "building17",
+        works: "stock19",
+        holdups: "building70",
+        plans: "worker5",
+        contracts: "mail",
         barn: "barn",
         upgrade: "barn",
         plant: "plant",
@@ -1994,6 +2052,7 @@ export function hud(state, commit) {
     }
     if (cmd === "seedQuantity") return order.show(+i);
     if (review.handle(cmd, i)) return;
+    if (works.handle(cmd, i, q, current)) return;
     if (desk.handle(cmd, i, q)) return;
     if (cmd === "demolish") return tool("demolish");
     if (social.handle(cmd, i, q, current)) return;
@@ -2220,6 +2279,7 @@ export function hud(state, commit) {
       }
     } else if (cmd === "design" || cmd === "yard") {
       delete state.assignTo;
+      delete state.planOnly;
       state.withYard = cmd === "yard";
       state.design = +i;
       state.rotated = false;
@@ -2395,9 +2455,16 @@ export function hud(state, commit) {
         (current === "almanac" ||
           current === "mail" ||
           current === "seeds" ||
+          current === "festival" ||
           current === "zones")) ||
       ((changed || newDay) &&
         [
+          "works",
+          "holdups",
+          "contracts",
+          ...(document.activeElement?.id === "growKeep" ? [] : ["plans"]),
+          "makers",
+          "upgrade",
           "worker",
           "friend",
           "favors",

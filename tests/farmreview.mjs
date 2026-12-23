@@ -38,7 +38,7 @@ try {
       localStorage.setItem("new-rise.homestead.6", JSON.stringify(s));
   }, s);
   await page.goto(url);
-  await page.waitForSelector("main:not([hidden])");
+  await page.waitForSelector("main:not([hidden]):not([inert])");
   await page.waitForTimeout(800);
   const cmd = (id) =>
     page

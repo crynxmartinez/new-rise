@@ -8,8 +8,10 @@ import {
   expedition,
   room,
   goldJob,
+  oreLimit,
 } from "./reserves.js";
-import { GOLD_MINE, STONE_MINE } from "./sites.js";
+import { GOLD_MINE, STONE_MINE, IRON_MINE } from "./sites.js";
+import { ORE } from "./costs.js";
 import { workerNames, workerType } from "./catalog.js";
 import { buildings } from "./land.js";
 
@@ -58,6 +60,8 @@ export function stockPanel(s, b, row) {
 export function resourcePerk(id) {
   if (id === GOLD_MINE) return "Each upgrade adds 30 gold per trip.";
   if (id === STONE_MINE) return "Each upgrade adds 2 stone per minute.";
+  if (id === IRON_MINE)
+    return "Each upgrade adds 2 ore per minute and room for 20 more ore.";
   const k = stores.indexOf(id);
   return k < 0
     ? ""
@@ -91,6 +95,15 @@ export function resourceSite(s, i, b, row, clock) {
           : "Paused · Stone storage full",
         b("View barn", "barn"),
       ) + stockRow(s, 1, limits(s)[1], b, row)
+    );
+  if (id === IRON_MINE)
+    return row(
+      "stock" + ORE,
+      2 * (p.rank || 1) + " iron ore per minute",
+      s.valley.stock[ORE] < oreLimit(p)
+        ? "Next deposit in " + clock(p.nextStone) + " · Automatic"
+        : "Paused · The barn holds " + s.valley.stock[ORE] + " ore",
+      b("View barn", "barn"),
     );
   if (id !== GOLD_MINE) return "";
   const active = expedition(s, i),

@@ -7,6 +7,7 @@ import { quoteLine } from "./lines.js";
 import { retryNow } from "./dispatch.js";
 import { owned } from "./farm.js";
 import { workerNames, workerType, professions } from "./catalog.js";
+import { roams } from "./trades.js";
 import {
   zones,
   assignZone,
@@ -119,9 +120,12 @@ function crewRows(state) {
             : '<label>Deploy<select data-setting="deploy:' +
               k +
               '">' +
-              (role === 4
-                ? option(1, "Auto haul", w.haulOff ? 0 : 1) +
-                  option(0, "Paused", w.haulOff ? 0 : 1)
+              (roams(role)
+                ? option(
+                    1,
+                    role === 4 ? "Auto haul" : "On duty",
+                    w.haulOff ? 0 : 1,
+                  ) + option(0, "Paused", w.haulOff ? 0 : 1)
                 : option(0, "No routine", w.on ? w.zone : 0) + choices) +
               '</select></label><label>Shift<select data-setting="shift:' +
               k +
@@ -743,7 +747,7 @@ export function farmManager(state, ui, commit) {
       delete w.checkAt;
     }
     if (setting === "deploy" && w) {
-      if (w.role === 4) {
+      if (roams(w.role)) {
         w.haulOff = value === "0";
         delete w.checkAt;
       } else if (zone) assignZone(s, +k, zone);

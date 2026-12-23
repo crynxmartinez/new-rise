@@ -3,14 +3,16 @@ import { tiles } from "./world.js";
 // Local offsets keep the original utility, job and save address fixed.
 const wide = new Set([4, 6, 19, 27, 39, 40, 41, 42, 49, 50, 51, 55, 66, 67]);
 const square = new Set([
-  3, 5, 11, 12, 13, 14, 16, 17, 18, 44, 45, 47, 48, 53, 58, 64, 65, 68,
+  3, 5, 11, 12, 13, 14, 16, 17, 18, 44, 45, 47, 48, 53, 58, 64, 65, 68, 69, 70,
+  71, 72, 73, 74, 75, 76, 77, 78, 80, 81,
 ]);
-const large = new Set([20, 46]);
+const large = new Set([20, 46, 79]);
 const scalable = new Set([
   3, 4, 5, 11, 12, 13, 14, 16, 17, 18, 19, 20, 40, 41, 42, 43, 44, 45, 46, 47,
-  48, 64, 65, 66, 67, 68,
+  48, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
 ]);
-export const maxLevel = (id) => (scalable.has(id) ? 30 : id === 27 ? 4 : 3);
+export const maxLevel = (id) =>
+  scalable.has(id) ? 30 : id === 27 ? 4 : id === 82 ? 1 : 3;
 export const stageOf = (level) => Math.floor(level / 10);
 export const nextGrowth = (p) => {
   const milestone = (stageOf(p.rank || 1) + 1) * 10;

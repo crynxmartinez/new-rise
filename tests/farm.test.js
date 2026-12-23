@@ -1,3 +1,4 @@
+import { supply } from "./supplied.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { updateValley } from "../src/valley.js";
@@ -37,6 +38,7 @@ test("each of 10000 tiles round trips at each expansion. Barn blocks exactly nin
     assert.equal(count, size * size - 9);
     s.coins = 10000;
     s.materials = [100, 100];
+    supply(s);
     const started = 1_800_000_000_000;
     const level = s.level;
     assert.equal(upgrade(s, started), size !== 100);

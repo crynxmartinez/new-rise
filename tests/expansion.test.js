@@ -1,3 +1,4 @@
+import { supply } from "./supplied.js";
 import { demolitionPlan, applyDemolition } from "../src/demolition.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -76,6 +77,7 @@ test("only levels 10, 20 and 30 expand a building, preserving the original site 
     now = t;
   s.coins = 50000;
   s.level = 9;
+  supply(s);
   assert.equal(construct(s, i, 46, false, t), "");
   for (let level = 2; level <= 30; level++) {
     const old = s.plots[i].wings;
@@ -100,7 +102,7 @@ test("only levels 10, 20 and 30 expand a building, preserving the original site 
   assert.ok(!improve(s, i, now));
 });
 test("a blocked shelter upgrade spends neither supplies nor gold", () => {
-  const s = farm();
+  const s = supply(farm());
   s.plots[i] = { building: 5, rank: 9 };
   for (const d of [1, -1, 100, -100]) s.plots[i + d] = {};
   s.valley.stock[8] = 1;
@@ -145,7 +147,7 @@ test("only active unhoused workers with no reserved cottage can move in", () => 
 });
 
 test("a blocked or invalid choice never falls back to a different side or spends supplies", () => {
-  const s = farm();
+  const s = supply(farm());
   s.plots[i] = { building: 11, rank: 9 };
   s.valley.stock[8] = 1;
   const initial = expansionPlan(s, i, t, 1);
@@ -161,7 +163,7 @@ test("a blocked or invalid choice never falls back to a different side or spends
 });
 test("compact old buildings retain their land between milestones", () => {
   for (const side of [-100, 1, 100, -1]) {
-    const s = farm();
+    const s = supply(farm());
     s.plots[i] = { building: 5, rank: 2 };
     assert.equal(expansionPlan(s, i, t), null);
     assert.ok(improve(s, i, t));
@@ -175,7 +177,7 @@ test("compact old buildings retain their land between milestones", () => {
   }
 });
 test("area demolition includes whole buildings once and protects crops, in-use and partial structures", () => {
-  const s = farm();
+  const s = supply(farm());
   s.plots[i] = { building: 11, rank: 9 };
   improve(s, i, t, 1);
   updateValley(s, t + 61000);
@@ -290,6 +292,7 @@ test("all expandable sites retain exactly one producer through each milestone", 
     const s = farm();
     s.level = 9;
     s.coins = 50000;
+    supply(s);
     const site = 5240;
     assert.equal(construct(s, site, id, false, t), "", b.name);
     let now = t;

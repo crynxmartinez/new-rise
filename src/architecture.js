@@ -1,4 +1,11 @@
-import { GOLD_MINE, STONE_MINE, BANK, STONE_YARD, LOG_YARD } from "./sites.js";
+import {
+  GOLD_MINE,
+  STONE_MINE,
+  IRON_MINE,
+  BANK,
+  STONE_YARD,
+  LOG_YARD,
+} from "./sites.js";
 import { animalArt } from "./animalart.js";
 import { model, oval } from "./models.js";
 import { offset } from "./world.js";
@@ -54,6 +61,18 @@ const colors = {
   55: 0,
   58: 1,
   [BANK]: 2,
+  69: 2,
+  70: 1,
+  72: 0,
+  73: 4,
+  74: 2,
+  75: 3,
+  76: 0,
+  77: 3,
+  78: 0,
+  79: 1,
+  80: 4,
+  81: 0,
 };
 export function buildingOrigin(parts) {
   const { left, right, top, bottom } = boundsOf(parts);
@@ -98,8 +117,13 @@ export function drawEstate(g, id, shape) {
     [-w / 2 + 0.3, d / 2 + 0.08, 0],
   );
   box(-w / 2 + 0.025, -d / 2 + 0.025, 0, w - 0.05, d - 0.05, 0.12, stone);
-  if (id === GOLD_MINE || id === STONE_MINE) {
-    const ore = id === GOLD_MINE ? brass : cream;
+  if ([GOLD_MINE, STONE_MINE, IRON_MINE].includes(id)) {
+    const ore =
+      id === GOLD_MINE
+        ? brass
+        : id === IRON_MINE
+          ? ["#f0a070", "#c4623f", "#86402f"]
+          : cream;
     const rock = ["#939299", "#706e7a", "#504f5c"];
     const portal = side - 0.63;
     // Sloped rock faces behind a braced tunnel and short haul track.

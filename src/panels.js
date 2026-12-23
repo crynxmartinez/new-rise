@@ -7,7 +7,8 @@ import {
   serviceNeeds,
   connectionIssue,
 } from "./guide.js";
-import { BATTERY } from "./sites.js";
+import { BATTERY, IRON_MINE } from "./sites.js";
+import { ORE, WAX } from "./costs.js";
 import { trees } from "./orchard.js";
 import { utilityHelp, serviceStatus, buildingPower } from "./gridview.js";
 import { hireOptions } from "./residences.js";
@@ -33,10 +34,15 @@ import {
   rank,
   workerNames,
   recipeFor,
+  recipes,
+  recipeChoices,
   alternatives,
   selectRecipe,
   products,
+  stockCode,
+  codeStock,
 } from "./catalog.js";
+import { costText, improveParts, shortText } from "./costs.js";
 import {
   bag,
   enqueue,
@@ -60,7 +66,10 @@ import { schedule, buyChest } from "./merchant.js";
 
 import { freightSite, routeStatus } from "./freight.js";
 import { appliance, power } from "./grid.js";
+import { siteCare } from "./sitecare.js";
+import { roams } from "./trades.js";
 export const views = [
+  "makers",
   "resources",
   "utilityBuild",
   "villageBuild",
@@ -90,6 +99,11 @@ const names = {
   materials: supplies,
 };
 const colors = ["Brick", "Lagoon", "Honey", "Berry"];
+// The workshop that makes a good, by its standard or alternate recipe.
+const makerOf = (n) =>
+  Object.keys(recipes)
+    .map(Number)
+    .find((id) => recipeChoices(id).some((c) => c.recipe[0] === n));
 const safeNote = (w) =>
   w.note
     .replaceAll("&", "&amp;")
@@ -327,10 +341,12 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         "</b><small>" +
         bed(w) +
         " · " +
-        (role === 4
+        (roams(role)
           ? w.haulOff
             ? "Paused"
-            : "Auto haul"
+            : role === 4
+              ? "Auto haul"
+              : "Works on its own"
           : w.on
             ? "Routine on"
             : "Manual orders") +
@@ -351,7 +367,8 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
           workControls(s, k, b, tab) +
           row("building27", "Housing", bed(w), b("Manage", "housing"));
       } else if (tab === "routine") {
-        if (role !== 4) html += workControls(s, k, b, tab);
+        if (!roams(role)) html += workControls(s, k, b, tab);
+        else if (role > 4) html += tradeCard(role, w);
       } else if (tab === "queue") {
         html +=
           (w.queue.length
@@ -407,8 +424,9 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
             true,
           );
         };
-        html +=
-          "<p>Choose a task, then click a tile or drag a box. Press Esc to finish assigning.</p>";
+        if (role <= 4)
+          html +=
+            "<p>Choose a task, then click a tile or drag a box. Press Esc to finish assigning.</p>";
         if (role === 0) {
           html +=
             group(
@@ -456,6 +474,8 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
             "Haulers find work automatically. Connect buildings, then choose supply rules.",
             b("Freight", "townSite:freight"),
           );
+        } else if (role > 4) {
+          html += tradeCard(role, w);
         } else {
           const job = obstacles[role - 1];
           html += row(
@@ -558,13 +578,41 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
     }
     return { html, title, tabs, foot };
   }
+  function tradeCard(role, w) {
+    const [text, label, cmd] = {
+      5: [
+        "Builders fetch materials from the barn, start planned buildings and speed up every site.",
+        "Building plans",
+        "plans",
+      ],
+      6: [
+        "Crafters help at busy workshops, building materials first, so batches finish sooner.",
+        "Workshop orders",
+        "works",
+      ],
+      7: [
+        "Mechanics tune worn machines. Tuned workshops run 20% faster for 20 batches.",
+        "Holdups",
+        "holdups",
+      ],
+    }[role];
+    return row(
+      "worker" + role,
+      w.haulOff ? "Paused" : "Finds work on its own",
+      text,
+      b(w.haulOff ? "Resume" : "Pause", "restHand", false, w.haulOff) +
+        b(label, cmd),
+    );
+  }
   function ingredientSource(key, id) {
     if (key === "goods") return ["Animals", "animals"];
     if (key === "materials") return ["Market", "materials"];
     if (key === "produce") return ["Seeds", "guideItem:seeds:" + id];
+    if (id === WAX) return ["Beehives", "guideBuild:43"];
+    if (id === ORE) return ["Iron mine", "guideBuild:" + IRON_MINE];
     const tree = trees.find((t) => t.product === id);
     if (tree) return ["Fruit trees", "guideItem:saplings:" + tree.building];
-    const maker = { 0: 3, 7: 17 }[id];
+    const maker = makerOf(id);
     if (!maker) return ["Production", "workshops"];
     const site = s.plots.findIndex((p) => p?.building === maker && !p.until);
     return [
@@ -700,7 +748,12 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         html +=
           "<h2>Recipe</h2>" +
           group(
-            b("Original", "recipe:0", !!q.length, !p.variant) +
+            b(
+              products[recipes[id][0]].name,
+              "recipe:0",
+              !!q.length,
+              !p.variant,
+            ) +
               alternatives[id]
                 .map(([name, level], i) =>
                   s.level >= level
@@ -818,8 +871,8 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
     if (id === 19 && !p.route)
       html += p.listing
         ? row(
-            p.listing.n >= 40
-              ? "stock" + (p.listing.n - 40)
+            codeStock(p.listing.n) >= 0
+              ? "stock" + codeStock(p.listing.n)
               : "produce" + p.listing.n,
             p.listing.qty + " for sale",
             p.listing.each + " gold each · " + clock(p.listing.next),
@@ -833,7 +886,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
               products
                 .map((product, n) =>
                   s.valley.stock[n] && (n === 5 || n >= 13)
-                    ? b("Stock " + product.name, "list:" + (40 + n))
+                    ? b("Stock " + product.name, "list:" + stockCode(n))
                     : "",
                 )
                 .join("") || "Harvest crops or fruit to stock your stall.",
@@ -842,7 +895,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
     if (r && !p.route && power(s).faults.has(i))
       html +=
         "<p>You can queue batches by hand. Automatic production needs the connections above.</p>";
-    html += autoPanel(p, b);
+    html += autoPanel(p, b) + siteCare(s, i, b, row);
     if (id === 1)
       html += group(
         ["Wood", "White", "Stone", "Forest"]
@@ -915,7 +968,14 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
             ? "Next expansion and new design at Lv. " + nextGrowth(p) + "."
             : "Fully expanded") +
           "</small></div>";
-      const cost = v.stock[8] ? "1 supply" : upgradeCost(p) + " gold";
+      const parts = improveParts(p),
+        missing = shortText(s, 0, 0, parts);
+      const cost = [
+        v.stock[8] ? "1 supply" : upgradeCost(p) + " gold",
+        costText(0, 0, parts),
+      ]
+        .filter(Boolean)
+        .join(" · ");
       if (perk && lv < maxLevel(id)) {
         if (p.finish || p.queue?.length || p.listing)
           html +=
@@ -925,6 +985,8 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
             '<p class="missing">Need ' +
             (upgradeCost(p) - s.coins) +
             " more gold or one building supply.</p>";
+        else if (missing)
+          html += '<p class="missing">Need ' + missing + " more.</p>";
       }
       html += group(
         b(
@@ -944,6 +1006,7 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
                       !!p.finish ||
                         !!p.queue?.length ||
                         !!p.listing ||
+                        !!missing ||
                         (!v.stock[8] && s.coins < upgradeCost(p)),
                     )
                 : "Max level"),
@@ -1028,6 +1091,12 @@ export function interact(
       state.worker = n;
       refresh();
       open("worker");
+      break;
+    case "restHand":
+      if (w.haulOff) delete w.haulOff;
+      else w.haulOff = true;
+      delete w.checkAt;
+      back();
       break;
     case "findWorker":
       tool("");

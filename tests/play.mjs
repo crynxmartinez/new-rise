@@ -186,7 +186,7 @@ try {
   await page.evaluate(() => {
     const legacy = {
       version: 1,
-      level: 4,
+      level: 2,
       coins: 1200,
       seeds: [12, 8, 0, 0, 0],
       produce: [1, 2, 3, 4, 5],
@@ -194,30 +194,30 @@ try {
       items: [0, 1, 2],
       plots: Array(2500).fill(null),
     };
-    legacy.plots[0] = { item: 0 };
-    legacy.plots[2499] = { id: 4, planted: 100000 };
+    legacy.plots[510] = { item: 0 };
+    legacy.plots[1989] = { id: 4, planted: 100000 };
     localStorage.setItem("new-rise.homestead.1", JSON.stringify(legacy));
   });
   await newProfile(page, "?timedBarn");
   const migrated = await readSave();
-  assert.equal(migrated.level, 4);
-  assert.deepEqual(migrated.plots[index(25, 25)], { item: 0 });
-  assert.deepEqual(migrated.plots[index(74, 74)], { id: 4, planted: 100000 });
+  assert.equal(migrated.level, 2);
+  assert.deepEqual(migrated.plots[index(35, 35)], { item: 0 });
+  assert.deepEqual(migrated.plots[index(64, 64)], { id: 4, planted: 100000 });
   await click("home");
   await page.screenshot({ path: "tests/inventory.png" });
   await action("upgrade");
-  assert.match(await page.locator('[data-do="build"]').innerText(), /4 hours/i);
+  assert.match(await page.locator('[data-do="build"]').innerText(), /2 hours/i);
   await action("build");
   const active = await readSave();
-  assert.equal(active.level, 4);
+  assert.equal(active.level, 2);
   await finishBarn(page, active);
   await click("close");
-  assert.match(await page.locator("#level").textContent(), /60 × 60/);
+  assert.match(await page.locator("#level").textContent(), /40 × 40/);
   assert.equal(
     await page.evaluate(
       () => JSON.parse(localStorage.getItem("new-rise.homestead.1")).level,
     ),
-    4,
+    2,
   );
   await click("home");
   await action("sow:0");

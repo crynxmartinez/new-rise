@@ -146,11 +146,11 @@ test("automatic farmer visits ripe fruit, carries it to the barn, and repeats af
   }
   assert.ok(carried && walking);
   assert.equal(s.valley.stock[5], 3);
-  assert.deepEqual(s.valley.stock.slice(13), [1, 1, 1, 1, 1]);
+  assert.deepEqual(s.valley.stock.slice(13, 18), [1, 1, 1, 1, 1]);
   assert.equal(s.plots[start + 7].fruit, t);
   s.valley.workerTime = t + 60000;
   resumeWorkers(s, t + 590000);
-  assert.ok(s.valley.stock.slice(13).every((n) => n >= 2));
+  assert.ok(s.valley.stock.slice(13, 18).every((n) => n >= 2));
   assert.ok(valid(s));
 });
 test("field automation delivers three picks then replants only after the last", () => {

@@ -4,6 +4,7 @@ import {
   workerNames,
   workerType,
   professions,
+  hireLevel,
   candidate,
   COTTAGE,
 } from "./catalog.js";
@@ -43,9 +44,12 @@ export function hireOptions(s, home, b, cmd) {
           ([id, w]) => workerType(id, w) === type,
         ).length;
         const next = candidate(s, type, home);
-        const label = s.valley.village?.departed[next]
-          ? "Rehire " + workerNames[next]
-          : "Hire";
+        const label =
+          s.level < hireLevel(type) && hireLevel(type) > 4
+            ? "Barn Lv. " + hireLevel(type)
+            : s.valley.village?.departed[next]
+              ? "Rehire " + workerNames[next]
+              : "Hire";
         return card(
           "worker" + type,
           name + " · " + count + " hired",
@@ -53,7 +57,7 @@ export function hireOptions(s, home, b, cmd) {
           b(
             label + " · " + cost,
             cmd + ":" + type,
-            s.level < 4 || s.coins < cost,
+            s.level < hireLevel(type) || s.coins < cost,
             true,
           ),
         );

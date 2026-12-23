@@ -11,14 +11,17 @@ function line(g, x, y, u, v, w, c) {
   g.lineCap = "round";
   g.stroke();
 }
-// Farmer, lumberjack, miner, rancher, hauler and visitor.
+export const VISITOR = 8;
+// Farmer, lumberjack, miner, rancher, hauler, builder, crafter, mechanic.
 export const shirts = [
   "#3f8f58",
   "#c23f30",
   "#4d6390",
   "#8d5aa0",
   "#e0822c",
-  "#538547",
+  "#f1efe2",
+  "#4f8f9e",
+  "#5b7391",
 ];
 export function outfit(g, k) {
   if (k === 0) {
@@ -51,6 +54,28 @@ export function outfit(g, k) {
     line(g, -6, -25, 6, -12, 3.4, "#5b3b28");
     line(g, -7, -11, 7, -11, 2.8, "#48392f");
     oval(g, 1, -18, 1.8, 1.8, "#ffd66b");
+  } else if (k === 5) {
+    // Orange safety vest and a tool belt.
+    line(g, -4.5, -24, -5, -13, 4.6, "#f0792c");
+    line(g, 5.5, -24, 5.5, -13, 4, "#f0792c");
+    line(g, -6, -17, 7, -17, 1.8, "#ffe9a0");
+    line(g, -7, -11, 7, -11, 3.4, "#7a4528");
+    oval(g, 5, -9, 2.6, 3, "#5b3222");
+  } else if (k === 6) {
+    // Leather apron with a chest pocket.
+    g.fillStyle = "#a5683c";
+    g.beginPath();
+    g.roundRect(-3, -23, 10, 17, 3);
+    g.fill();
+    line(g, -2, -24, 0, -27, 1.8, "#7a4528");
+    line(g, 6, -24, 4, -27, 1.8, "#7a4528");
+    line(g, 0, -17, 5, -17, 1.6, "#d99a5a");
+  } else if (k === 7) {
+    // Boiler suit, collar and an oily rag.
+    line(g, 1, -26, 1, -9, 1.6, "#3c4f68");
+    line(g, -4, -25, 6, -25, 2.8, "#e2493b");
+    line(g, -7, -11, 7, -11, 2.4, "#35435a");
+    oval(g, -5, -8, 2.4, 4, "#f1e6cf", 0.2);
   }
 }
 export function hat(g, k, color) {
@@ -82,6 +107,22 @@ export function hat(g, k, color) {
     oval(g, -1, -38.4, 10.2, 7, "#2f5f7d");
     line(g, 5, -35.4, 16, -34.6, 3.8, "#234a63");
     oval(g, 3, -39.6, 3.4, 3.4, "#fff2d6");
+  } else if (k === 5) {
+    // Hard hat with a ridge.
+    oval(g, 0, -38.2, 11, 8, "#c9541c");
+    oval(g, -1, -39.4, 10, 7, "#ff8a3c");
+    line(g, -9, -35, 13.5, -34.6, 3, "#e06a24");
+    line(g, -6, -45, 5, -45, 2.6, "#ffc08a");
+  } else if (k === 6) {
+    // Flat cap and safety goggles.
+    oval(g, -1, -38.6, 10.6, 5.6, "#6b4a3a");
+    line(g, 4, -36, 14, -34.8, 3.6, "#523628");
+    oval(g, 4, -39.4, 3.4, 2.8, "#48525c");
+    oval(g, 4.4, -39.6, 2.2, 1.8, "#bfeef0");
+  } else if (k === 7) {
+    oval(g, -1, -38.6, 10.4, 6.8, "#3c4f68");
+    line(g, 5, -35.8, 15, -35, 3.6, "#2c3b50");
+    line(g, -9, -36.4, 7, -36.4, 2.2, "#e2493b");
   } else {
     oval(g, 0, -38, 10, 6, color);
     oval(g, 2, -36, 14, 2.6, color);
@@ -118,7 +159,24 @@ export function slung(g, k) {
     g.lineWidth = 2.6;
     g.strokeStyle = "#e8bf78";
     g.stroke();
+  } else if (k === 5) {
+    // Hammer.
+    line(g, -11, -6, -9, -30, 3, "#9a6236");
+    line(g, -14, -32, -4, -31, 6, "#8c9caa");
+  } else if (k === 7) {
+    // Wrench.
+    line(g, -12, -7, -9, -30, 3.4, "#a9bac3");
+    oval(g, -8.6, -33, 4.4, 4.4, "#a9bac3");
+    oval(g, -7.6, -35, 2, 2.4, "#4a5561");
   }
+}
+export function planks(g) {
+  for (const y of [-26, -22.6, -19.2]) {
+    line(g, -10, y, 20, y - 2, 3.6, "#8a5531");
+    line(g, -10, y - 0.6, 20, y - 2.6, 2.4, "#eebd7e");
+  }
+  line(g, 4, -22, 9, -17, 5, "#fac38a");
+  oval(g, 9.6, -17, 2.8, 2.8, "#ffca8f");
 }
 
 // One color per crop, in seed order. Animal goods use the cream crate.

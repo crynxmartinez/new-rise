@@ -15,6 +15,7 @@ import { treeFor } from "./orchard.js";
 import { invalidateYards, starterKit } from "./pastures.js";
 import { startProject } from "./valley.js";
 import { gameNow } from "./clock.js";
+import { costText, hasParts, partsOf, sumParts } from "./costs.js";
 
 export function* rectangle(a, b, screen) {
   const { left, right, top, bottom } = screen ?? bounds(a, b);
@@ -31,6 +32,7 @@ const inventory = (s) => [
   s.coins + (s.pendingResources?.[2] || 0),
   ...s.materials.map((v, k) => v + (s.pendingResources?.[k] || 0)),
   ...s.seeds,
+  ...s.valley.stock,
 ];
 const snapshot = (s, i) => [
   s.plots[i] && structuredClone(s.plots[i]),
@@ -195,7 +197,8 @@ export function historyEdit(state, redo = false) {
         if (!k) s.coins += delta + from;
         else s.materials[idx] += delta + from;
       }
-    } else s.seeds[k - 3] += sign * n;
+    } else if (k - 3 < s.seeds.length) s.seeds[k - 3] += sign * n;
+    else s.valley.stock[k - 3 - s.seeds.length] += sign * n;
   });
   invalidateYards(s, true);
   state.history[redo ? "past" : "future"].push(stack.pop());
@@ -264,7 +267,8 @@ export function quote(s, steps, now = gameNow()) {
     from = new Set(),
     targets = new Set(),
     seeds = {},
-    blocked = [];
+    blocked = [],
+    needed = [];
   let wood = 0,
     stone = 0,
     gold = 0,
@@ -342,13 +346,14 @@ export function quote(s, steps, now = gameNow()) {
     } else {
       wood += b.wood;
       stone += b.stone;
+      needed.push(partsOf(id));
     }
   }
+  const parts = sumParts(needed);
   const price =
     [
       gold && gold + " gold",
-      wood && wood + " timber",
-      stone && stone + " stone",
+      costText(wood, stone, parts),
       free && free + " kit pieces",
       ...Object.entries(seeds).map(
         ([k, n]) => n + " " + crops[k].name + " seeds",
@@ -360,7 +365,7 @@ export function quote(s, steps, now = gameNow()) {
     ? "Clear blocked tiles or choose another spot"
     : gold > s.coins
       ? "Not enough gold"
-      : wood > s.materials[0] || stone > s.materials[1]
+      : wood > s.materials[0] || stone > s.materials[1] || !hasParts(s, parts)
         ? "Not enough materials"
         : Object.entries(seeds).some(([k, n]) => s.seeds[k] < n)
           ? "Not enough seeds"

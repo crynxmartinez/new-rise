@@ -133,7 +133,7 @@ test("all ranchers reserve different animals even when animals move between step
 test("bad roles, missing gold and occupied beds never cost money", () => {
   const s = setup();
   assert.equal(professions[4].name, "Hauler");
-  assert.equal(hireRole(s, 5), null);
+  assert.equal(hireRole(s, 8), null);
   assert.equal(construct(s, 5352, 27), "");
   const id = hireRole(s, 1, 5352);
   assert.equal(hireRole(s, 0, 5352), null);
@@ -141,6 +141,6 @@ test("bad roles, missing gold and occupied beds never cost money", () => {
   s.coins = 20;
   assert.equal(hireRole(s, 3), null);
   assert.equal(s.coins, 20);
-  s.valley.workers[id].role = 5;
+  s.valley.workers[id].role = 8;
   assert.equal(valid(s), false);
 });

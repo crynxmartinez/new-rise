@@ -4,7 +4,7 @@ import { farmFacilities, held } from "./village.js";
 import { ready } from "./catalog.js";
 import { calendar, DAY } from "./seasons.js";
 
-import { OFFICE, SQUARE, POST, WIND, SOLAR } from "./sites.js";
+import { LAB, OFFICE, SQUARE, POST, WIND, SOLAR } from "./sites.js";
 export * from "./sites.js";
 export function places(s, id) {
   const list = [];
@@ -68,13 +68,53 @@ export const techs = [
     4,
     "Generators supply two more units per level.",
   ],
+  // The research lab runs the studies below.
+  [
+    "Precision tools",
+    8,
+    420,
+    6,
+    8,
+    150,
+    4,
+    "Every workshop finishes batches 15% sooner.",
+  ],
+  [
+    "Efficient motors",
+    8,
+    480,
+    6,
+    8,
+    150,
+    7,
+    "Tractors and conveyors work 50% faster.",
+  ],
+  [
+    "Master builders",
+    8,
+    380,
+    10,
+    10,
+    120,
+    null,
+    "Each trip by a builder does twice the work.",
+  ],
+  ["Fair dealing", 8, 450, 4, 4, 150, 6, "Contracts pay 15% more."],
 ];
+export const FIRST_LAB_TECH = 8,
+  PRECISION = 8,
+  FAST_MOTORS = 9,
+  MASTER_BUILDERS = 10,
+  FAIR_DEALING = 11;
 export const learned = (s, id) => s.valley.town?.learned?.includes(id) ?? false;
 export const town = (s) => (s.valley.town ??= {});
 export function researchBlock(s, id) {
   const t = techs[id];
   if (!t || learned(s, id)) return "Completed";
-  if (!places(s, OFFICE).length) return "Build a farm office";
+  if (id >= FIRST_LAB_TECH && !places(s, LAB).length)
+    return "Build a research lab";
+  if (id < FIRST_LAB_TECH && !places(s, OFFICE).length)
+    return "Build a farm office";
   if (town(s).project) return "Research in progress";
   if (s.level < t[1]) return "Barn Lv. " + t[1];
   if (t[6] != null && !learned(s, t[6])) return "Requires " + techs[t[6]][0];
@@ -184,7 +224,7 @@ export function festival(s, now) {
 export function tickTown(s, now, notify) {
   const t = s.valley.town;
   if (t?.project?.end <= now) {
-    const office = places(s, OFFICE)[0];
+    const office = places(s, t.project.id >= FIRST_LAB_TECH ? LAB : OFFICE)[0];
     if (office !== undefined) {
       const id = t.project.id;
       (t.learned ??= []).push(id);

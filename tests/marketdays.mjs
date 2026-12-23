@@ -5,7 +5,7 @@ import { SEED_DEPOT } from "../src/catalog.js";
 import { startProject } from "../src/valley.js";
 import { DAY } from "../src/seasons.js";
 import { createZone } from "../src/routines.js";
-import { url, checkpoint } from "./saved.js";
+import { url, checkpoint, moveClock } from "./saved.js";
 const t = Date.now(),
   s = fresh(t);
 s.level = 5;
@@ -58,7 +58,7 @@ try {
   await page.screenshot({ path: "tests/seed-depot.png" });
   assert.equal((await checkpoint(page)).coins, 5000);
   await action("saveMinimum");
-  await page.clock.setFixedTime(t + 5000);
+  await moveClock(page, t + 5000);
   await page.waitForFunction(() =>
     document.querySelector("#orderQuote")?.textContent.includes("No refill"),
   );
@@ -76,7 +76,7 @@ try {
   await page.click("#close");
   await page.click("#mail");
   const prior = await page.textContent("#body");
-  await page.clock.setFixedTime(t + DAY + 5000);
+  await moveClock(page, t + DAY + 5000);
   await page.waitForFunction(() =>
     document.querySelector("#title")?.textContent.includes("Day 2"),
   );

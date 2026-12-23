@@ -122,6 +122,7 @@ try {
   await tile(5346);
   assert.equal((await checkpoint(page)).plots[5346].building, 28);
   await page.setViewportSize({ width: 390, height: 844 });
+  await click("farmMenu");
   await click("social");
   await page.screenshot({ path: "tests/village-mobile.png" });
   assert.ok(

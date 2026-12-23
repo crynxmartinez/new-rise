@@ -7,8 +7,10 @@ import {
   COTTAGE,
   ready,
   workerNames,
+  professions,
   recipeFor,
 } from "./catalog.js";
+import { STATION, TRACTOR_SHED } from "./sites.js";
 import { SIZE, canPlace, place, setPlot, mapRevision } from "./farm.js";
 
 export const neighbors = [
@@ -168,7 +170,7 @@ export function validVillage(v) {
       ([k, w]) =>
         num(+k) &&
         workerNames[k] &&
-        (w?.role === undefined || (num(w.role) && w.role < 5)) &&
+        (w?.role === undefined || (num(w.role) && !!professions[w.role])) &&
         num(w?.xp) &&
         num(w.tools) &&
         w.tools <= 3 &&
@@ -224,6 +226,8 @@ export function requestType(s, id) {
   }
   return [0, 1, 2, 3, 4, 4][id];
 }
+const townSite = (id) =>
+  (id >= 45 && id < 69) || (id >= STATION && id <= TRACTOR_SHED);
 export function held(s, key, i, before) {
   let total = 0;
   for (const f of s.valley.village?.favors ?? []) {
@@ -387,7 +391,7 @@ export function updateSpot(s, i, p) {
   const venuesForFarm = venues.get(s);
   if (!venuesForFarm) return;
   const { rows, stalls, homes, feeders, work } = venuesForFarm;
-  if (p?.building >= 45) venuesForFarm.town.add(i);
+  if (townSite(p?.building)) venuesForFarm.town.add(i);
   else venuesForFarm.town.delete(i);
   if (p?.building === SEED_DEPOT) venuesForFarm.depots.add(i);
   else venuesForFarm.depots.delete(i);

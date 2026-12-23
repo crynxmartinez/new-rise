@@ -34,3 +34,9 @@ export async function newProfile(page, search = "") {
   });
   await page.goto(url + search);
 }
+// Labels refresh on a frame where time has moved, so land in two small steps.
+export async function moveClock(page, time) {
+  await page.clock.setFixedTime(+time - 50);
+  await page.waitForTimeout(250);
+  await page.clock.setFixedTime(+time);
+}

@@ -7,7 +7,7 @@ import { buildings } from "./land.js";
 import { treeFor } from "./orchard.js";
 import { yards } from "./pastures.js";
 import { calendar, unlocks } from "./seasons.js";
-import { recipes, workerType } from "./catalog.js";
+import { recipes, workerType, products } from "./catalog.js";
 
 const goal = (key, target, title, hint, icon, label, action) => ({
   key,
@@ -19,11 +19,14 @@ const goal = (key, target, title, hint, icon, label, action) => ({
   action,
 });
 function build(id, hint, n = 1) {
-  const tab = [3, 11, 12, 13, 14, 16, 17, 18, 19].includes(id)
-    ? "workshops"
-    : [0, 1, 4, 5].includes(id)
-      ? "construct"
-      : "facilities";
+  const tab =
+    id === 17 || id === 18 || id >= 69
+      ? "guideBuild:" + id
+      : [3, 11, 12, 13, 14, 16, 19].includes(id)
+        ? "workshops"
+        : [0, 1, 4, 5].includes(id)
+          ? "construct"
+          : "facilities";
   return goal(
     "site" + id,
     n,
@@ -202,6 +205,8 @@ export const chapters = [
     build(3, "Mill wheat into flour."),
     build(11, "Turn flour and eggs into bread."),
     build(12, "Use milk to make cheese."),
+    build(17, "Saw planks. The next barn needs them."),
+    build(69, "Cut blocks. The next barn needs them."),
     young(1),
   ],
   [
@@ -260,6 +265,7 @@ export const chapters = [
       "Zones",
       "zones",
     ),
+    build(70, "Join planks into beams for the next barn."),
     paths(24),
     field(60),
     workers(3),
@@ -281,7 +287,7 @@ export const chapters = [
       61,
     ),
     build(16, "Weave wool at the loom."),
-    build(17, "Cut timber into boards."),
+    build(77, "Pour the wax from your hives into candles."),
     build(18, "Turn materials into supplies."),
     workers(4),
     auto(3),
@@ -305,6 +311,7 @@ export const chapters = [
       2,
     ),
     build(19, "Put farm products up for sale."),
+    build(74, "Turn iron and glass into machine parts."),
     paths(48),
     garden(10),
     zones(4),
@@ -549,7 +556,13 @@ export function questPage(s, q, b, portrait) {
         [s.coins, next.coins, "gold", "coin"],
         [s.materials[0], next.wood, "timber", "materials0"],
         [s.materials[1], next.stone, "stone", "materials1"],
-      ]
+        ...next.parts.map(([n, q]) => [
+          s.valley.stock[n],
+          q,
+          products[n].name.toLowerCase(),
+          "stock" + n,
+        ]),
+      ].filter(([, need]) => need)
     : [];
   const title = next
     ? "Barn " + s.level + " → " + (s.level + 1)
@@ -632,7 +645,9 @@ export function questPage(s, q, b, portrait) {
     html,
     title: "Farm quests",
     foot:
-      (next && !s.barnUntil ? b("Materials", "materials") : "") +
+      (next && !s.barnUntil
+        ? b("Materials", s.level < 3 ? "materials" : "works")
+        : "") +
       b("Breeding", "nursery") +
       (complete && !q.claimed
         ? b("Claim " + q.reward + " gold", "claimChapter", false, true)

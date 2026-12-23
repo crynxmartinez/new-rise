@@ -94,6 +94,7 @@ try {
   await p.keyboard.press("Escape");
   await p.setViewportSize({ width: 390, height: 844 });
   await snap("hud");
+  await p.locator("#farmMenu").click();
   await p.locator("#manager").click();
   await click("tab:team");
   await snap("mobile");

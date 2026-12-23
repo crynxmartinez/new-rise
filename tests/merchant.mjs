@@ -1,5 +1,5 @@
 import { tripInfo } from "../src/merchant.js";
-import { checkpoint, url } from "./saved.js";
+import { checkpoint, url, moveClock } from "./saved.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { ground, limits } from "../src/world.js";
@@ -47,7 +47,7 @@ try {
 
   const visitStart = (await readSave()).merchant.start;
   async function at(phase) {
-    await page.clock.setFixedTime(new Date(visitStart + phase));
+    await moveClock(page, new Date(visitStart + phase));
     await page.waitForTimeout(360);
   }
   await at(5900);
@@ -77,7 +77,7 @@ try {
   assert.equal(await page.locator('[data-do="barter:0:0"]').isDisabled(), true);
   await action("watch");
   await page.waitForTimeout(300);
-  await page.clock.setFixedTime(new Date(visitStart + 24500));
+  await moveClock(page, new Date(visitStart + 24500));
   await page.waitForTimeout(450);
   await page.screenshot({ path: "tests/replay.png" });
   await at(33000);

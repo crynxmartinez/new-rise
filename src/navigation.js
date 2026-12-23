@@ -1,3 +1,4 @@
+import { tiles } from "./world.js";
 import { perimeterDistance } from "./footprints.js";
 import { treeFor } from "./orchard.js";
 import { SIZE, estate, owned, reserved } from "./farm.js";
@@ -6,7 +7,8 @@ import { paths } from "./catalog.js";
 import { waterAt } from "./seasons.js";
 
 import { routeRevision, connected, deliveryPath } from "./routes.js";
-const count = SIZE * SIZE;
+// Read from the map itself. This file can load before farm.js finishes.
+const count = tiles * tiles;
 // One worker per game tab. Transfer only a byte per tile, never the farm or saves.
 // While a map is incomplete or unavailable the existing sliced A* stays in charge.
 let mapper,

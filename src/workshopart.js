@@ -1,6 +1,7 @@
 import { props } from "./shapes.js";
 import { offset } from "./world.js";
 import { oval } from "./models.js";
+import { worksYards, drawWorksYard } from "./worksart.js";
 
 const brick = ["#e0906c", "#b9573f", "#7f3a33"],
   timber = ["#e3a869", "#a96a3f", "#704330"],
@@ -9,7 +10,21 @@ const brick = ["#e0906c", "#b9573f", "#7f3a33"],
 
 // Workshops give up a strip in front and to the right for the things that
 // tell them apart. Doors stay clear on the left half of the front wall.
-const yards = new Set([11, 12, 13, 14, 16, 17, 18, 44, 45, 46, 47, 48]);
+const yards = new Set([
+  11,
+  12,
+  13,
+  14,
+  16,
+  17,
+  18,
+  44,
+  45,
+  46,
+  47,
+  48,
+  ...worksYards,
+]);
 export const yardInset = (id, w, d) =>
   yards.has(id) && Math.min(w, d) >= 2 ? 0.46 : 0;
 
@@ -137,6 +152,7 @@ function clothes({ box, line, face }, w, d) {
 }
 
 export function drawYard(g, id, { w, d, tier }) {
+  if (id >= 69) return drawWorksYard(g, id, { w, d });
   const p = props(g);
   const {
     box,

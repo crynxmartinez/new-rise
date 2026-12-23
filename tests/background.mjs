@@ -4,6 +4,7 @@ import { fresh, index, construct, valid, upgrade } from "../src/farm.js";
 import { command, hire, enqueue } from "../src/valley.js";
 import { unpack } from "../src/snapshots.js";
 import { url } from "./saved.js";
+import { supply } from "./supplied.js";
 import { setTimeout as wait } from "node:timers/promises";
 
 const nativeWindow = process.env.NEW_RISE_TEST_WINDOW === "1";
@@ -40,6 +41,7 @@ try {
   assert.equal(construct(s, mill, 3), "");
   assert.ok(enqueue(s, mill, now));
   s.plots[mill].queue[0] = now + 7000;
+  supply(s);
   assert.ok(upgrade(s, now));
   const duration = 5 * 3600000;
   s.valley.workerTime = now;
@@ -58,7 +60,7 @@ try {
     );
     await page.clock.setFixedTime(wall);
     await page.goto(url + "?timedBarn");
-    await page.locator("#saveFarm").waitFor();
+    await page.locator("#saveFarm").waitFor({ state: "attached" });
     return page;
   };
   const p = await open(now);
@@ -214,7 +216,10 @@ try {
     saved.game.barnUntil - saved.clock,
     duration - (closingAt - now),
   );
-  await back.locator("#level").filter({ hasText: /4:59:/ }).waitFor();
+  await back
+    .locator("#level")
+    .filter({ hasText: /4:59:/ })
+    .waitFor({ state: "attached" });
   assert.equal(saved.game.plots[i].id, 0);
   assert.equal(saved.game.valley.stock[0], 1);
   await back.close();

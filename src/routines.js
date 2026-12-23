@@ -1,6 +1,7 @@
 import { pay } from "./ledger.js";
 import { powered } from "./grid.js";
 import { haulPlan } from "./freight.js";
+import { roams, tradeWork } from "./trades.js";
 import { duty, nextBreak } from "./workforce.js";
 import { rule, rankAt, offShift, hasEmergency } from "./policy.js";
 import { ranchTask, spareWheat, refillWheat } from "./breeding.js";
@@ -431,7 +432,8 @@ function criticalIn(s, z) {
   return hit;
 }
 export function planWork(s, k, w, herd, now, claims) {
-  const courier = workerType(k, w) === 4;
+  const role = workerType(k, w),
+    courier = role === 4;
   const emergency =
     hasEmergency(s) && (w.on || w.zone === undefined) && !w.helpOff;
   const help = s.valley.assist && workerType(k, w) === 0 && !w.helpOff;
@@ -441,7 +443,7 @@ export function planWork(s, k, w, herd, now, claims) {
       w.home === undefined &&
       !help &&
       !emergency &&
-      !courier &&
+      !roams(role) &&
       !w.timetable) ||
     w.checkAt > now
   )
@@ -488,6 +490,16 @@ export function planWork(s, k, w, herd, now, claims) {
         return false;
       }
       w.queue.push(haul);
+      delete w.checkAt;
+      return true;
+    }
+    if (roams(role)) {
+      const job = tradeWork(s, w, role, now, claims ?? claimsFor(s, now));
+      if (!job) {
+        w.checkAt = now + 2000;
+        return false;
+      }
+      w.queue.push(job);
       delete w.checkAt;
       return true;
     }

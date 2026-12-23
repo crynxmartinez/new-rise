@@ -7,7 +7,30 @@ import {
   expedition,
   goldJob,
 } from "./reserves.js";
-import { STONE_MINE } from "./sites.js";
+import { STONE_MINE, IRON_MINE } from "./sites.js";
+import {
+  BLOCKS,
+  BEAMS,
+  MASONRY,
+  BARS,
+  GLASS,
+  FRAMES,
+  PARTS,
+  PLANKS,
+  WAX,
+  partsOf,
+  refundParts,
+  hasParts,
+  takeParts,
+  giveParts,
+} from "./costs.js";
+import { validOrders } from "./chain.js";
+import { validPlans } from "./plans.js";
+import { validContracts } from "./contracts.js";
+import { validImports } from "./imports.js";
+import { validTractor } from "./tractor.js";
+import { WORN_BATCHES } from "./machines.js";
+import { KIT_USES } from "./trades.js";
 import { validLines } from "./lines.js";
 import { siteChanged, appliance } from "./grid.js";
 import { validPolicy } from "./policy.js";
@@ -43,6 +66,7 @@ import {
   workerType,
   professions,
   recipes,
+  codeStock,
   MAX_ORDERS,
   COTTAGE,
 } from "./catalog.js";
@@ -129,13 +153,23 @@ export const upgrades = [
   null,
   { coins: 65, wood: 3, stone: 2 },
   { coins: 180, wood: 6, stone: 4 },
-  { coins: 340, wood: 10, stone: 8 },
-  { coins: 560, wood: 15, stone: 12 },
-  { coins: 850, wood: 21, stone: 16 },
-  { coins: 1200, wood: 28, stone: 22 },
-  { coins: 1650, wood: 36, stone: 28 },
-  { coins: 2200, wood: 45, stone: 35 },
-].map((cost, level) => cost && { ...cost, hours: level });
+  // Each stage of the barn is built from the materials learned before it.
+  { coins: 340, parts: { [PLANKS]: 8, [BLOCKS]: 6 } },
+  { coins: 560, parts: { [PLANKS]: 12, [BLOCKS]: 10 } },
+  { coins: 850, parts: { [BEAMS]: 8, [MASONRY]: 6, [BARS]: 2 } },
+  { coins: 1200, parts: { [BEAMS]: 10, [MASONRY]: 8, [BARS]: 4 } },
+  { coins: 1650, parts: { [FRAMES]: 6, [MASONRY]: 10, [GLASS]: 6 } },
+  { coins: 2200, parts: { [FRAMES]: 10, [MASONRY]: 14, [PARTS]: 8 } },
+].map(
+  (cost, level) =>
+    cost && {
+      wood: 0,
+      stone: 0,
+      ...cost,
+      parts: Object.entries(cost.parts ?? {}).map(([n, q]) => [+n, q]),
+      hours: level,
+    },
+);
 export const inside = (u, v) => u >= 0 && v >= 0 && u < SIZE && v < SIZE;
 export const index = (u, v) => v * SIZE + u;
 export const center = (i) =>
@@ -366,7 +400,12 @@ function validValley(s) {
     !record(v.workers) ||
     !validVillage(v) ||
     !validDesk(v) ||
-    !Array.isArray(v.pending)
+    !Array.isArray(v.pending) ||
+    !validOrders(v.orders) ||
+    !validPlans(v.plans) ||
+    !validContracts(v.contracts) ||
+    !validImports(v.imports) ||
+    !optionalCount(v.growKeep)
   )
     return false;
   if (
@@ -436,7 +475,9 @@ function validValley(s) {
         w.checkAt,
         w.retry,
         w.blocked,
+        w.kit,
       ].every(optionalCount) ||
+      w.kit > KIT_USES ||
       (w.extraZones !== undefined &&
         (!Array.isArray(w.extraZones) || !w.extraZones.every(count))) ||
       (w.freight !== undefined &&
@@ -528,7 +569,8 @@ function validValley(s) {
 function validProject(p) {
   if (
     (p.nextStone !== undefined &&
-      (p.building !== STONE_MINE || !count(p.nextStone))) ||
+      (![STONE_MINE, IRON_MINE].includes(p.building) || !count(p.nextStone))) ||
+    (p.parts !== undefined && p.parts !== true) ||
     ![p.volume, p.hours, p.priority, p.fuelUntil].every(optionalCount) ||
     p.hours > 6 ||
     p.priority > 3 ||
@@ -538,7 +580,15 @@ function validProject(p) {
     (p.standby !== undefined && typeof p.standby !== "boolean")
   )
     return false;
-  if (!validRoute(p)) return false;
+  if (!validRoute(p) || !validTractor(p)) return false;
+  if (
+    !optionalCount(p.wear) ||
+    p.wear > WORN_BATCHES ||
+    (p.wear !== undefined && !recipes[p.building]) ||
+    (p.grow !== undefined &&
+      (!count(p.grow) || p.grow < 2 || p.grow > maxLevel(p.building)))
+  )
+    return false;
   if (
     p.ranch !== undefined &&
     (!shelter(p.building) ||
@@ -561,6 +611,11 @@ function validProject(p) {
   if (p.variant !== undefined && (!count(p.variant) || !recipeFor(p)))
     return false;
   if (
+    p.was !== undefined &&
+    (!count(p.was) || !recipeFor({ building: p.building, variant: p.was }))
+  )
+    return false;
+  if (
     treeFor(p) &&
     (!count(p.fruit) ||
       p.until !== undefined ||
@@ -578,7 +633,8 @@ function validProject(p) {
       return false;
     if (
       p.building === 19
-        ? !count(a.product) || !(crops[a.product] || products[a.product - 40])
+        ? !count(a.product) ||
+          !(crops[a.product] || products[codeStock(a.product)])
         : !recipes[p.building]
     )
       return false;
@@ -610,7 +666,7 @@ function validProject(p) {
     l === undefined ||
     (p.building === 19 &&
       count(l?.n) &&
-      !!(crops[l.n] || products[l.n - 40]) &&
+      !!(crops[l.n] || products[codeStock(l.n)]) &&
       count(l.qty) &&
       l.qty > 0 &&
       count(l.each) &&
@@ -854,7 +910,8 @@ export function affordable(s) {
     s.barnUntil === undefined &&
     s.coins >= next.coins &&
     s.materials[0] >= next.wood &&
-    s.materials[1] >= next.stone
+    s.materials[1] >= next.stone &&
+    hasParts(s, next.parts)
   );
 }
 export function upgrade(s, now = gameNow()) {
@@ -863,6 +920,7 @@ export function upgrade(s, now = gameNow()) {
   pay(s, -next.coins, "Barn upgrades");
   s.materials[0] -= next.wood;
   s.materials[1] -= next.stone;
+  takeParts(s, next.parts);
   // The saved game clock excludes time while closed.
   s.barnUntil = now + next.hours * 3600000;
   return true;
@@ -957,11 +1015,28 @@ function growInventory(s) {
       : a;
   return expand({ ...s, seeds: pad(s.seeds), produce: pad(s.produce) });
 }
+// Goods added after a farm was saved start empty. Wax used to be counted
+// apart from the other goods.
+const FIRST_STOCK = 18;
+function growStock(s, v) {
+  const pad = (list) => {
+    if (!Array.isArray(list)) return;
+    while (list.length >= FIRST_STOCK && list.length < products.length)
+      list.push(0);
+  };
+  pad(v.stock);
+  for (const w of Object.values(v.workers ?? {})) pad(w?.fruitCargo);
+  if (count(s.wax) && Array.isArray(v.stock) && v.stock.length > WAX) {
+    v.stock[WAX] += s.wax;
+    delete s.wax;
+  }
+}
 // Timed construction is stored on the building itself. Retire only old
 // builder instructions, leaving paid projects, homes and experience intact.
 export function migrateFarmData(s) {
   const v = s?.valley;
   if (!v) return s;
+  growStock(s, v);
   if (Array.isArray(s.goods) && s.goods.length === 3)
     s.goods = [...s.goods, ...species.slice(3).map(() => 0)];
   // Old five-minute trip IDs could otherwise block trading for many farm days.
@@ -1232,7 +1307,9 @@ export function canBuild(s, id) {
     !treeFor({ building: id }) &&
     (b.level || 1) <= s.level &&
     (starterKit(s)[id] > 0 ||
-      (s.materials[0] >= b.wood && s.materials[1] >= b.stone))
+      (s.materials[0] >= b.wood &&
+        s.materials[1] >= b.stone &&
+        hasParts(s, partsOf(id))))
   );
 }
 export function construct(s, i, id, rotated = false, now = gameNow()) {
@@ -1255,7 +1332,7 @@ export function placeAnchor(s, i, id, rotated = false, now = gameNow(), wings) {
   const b = buildings[id];
   const kit = starterKit(s);
   const p = { building: id, rotated };
-  if (id === STONE_MINE) p.nextStone = now + 60000;
+  if (id === STONE_MINE || id === IRON_MINE) p.nextStone = now + 60000;
   if ((id >= 45 && id <= 48) || id === 55) p.route = { target: 12, reserve: 0 };
   if (kit[id] > 0) {
     p.starter = true;
@@ -1263,6 +1340,10 @@ export function placeAnchor(s, i, id, rotated = false, now = gameNow(), wings) {
   } else {
     s.materials[0] -= b.wood;
     s.materials[1] -= b.stone;
+    if (partsOf(id).length) {
+      takeParts(s, partsOf(id));
+      p.parts = true;
+    }
   }
   setPlot(s, i, p);
   occupyWings(s, i, wings);
@@ -1298,6 +1379,7 @@ export function dismantle(s, i) {
   else {
     credit(s, 0, b.wood);
     credit(s, 1, b.stone);
+    giveParts(s, refundParts(p));
   }
   if (shelter(p.building))
     for (const a of s.animals) if (a.home === i) delete a.home;

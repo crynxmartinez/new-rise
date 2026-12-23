@@ -2,6 +2,7 @@ import { browserMode, browserStore } from "./browserstore.js";
 import { fresh, migrateSave, valid } from "./farm.js";
 import { gameNow } from "./clock.js";
 import { buildingFarm, tourFarm, supplyFarm, utilityFarm } from "./tour.js";
+import { worksFarm } from "./worksfarm.js";
 import { partsOf, changesSince, unpack } from "./snapshots.js";
 
 export const SAVE_INTERVAL = 15000;
@@ -61,7 +62,9 @@ function importLegacy(key, preview) {
           ? utilityFarm()
           : key === "new-rise.supply.1"
             ? supplyFarm()
-            : tourFarm()
+            : key === "new-rise.works.1"
+              ? worksFarm()
+              : tourFarm()
       : fresh();
   const clock = game.valley.workerTime ?? gameNow();
   delete game.valley.workerTime;

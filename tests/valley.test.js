@@ -1,3 +1,4 @@
+import { supply } from "./supplied.js";
 import { lay } from "./networks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -148,7 +149,7 @@ test("hiring and direct construction respect barn locks and purchase costs", () 
   assert.ok(valid(s));
 });
 test("irrigation needs a water source, greenhouse boosts yields, weather waters crops", () => {
-  const s = make();
+  const s = supply(make());
   assert.equal(construct(s, plot, 10), "");
   assert.ok(!supplied(s, plot));
   assert.equal(construct(s, index(46, 51), 8), "");
@@ -179,7 +180,7 @@ test("irrigation needs a water source, greenhouse boosts yields, weather waters 
   assert.equal(s.plots[far].watered, true);
 });
 test("day, season, contracts and stall sales use farm time", () => {
-  const s = make();
+  const s = supply(make());
   assert.equal(calendar(s, now + DAY * 3).season, 1);
   assert.equal(calendar(s, now + DAY * 0.5).night, true);
   assert.equal(price(s, 20, 1, now), 20);

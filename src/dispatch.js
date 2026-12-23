@@ -1,4 +1,5 @@
 import { hasEmergency } from "./policy.js";
+import { roams } from "./trades.js";
 import { jobTiles, reservations, promoteReady } from "./jobs.js";
 import { routeRevision } from "./routes.js";
 import { obstacles, resource } from "./land.js";
@@ -165,7 +166,7 @@ export function dispatchWork(s, crew, herd, now, routines, map, planWork) {
         !s.valley.assist &&
         !urgent &&
         w.home === undefined &&
-        w.role !== 4 &&
+        !roams(w.role) &&
         !w.timetable)
     )
       continue;
@@ -180,7 +181,7 @@ export function dispatchWork(s, crew, herd, now, routines, map, planWork) {
   );
   // Home and sleep checks need no indexes of other workers’ orders.
   const claims =
-    urgent || s.valley.assist || idle.some(({ w }) => w.on)
+    urgent || s.valley.assist || idle.some(({ w }) => w.on || w.role > 4)
       ? claimsFor(s, now, map)
       : undefined;
   for (const { key, w } of idle) {

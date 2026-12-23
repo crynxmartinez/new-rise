@@ -869,6 +869,17 @@ footer {
   padding-bottom: 8px;
   border-bottom: 1px dashed #9a6f3c;
 }
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.letter > small {
+  color: #6b4a2b;
+  font-weight: 600;
+}
 .shopping {
   flex: 1;
 }

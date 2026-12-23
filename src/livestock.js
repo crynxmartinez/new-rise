@@ -1,5 +1,6 @@
 import { pay } from "./ledger.js";
 import { room } from "./reserves.js";
+import { WAX } from "./costs.js";
 import { yards, homeCapacity } from "./pastures.js";
 import { gameNow } from "./clock.js";
 import { price, sale } from "./seasons.js";
@@ -289,7 +290,7 @@ export function collect(s, id, now = gameNow(), worker) {
     delete a.dug;
   }
   if (a.kind === 7) {
-    s.wax = (s.wax || 0) + 1;
+    s.valley.stock[WAX]++;
   }
   a.fed = false;
   const level = s.plots[a.home]?.rank || 1;

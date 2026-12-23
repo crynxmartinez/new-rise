@@ -90,26 +90,31 @@ import {
 import { paint, miniMap, primeOverview } from "./paint.js";
 import { hud, $ } from "./hud.js";
 import { buildingPlan } from "./expansion.js";
+import { addPlan } from "./plans.js";
 import { foundation, baseSize } from "./footprints.js";
 const canvas = $("world"),
   mini = $("mini").getContext("2d");
 const buildingDemo = new URLSearchParams(location.search).has("buildings");
 const utilityDemo = new URLSearchParams(location.search).has("utilities");
 const supply = new URLSearchParams(location.search).has("supply");
+const worksDemo = new URLSearchParams(location.search).has("works");
 const tour =
+  worksDemo ||
   buildingDemo ||
   utilityDemo ||
   supply ||
   new URLSearchParams(location.search).has("tour");
-const key = buildingDemo
-  ? "new-rise.buildings.1"
-  : utilityDemo
-    ? "new-rise.utilities.1"
-    : supply
-      ? "new-rise.supply.1"
-      : tour
-        ? "new-rise.preview.6"
-        : "new-rise.homestead.6";
+const key = worksDemo
+  ? "new-rise.works.1"
+  : buildingDemo
+    ? "new-rise.buildings.1"
+    : utilityDemo
+      ? "new-rise.utilities.1"
+      : supply
+        ? "new-rise.supply.1"
+        : tour
+          ? "new-rise.preview.6"
+          : "new-rise.homestead.6";
 $("recovery").addEventListener("cancel", (event) => event.preventDefault());
 const onTransfer = await claimFarm(key);
 if (onTransfer === false) await new Promise(() => {});
@@ -466,7 +471,7 @@ function pick(x, y, buildingOnly = false) {
               ? 86 + Math.floor((root.rank || 1) / 10) * 15
               : building !== undefined
                 ? ([4, 29, 69, 83, 74, 78][building] ??
-                  (building === 28 ? 85 : [21, 22].includes(building) ? 4 : 55))
+                  (building === 28 ? 85 : paths.includes(building) ? 4 : 55))
                 : ([24, 76, 110, 76][game.plots[i]?.item] ??
                   [75, 25][resource(game, i)]);
         if (!height) continue;
@@ -714,6 +719,13 @@ function act(i) {
   if (state.tool === "construct" && !planning()) {
     const id = state.design,
       rotated = state.rotated;
+    if (state.planOnly) {
+      const error = addPlan(game, { id, i, rotated }, gameNow());
+      if (error) return ui.say(error);
+      commit();
+      ui.refresh();
+      return ui.say(buildings[id].name + " planned · Click to add another");
+    }
     sitePlan = buildingPlan(game, i, id, rotated);
     if (sitePlan.error) {
       const blocked = sitePlan.cells.find((c) => c.reason && !c.removable);
@@ -917,7 +929,10 @@ canvas.onpointerdown = (e) => {
     state.management.lineTool !== "inspect" &&
     !e.shiftKey;
   const road =
-    !e.shiftKey && state.tool === "construct" && paths.includes(state.design);
+    !e.shiftKey &&
+    !state.planOnly &&
+    state.tool === "construct" &&
+    paths.includes(state.design);
   if (line || road || marking || stroke || movingMail || fenceStart !== null)
     target = { ...state.camera };
   drag = {

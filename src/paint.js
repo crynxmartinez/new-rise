@@ -12,6 +12,7 @@ import {
   LOG_YARD,
   GOLD_MINE,
   STONE_MINE,
+  IRON_MINE,
   SOLAR,
   SQUARE,
 } from "./sites.js";
@@ -51,6 +52,13 @@ import {
 
 import { festivalDay } from "./festival.js";
 import { facility, scaffold } from "./villageart.js";
+import { drawTractor } from "./worksart.js";
+import {
+  risingBuilding,
+  plannedSites,
+  tractorActors,
+  movingGoods,
+} from "./worksview.js";
 import { radius } from "./land.js";
 import { waterAt, wildSite, bridgeAt } from "./seasons.js";
 import { FENCE } from "./pastures.js";
@@ -570,6 +578,7 @@ const unlit = new Set([
   SQUARE,
   GOLD_MINE,
   STONE_MINE,
+  IRON_MINE,
   STONE_YARD,
   LOG_YARD,
 ]);
@@ -734,6 +743,7 @@ function drawFarmGround(g, state, t, now) {
     drawBuilding(g, state, p, i, t, now);
     g.restore();
   }
+  if (camera.z >= 0.44) movingGoods(g, game, now);
 }
 // One pass after opening. Prime the same bounded sprite cache used by
 // paint and one bounded terrain surface. Live actors are always drawn separately.
@@ -884,6 +894,7 @@ export function paint(g, state, time) {
       state.visitor ? [state.visitor] : [],
       state.shopper ? [state.shopper] : [],
       state.cart?.lead ? [state.cart] : [],
+      tractorActors(game, now),
     )
     .filter(
       (a) =>
@@ -896,7 +907,13 @@ export function paint(g, state, time) {
     while (actor < actors.length && actors[actor].y < depth) {
       const a = actors[actor++];
       if (a === state.cart) drawCart(g, a, t, state.ivy);
-      else if (a.k !== undefined) drawPose(g, a, t, (ctx) => personAt(ctx, a));
+      else if (a.tractor) {
+        g.save();
+        g.translate(a.x, a.y);
+        drawTractor(g, a, t);
+        g.restore();
+      } else if (a.k !== undefined)
+        drawPose(g, a, t, (ctx) => personAt(ctx, a));
       else {
         const highlight = hover === -10 - a.id;
         drawPose(
@@ -963,8 +980,10 @@ export function paint(g, state, time) {
               ? "grayscale(1) brightness(1.9)"
               : "grayscale(.88)";
       else if (p.color) g.filter = buildingColors[p.color];
-      if (p.until && !p.upgrading) scaffold(g, t, p, now, staffed.has(i));
-      else {
+      if (p.until && !p.upgrading) {
+        risingBuilding(g, p, now, () => drawBuilding(g, state, p, i, t, now));
+        scaffold(g, t, p, now, staffed.has(i));
+      } else {
         if (
           dark &&
           p.building === 25 &&
@@ -1071,6 +1090,17 @@ export function paint(g, state, time) {
         );
       }
   }
+  if (game.valley.plans && !state.review)
+    plannedSites(g, state, (plan, wings) =>
+      drawBuilding(
+        g,
+        state,
+        { building: plan.id, rotated: plan.rotated, wings },
+        plan.i,
+        t,
+        now,
+      ),
+    );
   ambience(g, state, t, now);
   zoneOverlays(g, state, true);
   if (state.management?.layer === "workers") drawRoutes(g, state);

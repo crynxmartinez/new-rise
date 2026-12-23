@@ -5,6 +5,7 @@ import { bounds } from "./routines.js";
 import { FENCE, shelter } from "./pastures.js";
 import { garden } from "./village.js";
 import { treeFor } from "./orchard.js";
+import { refundParts, sumParts } from "./costs.js";
 
 export const removalFilters = {
   fences: "Fences only",
@@ -22,7 +23,8 @@ export function demolitionPlan(s, a, b, filter = "all") {
     targets = [],
     remove = [],
     keep = [],
-    counts = new Map();
+    counts = new Map(),
+    returned = [];
   let wood = 0,
     stone = 0,
     starter = 0,
@@ -60,6 +62,7 @@ export function demolitionPlan(s, a, b, filter = "all") {
       else {
         wood += cost.wood;
         stone += cost.stone;
+        returned.push(refundParts(p));
       }
     }
   return {
@@ -73,6 +76,7 @@ export function demolitionPlan(s, a, b, filter = "all") {
     counts,
     wood,
     stone,
+    parts: sumParts(returned),
     starter,
     skipped,
     fences: counts.get(FENCE) || 0,

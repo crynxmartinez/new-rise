@@ -1,3 +1,4 @@
+import { supply } from "./supplied.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, index, valid, center, construct } from "../src/farm.js";
@@ -119,6 +120,7 @@ test("orchard pickup ignores unrelated buildings and a farmer cannot order const
   const s = farm(),
     a = index(46, 52);
   s.level = 9;
+  supply(s);
   construct(s, a, 15);
   construct(s, a + 1, 27);
   assert.deepEqual(

@@ -9,18 +9,20 @@ import { electric, flow } from "./grid.js";
 
 // Both the guide and the Build tabs use the same catalog, including locked plans.
 export const groups = {
-  resources: [65, 64, 66, 67, 68],
+  resources: [65, 64, 71, 66, 67, 68],
   utilityBuild: [52, 57, 10, 63, 8, 2, 60, 9, 7, 53, 54, 59, 61, 62, 56],
-  workshops: [3, 11, 12, 13, 14, 16, 17, 18, 19],
+  makers: [17, 69, 70, 72, 73, 74, 82, 18, 80],
+  workshops: [3, 11, 12, 13, 14, 75, 76, 77, 78, 16, 19, 79],
   construct: [4, 5, 1, 0, 2, 3, 40, 41, 42, 43, 44],
-  facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 63, 15, 20],
+  facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 63, 15, 20, 81],
   garden: [21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
   villageBuild: Array.from({ length: 18 }, (_, n) => n + 45),
 };
 export const constructionTabs = [
   ["construct", "Farm"],
   ["facilities", "Fields"],
-  ["workshops", "Production"],
+  ["makers", "Materials"],
+  ["workshops", "Goods"],
   ["resources", "Resources"],
   ["garden", "Garden"],
   ["villageBuild", "Village"],
@@ -375,6 +377,11 @@ const tabArt = {
   construct: "building4",
   facilities: "building10",
   workshops: "building3",
+  makers: "building17",
+  works: "stock19",
+  holdups: "building70",
+  plans: "worker5",
+  contracts: "mail",
   garden: "building26",
   resources: "building65",
   villageBuild: "building49",

@@ -4,8 +4,12 @@ import {
   workerNames,
   workerType,
   professions,
+  hireLevel,
   candidate,
   recipes,
+  recipeFor,
+  stockCode,
+  codeStock,
   products,
   levelOf,
   capacityOf,
@@ -278,6 +282,7 @@ export function workControls(s, k, b, tab) {
             role.name,
             "changeRole:" + id,
             id === workerType(k, w) ||
+              s.level < hireLevel(id) ||
               !!w.queue.length ||
               !!w.cargo ||
               !!w.leaving,
@@ -323,10 +328,10 @@ export function autoPanel(p, b) {
       b(item.name, "saleItem:" + n, n === a.product, n === a.product);
     html +=
       "<p>Auto-sell · " +
-      (a.product >= 40 ? products[a.product - 40] : crops[a.product]).name +
+      (products[codeStock(a.product)] ?? crops[a.product]).name +
       "</p>" +
       group(
-        products.map((item, n) => choice(item, n + 40)).join("") +
+        products.map((item, n) => choice(item, stockCode(n))).join("") +
           crops.map(choice).join(""),
       );
   } else
@@ -334,7 +339,7 @@ export function autoPanel(p, b) {
       "<p>Target · " +
       a.target +
       " " +
-      products[recipes[p.building][0]].name +
+      products[recipeFor(p)[0]].name +
       " in storage, including queued batches</p>" +
       adjust("target", a.target);
   return (

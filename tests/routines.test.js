@@ -1,3 +1,4 @@
+import { supply } from "./supplied.js";
 import { services } from "./networks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -161,7 +162,7 @@ test("cottage housing, sleep, relocation, extra hires, progression and paid gear
   assert.notEqual(w.note, "Sleeping");
 });
 test("mill to bakery to stall honors reserves and settles each sale once during simulation", () => {
-  const s = farm();
+  const s = supply(farm());
   const cash = s.coins;
   s.produce[1] = 10;
   s.goods[0] = 4;
