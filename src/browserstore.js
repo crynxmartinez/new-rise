@@ -2,6 +2,15 @@ export const browserMode =
   typeof document !== "undefined" &&
   document.documentElement?.dataset?.storage === "browser";
 
+// Browsers may clear ordinary site data when a disk fills up. Ask them not to.
+export async function protectStorage() {
+  try {
+    return (await navigator.storage?.persist?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
+
 const maxChanges = 20;
 export async function browserStore(id) {
   const db = await new Promise((resolve, reject) => {
@@ -28,8 +37,11 @@ export async function browserStore(id) {
         const head = read.result;
         if (packet && head?.token === packet.token) return;
         if (packet && (head?.token ?? null) !== packet.base) {
-          reason = Error(
-            "Farm changed in another tab. Reload to protect your progress.",
+          reason = Object.assign(
+            Error(
+              "Farm changed in another tab. Reload to protect your progress.",
+            ),
+            { rejected: true },
           );
           tx.abort();
           return;

@@ -177,6 +177,15 @@ aside button,
   align-items: center;
   font: 20px Georgia;
 }
+#resources #storage small {
+  font-size: 12px;
+  margin-left: 3px;
+}
+@media (max-width: 650px) {
+  #resources #storage small {
+    display: none;
+  }
+}
 #resources button + button {
   border-left: 1px solid #e0c28a66;
   border-radius: 0;
@@ -2127,6 +2136,7 @@ nav > #demolish {
     transform: none;
   }
 }
+nav #soilTools #findLot,
 nav #soilTools #fieldBox,
 nav #soilTools #unplow {
   width: max-content;
@@ -2843,6 +2853,15 @@ dialog:not([data-view="review"]) footer {
   align-items: center;
   font-size: 14px;
 }
+.ranch-settings select {
+  background: #163739;
+  color: #fff4cd;
+  border: 1px solid #b8a170;
+  border-radius: 6px;
+  padding: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
 .ranch-settings input[type="number"] {
   width: 75px;
   background: #163739;
@@ -2879,4 +2898,119 @@ dialog[data-view="ranch"] input {
   dialog[data-view="herdDesk"] .desk-line {
     flex-wrap: wrap;
   }
+}
+
+/* Buttons that wait for their barn level close the gap they would leave. */
+main {
+  --crew-gap: 65px;
+  --manager-gap: 56px;
+}
+@media (max-width: 770px) {
+  main {
+    --crew-gap: 50px;
+    --manager-gap: 51px;
+  }
+}
+@media (max-width: 635px) {
+  main {
+    --crew-gap: 48px;
+    --manager-gap: 48px;
+  }
+}
+@media (max-height: 510px) {
+  main {
+    --crew-gap: 0px;
+    --manager-gap: 0px;
+  }
+}
+.no-crew :is(#quests, #manager, #farmGuide) {
+  translate: 0 calc(-1 * var(--crew-gap));
+}
+.no-manager.no-crew #farmGuide {
+  translate: 0 calc(-1 * var(--crew-gap) - var(--manager-gap));
+}
+.unlocked {
+  animation: unlocked 1.4s ease-in-out 5;
+}
+@keyframes unlocked {
+  50% {
+    box-shadow:
+      0 0 0 3px #ffe08a,
+      0 0 22px 6px #ffcf5cb0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unlocked {
+    animation: none;
+    outline: 3px solid #ffe08a;
+  }
+}
+
+/* Festival entries and the farm album */
+.chapter.festival {
+  background: linear-gradient(110deg, #8a4a35, #7a3654);
+}
+.objective b small {
+  text-align: right;
+  color: #ffe7ac;
+}
+.album {
+  margin-top: 18px;
+}
+.album header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.album h2 {
+  margin: 0;
+  font: bold 18px Georgia;
+}
+.album header > :last-child {
+  margin-left: auto;
+}
+.album header > :is(small, span) {
+  color: #cfdfd6;
+  font-size: 13px;
+}
+.album header > b {
+  color: #ffdc84;
+}
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 7px;
+}
+.album figure {
+  margin: 0;
+  padding: 8px 5px;
+  text-align: center;
+  border: 1px solid #a3b59c52;
+  border-radius: 9px;
+  background: #223e3d;
+}
+.album .found {
+  border-color: #e3bf74a0;
+  background: linear-gradient(145deg, #3b665a, #28494a);
+}
+.album canvas {
+  width: 42px;
+  height: 42px;
+}
+.album .missing canvas {
+  filter: brightness(0);
+  opacity: 0.45;
+}
+.album figcaption {
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.25;
+}
+.album figcaption small {
+  display: block;
+  margin-top: 2px;
+  color: #cfdfd6;
+  font-size: 11px;
+  font-weight: normal;
 }

@@ -1,3 +1,4 @@
+import { logGold } from "./ledger.js";
 import { room } from "./reserves.js";
 import { SIZE, crops, supplies, trade, decor, penStats } from "./farm.js";
 import { products, recipeFor, workerNames } from "./catalog.js";
@@ -32,6 +33,7 @@ export function watchMoney(s) {
       const d = value - balance;
       if (d) {
         const book = today(s);
+        logGold(s, book, d);
         if (d > 0) book.income += d;
         else book.spent -= d;
       }

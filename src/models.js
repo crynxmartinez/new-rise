@@ -1,5 +1,7 @@
 import { oval, fieldPlant } from "./cropart.js";
-export { oval };
+import { tree } from "./treeart.js";
+import { barnBehind, barnFront } from "./barnart.js";
+export { oval, tree };
 import { offset } from "./world.js";
 // One local coordinate system for models, their shadows, and menu portraits.
 export function polygon(g, color, vertices, edge, lineWidth = 1) {
@@ -79,27 +81,6 @@ const stone = ["#ded3b6", "#b29b7a", "#89735f"];
 const timber = ["#e8b373", "#aa6b40", "#68462f"];
 
 const dark = ["#72432f", "#65392d", "#422f29"];
-export function tree(g, style) {
-  const { box, rock, face } = model(g);
-  const h = [1.22, 1.55, 1.08][style];
-  const greens = [
-    ["#bdde6a", "#97c553", "#75a140", "#568533"],
-    ["#96cb69", "#6ead5c", "#438950", "#326949"],
-    ["#c2d961", "#a6be49", "#86a43e", "#5a8138"],
-  ][style];
-  face(
-    "#36562344",
-    [-0.3, 0.18, 0],
-    [0.8, 0.2, 0],
-    [1.1, -0.34, 0],
-    [0.74, -0.66, 0],
-    [-0.19, -0.23, 0],
-  );
-  box(-0.075, -0.075, 0, 0.15, 0.15, 0.72, timber);
-  rock(0, 0, 0.44, 0.43, 0.46, h * 0.64, greens);
-  rock(-0.05, -0.04, 0.81, 0.34, 0.35, h * 0.58, greens);
-}
-
 const hay = ["#ffda61", "#e7a337", "#ae612b"];
 const cream = ["#fff9cd", "#fff1ce", "#e2c994"];
 const slate = ["#6b8490", "#435766", "#26374b"];
@@ -107,6 +88,7 @@ const red = ["#ff9360", "#d84d32", "#a4332b"];
 export function barnModel(g, level = 1, t = 0, night = false) {
   const { box, face, roof } = model(g);
   face("#42552b55", [-1, 1.3], [1.75, 1.3], [2, -1], [0.4, -1.55], [-1, -1]);
+  barnBehind(g, level, night);
   box(-1.23, -1.24, 0, 2.46, 2.48, 0.18, stone);
   box(-1.17, -1.18, 0.18, 2.34, 2.36, 1.32, red);
   for (let a = -1.06; a < 1.15; a += 0.16) {
@@ -188,7 +170,8 @@ export function barnModel(g, level = 1, t = 0, night = false) {
   roof(0, -0.33, 3, 0.85, 0.85, 0.29);
   box(-0.023, -0.35, 3.3, 0.046, 0.046, 0.67, timber);
   if (t !== null) barnFlag(g, level, t);
-  for (let i = 0; i < level; i++) {
+  barnFront(g, level, night);
+  for (let i = 0; i < Math.min(4, level); i++) {
     let y = 0.88 - (i % 2) * 0.53,
       z = 0.25 * Math.floor(i / 2);
     box(1.32, y, z, 0.4, 0.48, 0.25, hay);
@@ -208,11 +191,58 @@ export function barnFlag(g, level, t) {
     [0, -0.33, 3.72],
   );
 }
-export function soil(g) {
+// Thirsty soil is pale and cracked. Watered soil turns dark and damp.
+const beds = {
+  "": [
+    ["#85442d", "#693627", "#552d22"],
+    ["#ad6840", "#89472b", "#743821"],
+  ],
+  wet: [
+    ["#623326", "#4d2820", "#3e211c"],
+    ["#84503a", "#683527", "#552a20"],
+  ],
+  dry: [
+    ["#a8713f", "#85532f", "#6c4128"],
+    ["#d19a60", "#ab7142", "#905834"],
+  ],
+};
+export function soil(g, state = "") {
   const { box } = model(g);
-  box(-0.49, -0.49, 0, 0.98, 0.98, 0.043, ["#85442d", "#693627", "#552d22"]);
+  const [bed, ridge] = beds[state];
+  box(-0.49, -0.49, 0, 0.98, 0.98, 0.043, bed);
   for (let i = -0.45; i < 0.48; i += 0.24)
-    box(i, -0.46, 0.04, 0.18, 0.92, 0.055, ["#ad6840", "#89472b", "#743821"]);
+    box(i, -0.46, 0.04, 0.18, 0.92, 0.055, ridge);
+  if (state === "wet")
+    for (const [x, y] of [
+      [-12, -7],
+      [9, 2],
+      [2, -14],
+    ])
+      oval(g, x, y, 6, 1.5, "#9ad3de55", 0.4);
+}
+const plants = [
+  [-0.24, -0.24],
+  [0.24, -0.24],
+  [-0.24, 0.24],
+  [0.24, 0.24],
+];
+// Seedlings that never got water hang their leaves.
+export function wilted(g, t) {
+  for (const [u, v] of plants) {
+    const p = offset(u, v, 0.1);
+    g.save();
+    g.translate(p.x, p.y);
+    const sag = 0.05 * Math.sin(t * 2 + u);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(0, -11, 6, -8);
+    g.lineWidth = 2.4;
+    g.strokeStyle = "#6f6a22";
+    g.stroke();
+    oval(g, 8.4, -4.6, 3, 6, "#8a7a26", -0.35 + sag);
+    oval(g, -3.4, -4, 3, 5.6, "#a8922f", 0.75 + sag);
+    g.restore();
+  }
 }
 export function sprig(g, id, t, progress = 1) {
   const sway = Math.sin(t * 2) * 0.084;
@@ -300,29 +330,51 @@ export function sprig(g, id, t, progress = 1) {
   }
 }
 export function crop(g, id, progress, t) {
-  for (const [u, v] of [
-    [-0.24, -0.24],
-    [0.24, -0.24],
-    [-0.24, 0.24],
-    [0.24, 0.24],
-  ]) {
+  for (const [u, v] of plants) {
     const p = offset(u, v, 0.1);
     g.save();
     g.translate(p.x, p.y);
+    if (progress < 0.2) {
+      // Just sown: a mound with a first green tip.
+      oval(g, 0, 0, 6, 3, "#5d3024");
+      oval(g, -1, -1, 4.6, 2, "#c08152");
+      if (progress > 0.02) oval(g, 0, -3.4, 1.5, 2.8, "#b3e433", 0.2);
+      g.restore();
+      continue;
+    }
     oval(g, 1, 1, 9, 4, "#381c2560");
-    let size = 0.28 + Math.min(1, progress * 1.45) * 0.72;
-    g.scale(size, size);
     if (progress < 0.58) {
-      for (const d of [-1, 1])
-        oval(
-          g,
-          4 * d,
-          -6,
-          4,
-          9,
-          d > 0 ? "#69a927" : "#b3e433",
-          d * (0.68 + 0.1 * Math.sin(t * 3 + u)),
-        );
+      const size = 0.42 + progress * 0.85,
+        sway = 0.1 * Math.sin(t * 2 + u);
+      g.scale(size, size);
+      const pair = (y, long, angle) => {
+        for (const d of [-1, 1])
+          oval(
+            g,
+            4 * d,
+            y,
+            long * 0.42,
+            long,
+            d > 0 ? "#69a927" : "#b3e433",
+            d * (angle + sway),
+          );
+      };
+      pair(-6, 9, 0.78);
+      if (progress >= 0.4) {
+        pair(-13, 8, 0.5);
+        oval(g, 0, -19, 2.4, 5, "#c9ee5b", sway);
+      }
+    } else if (progress < 1) {
+      // Growing fruit stays small behind the leaves until it is ripe.
+      const size = 0.62 + (progress - 0.58) * 0.5;
+      g.scale(size, size);
+      g.save();
+      sprig(g, id, t + u * 5 + v, progress);
+      g.restore();
+      for (const d of [-1, 1]) {
+        oval(g, 6 * d, -7, 4.4, 9, d > 0 ? "#5c9a2f" : "#86c23c", d * 0.62);
+        oval(g, 5.4 * d, -8, 1, 7, "#c4e66a", d * 0.62);
+      }
     } else sprig(g, id, t + u * 5 + v, progress);
     g.restore();
   }

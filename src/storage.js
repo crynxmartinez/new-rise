@@ -5,6 +5,11 @@ import { buildingFarm, tourFarm, supplyFarm, utilityFarm } from "./tour.js";
 import { partsOf, changesSince, unpack } from "./snapshots.js";
 
 export const SAVE_INTERVAL = 15000;
+// Retrying cannot fix these. The player needs an import or a new farm.
+const lost = (message) => Object.assign(Error(message), { recoverable: true });
+const ownerKey = (key) => key + (browserMode ? ".browser" : ".sqlite");
+const journalKey = (owner, id) =>
+  owner + (browserMode ? "." + id : "") + ".pending";
 async function localRequest(id, packet, slot = "current", closing = false) {
   const headers = { "X-Farm-Id": id };
   let options = { headers, signal: AbortSignal.timeout(8000) };
@@ -20,21 +25,35 @@ async function localRequest(id, packet, slot = "current", closing = false) {
   }
   const response = await fetch("/farm?slot=" + slot, options);
   if (!response.ok)
-    throw Error(
-      response.status === 409
-        ? "Farm changed in another tab. Reload to protect your progress."
-        : "Farm storage unavailable.",
+    throw Object.assign(
+      Error(
+        response.status === 409
+          ? "Farm changed in another tab. Reload to protect your progress."
+          : "Farm storage unavailable.",
+      ),
+      { rejected: response.status === 409 || response.status === 400 },
     );
   return response.json();
 }
 
+function readLegacy(raw) {
+  try {
+    const game = migrateSave(JSON.parse(raw));
+    if (valid(game)) return game;
+  } catch {
+    /* Reported below. The original text stays in localStorage. */
+  }
+  throw lost(
+    "The existing browser save could not be read. It has been left untouched.",
+  );
+}
 function importLegacy(key, preview) {
   let raw = localStorage.getItem(key);
   if (!preview)
     for (let v = 5; !raw && v > 0; v--)
       raw = localStorage.getItem("new-rise.homestead." + v);
   const game = raw
-    ? migrateSave(JSON.parse(raw))
+    ? readLegacy(raw)
     : preview
       ? key === "new-rise.buildings.1"
         ? buildingFarm()
@@ -44,34 +63,93 @@ function importLegacy(key, preview) {
             ? supplyFarm()
             : tourFarm()
       : fresh();
-  if (!valid(game))
-    throw Error(
-      "The existing browser save could not be read. It has been left untouched.",
-    );
   const clock = game.valley.workerTime ?? gameNow();
   delete game.valley.workerTime;
   return { game, herd: [], clock };
 }
 
+// Commit a complete farm under a new id before switching to it. The previous
+// farm stays in storage, and a late save from this session stays with it.
+export async function replaceFarm(key, parts) {
+  const owner = ownerKey(key),
+    nextId = crypto.randomUUID();
+  const request = browserMode ? await browserStore(nextId) : localRequest;
+  await request(nextId, {
+    base: null,
+    token: crypto.randomUUID(),
+    changes: Object.entries(parts),
+  });
+  // The local journal is shared by owner, so it must not follow the new farm.
+  if (!browserMode) setAside(owner, journalKey(owner, nextId));
+  // Remember where the old farm lives in case its storage comes back.
+  const previous = localStorage.getItem(owner);
+  if (previous) localStorage.setItem(owner + ".previousId", previous);
+  localStorage.setItem(owner, nextId);
+}
+export function startOver(key, preview) {
+  const { game, clock } = preview
+    ? importLegacy(key, true)
+    : { game: fresh(), clock: gameNow() };
+  return replaceFarm(key, partsOf(game, [], clock));
+}
+
+function setAside(owner, journal) {
+  const text = localStorage.getItem(journal);
+  if (text === null) return;
+  // Free the original first. Both copies may not fit in the storage quota.
+  localStorage.removeItem(journal);
+  try {
+    localStorage.setItem(owner + ".rejected", text);
+  } catch {
+    /* The committed farm matters more than this diagnostic copy. */
+  }
+}
+// A journal that no longer follows the committed farm can never be applied.
+// Set it aside so it does not block that farm from opening.
+async function replayJournal(request, id, owner, journal, current) {
+  const pending = localStorage.getItem(journal);
+  if (!pending) return current;
+  let packets;
+  try {
+    packets = JSON.parse(pending);
+    if (!Array.isArray(packets)) throw Error("Unreadable journal");
+  } catch {
+    setAside(owner, journal);
+    return current && { ...current, dropped: true };
+  }
+  // The farm these changes belong to is gone. Report that instead.
+  if (!current && packets[0]?.base) return current;
+  const done = packets.findIndex((p) => p.token === current?.token);
+  try {
+    for (const p of packets.slice(done + 1)) await request(id, p);
+  } catch (error) {
+    if (!error.rejected) throw error;
+    setAside(owner, journal);
+    const committed = await request(id);
+    return committed && { ...committed, dropped: true };
+  }
+  const latest = await request(id);
+  localStorage.removeItem(journal);
+  return latest;
+}
+
 export async function openFarm(key, preview) {
-  const owner = key + (browserMode ? ".browser" : ".sqlite");
+  const owner = ownerKey(key);
   const id = localStorage.getItem(owner) ?? crypto.randomUUID();
-  const journal = owner + (browserMode ? "." + id : "") + ".pending";
+  const journal = journalKey(owner, id);
   const request = browserMode ? await browserStore(id) : localRequest;
   localStorage.setItem(owner, id);
-  let current = await request(id);
   // On a fast close the POST may or may not have reached SQLite. Tokens make
   // resending the pending change set safe, including a close during autosave.
-  const pending = localStorage.getItem(journal);
-  if (pending) {
-    const packets = JSON.parse(pending);
-    const done = packets.findIndex((p) => p.token === current?.token);
-    for (const p of packets.slice(done + 1)) await request(id, p);
-    current = await request(id);
-    localStorage.removeItem(journal);
-  }
+  const current = await replayJournal(
+    request,
+    id,
+    owner,
+    journal,
+    await request(id),
+  );
   if (!current && localStorage.getItem(owner + ".ready"))
-    throw Error(
+    throw lost(
       browserMode
         ? "Browser save missing. Check site storage."
         : "Database missing. Check the server data folder.",
@@ -91,7 +169,7 @@ export async function openFarm(key, preview) {
       }
     }
     if (!restored)
-      throw Error(
+      throw lost(
         "No valid database checkpoint found. Saves have not been changed.",
       );
   } else restored = importLegacy(key, preview);
@@ -102,18 +180,27 @@ export async function openFarm(key, preview) {
     sending = null;
   function stage() {
     const next = partsOf(game, herd, gameNow());
-    // While a write is unconfirmed, replace only the waiting batch. The
-    // original batch stays immutable so retries can reuse its token.
-    if (buffer.length === 2) buffer.pop();
     const first = buffer[0];
     const changes = changesSince(first?.snapshot ?? baseline, next);
     if (!changes.length) return;
+    // Read it back exactly as the next session will. Writing a farm that
+    // cannot be reopened would push the good checkpoints out one by one.
+    try {
+      unpack(next);
+    } catch {
+      throw Object.assign(Error("This farm state could not be saved safely."), {
+        code: "invalid-farm",
+      });
+    }
     const packet = {
       base: first?.token ?? head,
       token: crypto.randomUUID(),
       changes,
     };
     Object.defineProperty(packet, "snapshot", { value: next });
+    // While a write is unconfirmed, replace only the waiting batch. The
+    // original batch stays immutable so retries can reuse its token.
+    if (buffer.length === 2) buffer.pop();
     buffer.push(packet);
   }
   function persist() {
@@ -132,8 +219,18 @@ export async function openFarm(key, preview) {
     if (!localStorage.getItem(owner + ".ready"))
       localStorage.setItem(owner + ".ready", "1");
   }
-  function flush(closing = false) {
-    stage();
+  async function flush(closing = false) {
+    let invalid;
+    try {
+      stage();
+    } catch (error) {
+      invalid = error;
+    }
+    // Earlier valid changes still need to reach storage.
+    await send(closing);
+    if (invalid) throw invalid;
+  }
+  function send(closing) {
     if (closing)
       try {
         persist();
@@ -160,18 +257,10 @@ export async function openFarm(key, preview) {
     ...restored,
     async replaceFarm(parts) {
       if (!browserMode || preview) throw Error("Import unavailable");
-      // Switch profiles only after the imported snapshot has committed. A
-      // pagehide save from this session stays with the outgoing profile.
-      const nextId = crypto.randomUUID();
-      const next = await browserStore(nextId);
-      await next(nextId, {
-        base: null,
-        token: crypto.randomUUID(),
-        changes: Object.entries(parts),
-      });
-      localStorage.setItem(owner, nextId);
+      await replaceFarm(key, parts);
     },
     source,
+    dropped: !!current?.dropped,
     flush,
     initial: !current || source !== "current",
   };

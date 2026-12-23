@@ -18,10 +18,10 @@ try {
   initial.coins = 5000;
   initial.materials = [80, 80];
   await p.addInitScript((s) => {
-    if (!location.search)
+    if (location.search === "?instantBarn")
       localStorage.setItem("new-rise.homestead.6", JSON.stringify(s));
   }, initial);
-  await p.goto(url);
+  await p.goto(url + "?instantBarn");
   await p.click("#home");
   const click = (id) =>
     p

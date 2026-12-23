@@ -1,3 +1,6 @@
+import { fileBackup } from "./filebackup.js";
+import { findLot } from "./placement.js";
+import { crossedTiles } from "./stroke.js";
 import { refreshOrders } from "./orders.js";
 import { roadEntrance } from "./navigation.js";
 import { advanceBackground, backgroundTimer } from "./background.js";
@@ -14,10 +17,12 @@ import { cacheBytes } from "./sprites.js";
 import { workBox, boxLabel, submitBox } from "./workbox.js";
 import { farmManager } from "./manager.js";
 import { createZone } from "./routines.js";
-import { browserMode } from "./browserstore.js";
+import { browserMode, protectStorage } from "./browserstore.js";
 import { farmTransfer } from "./transfer.js";
 import { openFarm, SAVE_INTERVAL } from "./storage.js";
 import { claimFarm, startupMarker } from "./startup.js";
+import { showRecovery, showStopped } from "./recovery.js";
+import { frameGuard } from "./frameguard.js";
 import {
   startProject,
   stepWorkers,
@@ -58,6 +63,7 @@ import {
   constrain,
   project,
   tileAt,
+  screenBox,
 } from "./world.js";
 import {
   center,
@@ -103,7 +109,8 @@ const key = buildingDemo
         ? "new-rise.preview.6"
         : "new-rise.homestead.6";
 $("recovery").addEventListener("cancel", (event) => event.preventDefault());
-if ((await claimFarm(key)) === false) await new Promise(() => {});
+const onTransfer = await claimFarm(key);
+if (onTransfer === false) await new Promise(() => {});
 const boot = startupMarker(key);
 boot.start();
 const g = canvas.getContext("2d", {
@@ -117,18 +124,10 @@ try {
   freezeClock(storage.clock);
   if (storage.initial) await storage.flush();
 } catch (error) {
-  const panel = $("recovery");
-  $("recoveryTitle").textContent = "Could not open your farm";
-  panel.querySelector("p").textContent =
-    error.message +
-    (browserMode
-      ? " Check site storage permissions, then retry."
-      : " Check the New Rise server, then retry.");
-  $("retryRecovery").textContent = "Retry";
-  $("retryRecovery").onclick = () => location.reload();
-  panel.showModal();
+  showRecovery(error, key, tour);
   await new Promise(() => {});
 }
+if (browserMode && !tour) protectStorage();
 const { game } = storage;
 initVillage(game, gameNow());
 watchMoney(game);
@@ -155,9 +154,23 @@ let target,
   drag,
   pointer,
   last = 0;
-function effect(i, text = "", dust = false) {
-  state.effects.push({ ...center(i), text, dust, start: gameNow() });
+function effect(i, text = "", dust = false, kind) {
+  state.effects.push({ ...center(i), text, dust, kind, start: gameNow() });
 }
+// Confetti over the barn for barn levels, prizes and finished album pages.
+state.celebrate = (message) => {
+  if (state.background) return;
+  sound.play("level");
+  state.effects.push({
+    x: barn.x,
+    y: barn.y - 40,
+    text: "",
+    kind: "party",
+    start: gameNow(),
+  });
+  if (message) ui.say(message);
+};
+let celebratedLevel = game.level;
 let gold = game.coins;
 function commit() {
   if (!state.background && game.coins > gold) {
@@ -169,12 +182,14 @@ function commit() {
   // Mutations stay in memory until a checkpoint.
 }
 export async function saveFarm(manual = false, closing = false) {
+  if (closed && !closing) return false;
   const button = $("saveFarm");
   if (manual) button.disabled = true;
   try {
     for (const a of state.herd)
       if (a.cell >= 0) game.animals[a.id].lastCell = a.cell;
     await storage.flush(closing);
+    if (!closing && !closed) void state.backup?.write(manual);
     if (state.saveError) {
       state.saveError = false;
       ui.refresh();
@@ -188,9 +203,11 @@ export async function saveFarm(manual = false, closing = false) {
     button.title = "Save failed · Click to retry";
     ui.refresh();
     ui.say(
-      browserMode
-        ? "Save failed. Check site storage or export your farm."
-        : "Save failed. Check the local server and retry.",
+      error.code === "invalid-farm"
+        ? "This farm state can't be saved. Your last good save is safe. Reload to return to it."
+        : browserMode
+          ? "Save failed. Check site storage or export your farm."
+          : "Save failed. Check the local server and retry.",
     );
     return false;
   } finally {
@@ -232,6 +249,7 @@ window.addEventListener(
   { once: true },
 );
 const ui = hud(state, commit);
+if (!tour) state.backup = fileBackup(storage, (msg) => ui.say(msg));
 const manager = farmManager(state, ui, commit);
 state.notice = (message) => {
   if (!state.background && !modal.open) ui.say(message);
@@ -239,6 +257,8 @@ state.notice = (message) => {
 $("saveFarm").onclick = () => saveFarm(true);
 if (storage.source === "previous" || storage.source === "backup")
   ui.say("Recovered the farm from the " + storage.source + " checkpoint.");
+else if (storage.dropped)
+  ui.say("The last few seconds of play could not be recovered.");
 function focus() {
   const { w, h } = state;
   target = {
@@ -509,6 +529,31 @@ function details(i) {
     (left ? left + "s left" : "Ready to harvest")
   );
 }
+$("findLot").onclick = () => {
+  const spot = findLot(
+    game,
+    pick(state.w / 2, state.h / 2),
+    state.design,
+    state.rotated,
+    state.withYard,
+  );
+  if (!spot)
+    return ui.say(
+      state.withYard
+        ? "No open 5×5 yard · Clear obstacles or build just the home"
+        : "No suitable lot · Clear land or expand your barn",
+    );
+  state.locate(spot.i);
+  state.suggested = spot.i;
+  ui.say(
+    (spot.clear ? "Open site" : "Clear obstacles first") +
+      " · " +
+      (1 + (spot.i % 100)) +
+      ", " +
+      (1 + Math.floor(spot.i / 100)) +
+      " · Click the marked tile",
+  );
+};
 function planning() {
   return (
     state.tool === "construct" && (state.design === FENCE || state.withYard)
@@ -626,12 +671,22 @@ function act(i) {
     );
   }
   let sitePlan;
+  if (state.tool === "construct") delete state.suggested;
   if (state.tool === "construct" && !planning()) {
     const id = state.design,
       rotated = state.rotated;
     sitePlan = buildingPlan(game, i, id, rotated);
-    if (sitePlan.error)
-      return ui.say(sitePlan.error + " in the way · Choose clear land");
+    if (sitePlan.error) {
+      const blocked = sitePlan.cells.find((c) => c.reason && !c.removable);
+      return ui.say(
+        sitePlan.error +
+          " at " +
+          (1 + (blocked.i % 100)) +
+          ", " +
+          (1 + Math.floor(blocked.i / 100)) +
+          " · Try Find space",
+      );
+    }
     if (sitePlan.sites.length) {
       if (state.assignTo !== undefined)
         return ui.say("Choose open grass for the whole cottage");
@@ -682,7 +737,8 @@ function act(i) {
       const w = game.valley.workers[state.assignTo];
       if (w && !w.leaving) w.pendingHome = i;
     }
-    if (state.design >= 2 || !canBuild(game, state.design)) ui.tool("");
+    if (!paths.includes(state.design) || !canBuild(game, state.design))
+      ui.tool("");
     else ui.refresh();
     if (shelter(state.design)) {
       state.selected = i;
@@ -699,7 +755,8 @@ function act(i) {
     const error = tend(game, i, "water");
     if (error) return ui.say(error);
     commit();
-    effect(i, "Watered");
+    sound.play("water");
+    effect(i, "Watered", false, "water");
     return;
   }
   if (
@@ -711,7 +768,7 @@ function act(i) {
     commit();
     ui.refresh();
     sound.play("harvest");
-    effect(i, "+ Fruit");
+    effect(i, "+ Fruit", false, "harvest");
     return ui.say("Fruit stored in barn");
   }
   if (game.plots[i]?.building !== undefined) {
@@ -728,7 +785,7 @@ function act(i) {
         : tend(game, i, state.tool, state.seed);
   if (err) return ui.say(err);
   if (state.tool === "harvest") {
-    effect(i, "+" + crops[p.id].name);
+    effect(i, "+" + crops[p.id].name, false, "harvest");
     fly("crop", 1);
     sound.play("harvest");
     ui.say(crops[p.id].name + " stored in barn");
@@ -763,7 +820,21 @@ function workerBox(end) {
     end,
     state.herd,
     gameNow(),
+    drag.work.screen,
   );
+}
+function resizeOrigin(i) {
+  if (state.tool !== "resizeZone") return i;
+  const z = game.valley.zones?.find((z) => z.id === state.zoneId);
+  if (!z) return i;
+  const x = i % 100,
+    y = Math.floor(i / 100);
+  if (
+    [z.a % 100, z.b % 100].includes(x) &&
+    [Math.floor(z.a / 100), Math.floor(z.b / 100)].includes(y)
+  )
+    return z.a + z.b - i;
+  return i;
 }
 canvas.onpointerdown = (e) => {
   if (e.button === 1 && !drag) {
@@ -805,17 +876,38 @@ canvas.onpointerdown = (e) => {
     state.management.lineTool &&
     state.management.lineTool !== "inspect" &&
     !e.shiftKey;
-  if (line || marking || stroke || movingMail || fenceStart !== null)
+  const road =
+    !e.shiftKey && state.tool === "construct" && paths.includes(state.design);
+  if (line || road || marking || stroke || movingMail || fenceStart !== null)
     target = { ...state.camera };
   drag = {
     id: e.pointerId,
+    road: road
+      ? {
+          previous: pointOnGrid(x, y),
+          tiles: (state.roadTiles = new Set()),
+          id: state.design,
+        }
+      : null,
     line: line ? pick(x, y) : null,
     x,
     y,
     cam: { ...state.camera },
     moved: false,
     stroke,
-    work: marking ? { start: pick(x, y), harvestArea, customBox } : null,
+    work: marking
+      ? {
+          start: resizeOrigin(pick(x, y)),
+          harvestArea,
+          customBox,
+          screenMode:
+            !e.ctrlKey &&
+            !e.metaKey &&
+            (state.tool === "work" ||
+              harvestArea ||
+              (customBox && state.tool !== "resizeZone")),
+        }
+      : null,
     movingMail,
     fenceStart,
     panOnly: e.shiftKey,
@@ -832,7 +924,19 @@ function moveDrag(e) {
     dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) <= 5) return;
   drag.moved = true;
+  if (drag.road) {
+    const point = pointOnGrid(e.clientX, e.clientY);
+    for (const i of crossedTiles(drag.road.previous, point))
+      drag.road.tiles.add(i);
+    drag.road.previous = point;
+    return;
+  }
   if (drag.work) {
+    if (drag.work.screenMode) {
+      const from = project(state.camera, state.w, state.h, drag.x, drag.y),
+        to = project(state.camera, state.w, state.h, e.clientX, e.clientY);
+      drag.work.screen = screenBox(from, to);
+    }
     if (
       ["zone", "priority", "protect", "regrow", "demolish"].includes(
         state.tool,
@@ -843,6 +947,7 @@ function moveDrag(e) {
       state.zoneDrag = {
         a: drag.work.start,
         b: pick(e.clientX, e.clientY),
+        points: drag.work.screen?.points,
         demolish: state.tool === "demolish",
         kind:
           state.tool === "regrow" || state.tool === "demolish"
@@ -857,7 +962,7 @@ function moveDrag(e) {
       return;
     }
     const end = pick(e.clientX, e.clientY);
-    if (state.selection?.b !== end) {
+    if (drag.work.screenMode || state.selection?.b !== end) {
       state.selection = workerBox(end);
       state.boxText =
         end < 0 || drag.work.start < 0
@@ -896,6 +1001,7 @@ function moveDrag(e) {
           i,
           stroke.tool === "harvest" ? "+1" : "",
           stroke.tool === "plow",
+          stroke.tool,
         );
       $("status").hidden = true;
       ui.refresh();
@@ -920,6 +1026,7 @@ canvas.onpointermove = (e) => {
 function finishDrag() {
   if (state.management) delete state.management.preview;
   state.zoneDrag = null;
+  delete state.roadTiles;
   if (state.selection) {
     state.selection = null;
     state.boxText = null;
@@ -971,12 +1078,38 @@ canvas.onpointerup = (e) => {
     return;
   }
   moveDrag(e);
+  if (drag.road && drag.moved) {
+    const { tiles, id } = drag.road;
+    finishDrag();
+    let count = 0;
+    tracked(state, tiles, () => {
+      for (const i of tiles) {
+        if (!canBuild(game, id)) break;
+        if (!startProject(game, { i, id })) count++;
+      }
+    });
+    if (count) {
+      commit();
+      ui.refresh();
+    }
+    return ui.say(
+      count +
+        " path tiles built · " +
+        (tiles.size - count) +
+        " skipped (occupied or short of materials)",
+    );
+  }
   if (drag.work) {
     if (drag.work.customBox) {
+      if (state.tool === "resizeZone" && !drag.moved) {
+        finishDrag();
+        return ui.say("Drag a corner to resize the zone");
+      }
       const a = drag.work.start,
         b = pick(e.clientX, e.clientY);
+      const screen = drag.work.screen;
       finishDrag();
-      return ui.boxAction(a, b);
+      return ui.boxAction(a, b, screen);
     }
     if (state.tool === "priority") {
       const a = drag.work.start,
@@ -1023,6 +1156,7 @@ canvas.onpointerup = (e) => {
         drag.work.start,
         pick(e.clientX, e.clientY),
         gameNow(),
+        drag.work.screen,
       );
       finishDrag();
       if (!count) return ui.say("No ripe crops or fruit inside this box");
@@ -1135,7 +1269,7 @@ function backgroundStep() {
   const now = gameNow();
   // Some windows stop sending frames before reporting a hidden document.
   // Use the last simulated time so a late frame and a pulse cannot double work.
-  if (state.background || performance.now() - last >= 450) {
+  if (state.background || now - backgroundAt >= 125) {
     const hidden = state.background;
     state.background = true;
     try {
@@ -1161,14 +1295,15 @@ function switchMode() {
     stopBackground = undefined;
     if (idle) {
       saveAt = gameNow() + SAVE_INTERVAL;
-      backgroundAt = gameNow();
+      backgroundAt ??= gameNow();
       stopBackground = backgroundTimer(backgroundStep);
     } else autosave = setInterval(() => saveFarm(), SAVE_INTERVAL);
   }
   if (state.background === document.hidden) return;
   cancelAnimationFrame(frame);
   const returning = state.background;
-  if (returning) advanceBackground(backgroundAt, gameNow(), simulate);
+  if (returning)
+    backgroundAt = advanceBackground(backgroundAt, gameNow(), simulate);
   state.background = document.hidden;
   if (state.background) {
     finishDrag();
@@ -1197,8 +1332,25 @@ function closeFarm() {
   finishDrag();
   keys.clear();
   boot.ready();
-  saveFarm(false, true);
+  return saveFarm(false, true);
 }
+onTransfer?.(async () => {
+  if (closed) return false;
+  const main = document.querySelector("main");
+  main.inert = true;
+  if (await closeFarm()) {
+    for (const dialog of document.querySelectorAll("dialog[open]"))
+      dialog.close();
+    return true;
+  }
+  main.inert = false;
+  closed = false;
+  resumeClock();
+  state.background = undefined;
+  inactive = undefined;
+  switchMode();
+  return false;
+});
 window.addEventListener("pagehide", closeFarm);
 document.addEventListener("visibilitychange", switchMode);
 window.addEventListener("blur", switchMode);
@@ -1245,6 +1397,20 @@ window.addEventListener("keydown", (e) => {
   ) {
     e.preventDefault();
     $("utilities").click();
+    return;
+  }
+  if (
+    modal.open &&
+    modal.dataset.view === "zones" &&
+    (e.ctrlKey || e.metaKey) &&
+    key === "z" &&
+    !e.target.matches("input,select,textarea")
+  ) {
+    const undo = modal.querySelector('[data-do="revertZone"]');
+    if (undo) {
+      e.preventDefault();
+      undo.click();
+    }
     return;
   }
   if (state.management && key === "escape" && !drag) {
@@ -1492,6 +1658,9 @@ function updateWorld(now, dt) {
               job.i,
               job.action === "Plow" ? "Plowed" : job.action,
               job.action === "Plow",
+              { Harvest: "harvest", Pick: "harvest", Water: "water" }[
+                job.action
+              ],
             );
           },
       true,
@@ -1504,8 +1673,13 @@ function updateWorld(now, dt) {
     commit();
   }
   if (state.background) return;
+  if (game.level !== celebratedLevel) {
+    if (game.level > celebratedLevel) state.celebrate();
+    celebratedLevel = game.level;
+  }
   if (changed) {
-    for (const e of events.slice(0, 6)) effect(e.i, e.msg);
+    for (const e of events.slice(0, 6))
+      effect(e.i, e.msg, false, / gold$/.test(e.msg) ? "coin" : undefined);
     if (events.length) {
       sound.play("done");
       if (!modal.open)
@@ -1543,8 +1717,17 @@ for (const event of [
 document.addEventListener("visibilitychange", markActive);
 let lastMiniMap = -Infinity;
 let warmFrames = 0;
+const guardFrame = frameGuard({
+  // Reaches the console and any error monitoring without ending the loop.
+  onError: (error) => reportError(error),
+  onStop: showStopped,
+});
 function loop(time) {
   if (closed || state.background) return;
+  if (guardFrame(() => drawFrame(time)) === "retry")
+    frame = requestAnimationFrame(loop);
+}
+function drawFrame(time) {
   const now = gameNow();
   // Keep simulating while idle. Never train auto quality on intentionally
   // throttled frames, or returning to the farm can leave it stuck in low detail.
@@ -1552,7 +1735,7 @@ function loop(time) {
   const fps = resting ? 15 : activeFrameLimit(game.valley, graphics);
   if (!frameDue(time, fps)) {
     frame = requestAnimationFrame(loop);
-    return;
+    return false;
   }
   const start = performance.now();
   const elapsed = time - last;
@@ -1572,7 +1755,18 @@ function loop(time) {
     ui.tickAnimals(now, true);
     nextDesk = 0;
   }
-  simulate(now, dt);
+  // A visible but occluded window can receive just a few frames a second.
+  // Drain elapsed time once, whether the timer or a frame gets there first.
+  if (backgroundAt !== undefined && now - backgroundAt > 125) {
+    state.background = true;
+    try {
+      backgroundAt = advanceBackground(backgroundAt, now, simulate);
+    } finally {
+      state.background = false;
+    }
+    needsRefresh = true;
+  } else if (backgroundAt === undefined || now > backgroundAt)
+    simulate(now, Math.min(dt, (now - (backgroundAt ?? now - 100)) / 1000));
   if (state.management) manager.tick(now);
   backgroundAt = now;
   ui.tickAnimals(now);
@@ -1671,7 +1865,7 @@ function loop(time) {
     tip.style.transform = utility && !below ? "translateY(-100%)" : "";
   }
   canvas.style.cursor =
-    drag?.moved && !drag.stroke && !drag.work
+    drag?.moved && !drag.stroke && !drag.work && !drag.road
       ? "grabbing"
       : state.tool === "carry"
         ? "grabbing"
@@ -1689,7 +1883,9 @@ function loop(time) {
   badge.style.top = h / 2 + (barn.y - c.y - 220) * c.z + "px";
   state.warming = warmFrames < 18;
   state.zoomTarget = target.z;
-  state.managingZones = modal.open && modal.dataset.view === "zones";
+  state.managingZones =
+    state.tool === "resizeZone" ||
+    (modal.open && modal.dataset.view === "zones");
   const preview = modal.open && state.review?.camera;
   paint(
     g,
@@ -1741,6 +1937,7 @@ function loop(time) {
     if (label) label.textContent = graphics.describe();
   }
   frame = requestAnimationFrame(loop);
+  return true;
 }
 resumeClock();
 switchMode();

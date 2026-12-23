@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { INDUSTRIAL } from "./sites.js";
 import { pipeLimit } from "./lines.js";
 export const retrofits = [
@@ -33,7 +34,7 @@ export function retrofit(s, k) {
   if (s.level < item.level) return "Requires Barn " + item.level;
   if (s.coins < item.cost)
     return "Need " + (item.cost - s.coins) + " more gold";
-  s.coins -= item.cost;
+  pay(s, -item.cost, "Utility upgrades");
   s.valley.utilityTech = (s.valley.utilityTech || 0) | (1 << k);
   s.valley.dirty = true;
   return "";

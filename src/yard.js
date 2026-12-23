@@ -1,3 +1,4 @@
+import { obstacle } from "./expansion.js";
 import { foundation } from "./footprints.js";
 import { gameNow } from "./clock.js";
 import { paths } from "./catalog.js";
@@ -70,15 +71,29 @@ export function yardPlan(
   for (let u = x; u <= X; u++)
     for (let v = y; v <= Y; v++) {
       const i = index(u, v);
-      if (!inside(u, v) || !owned(s, i)) return fail("Stay inside your farm");
+      if (!inside(u, v) || !owned(s, i))
+        return fail(
+          "Outside your land · Keep the whole yard and its fence inside the boundary",
+        );
       const edge = u === x || u === X || v === y || v === Y;
       if (!edge && plan.home === undefined) continue;
       if (!edge) floor.push(i);
       if (edge && s.plots[i]?.building === FENCE) continue;
       if (resource(s, i, now) >= 0 && !reserved(i)) {
         if (edge || homeTiles.has(i)) blocked.push(i);
-      } else if (!canPlace(s, i, now) || i === s.mailbox || reserved(i))
-        error = "Choose open space away from plots and buildings";
+      } else if (!canPlace(s, i, now) || i === s.mailbox || reserved(i)) {
+        plan.blocked ??= [];
+        plan.blocked.push(i);
+        error ||=
+          (obstacle(s, i, 0, now) || "Occupied") +
+          " at " +
+          (u + 1) +
+          ", " +
+          (v + 1) +
+          (shelter(id)
+            ? " · Need a 5×5 yard. Try Find space."
+            : " · Clear this tile first.");
+      }
       if (!edge && i !== plan.home) continue;
 
       const turn =

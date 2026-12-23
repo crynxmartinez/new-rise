@@ -53,7 +53,7 @@ Run `npm run test:online` with Opera GX installed on Windows to check a fresh fa
 Use Node.js 24 and run `npm start` in this folder. Open [New Rise](http://127.0.0.1:5230/) in Opera GX. Keep the server running while playing.
 
 - Use WASD or drag the land to pan. Use Shift-drag to pan with a farming tool selected. Scroll to zoom toward the pointer. Click the minimap to jump, **100 × 100 World** to see the boundary, or the crosshair to return to the barn.
-- During testing, **Barn → Upgrade** is instant on Vercel and locally. A paid upgrade already in progress finishes automatically when you load the farm. Gold, timber and stone costs still apply once per upgrade. Use `?timedBarn` locally to test the original countdown. The fence starts at 20 × 20 and grows by 10 tiles per side with each upgrade, reaching 100 × 100 at level 9. The first load copies a previous 50 × 50 farm into the center and preserves its original save. A 3 × 3 footprint is reserved for the barn.
+- **Barn → Upgrade** takes 1 to 8 hours of open farm time, depending on the level. For local testing only, add `?instantBarn` to finish upgrades immediately. Hosted farms always use the timer. Gold, timber and stone costs apply once per upgrade. The fence starts at 20 × 20 and grows by 10 tiles per side with each upgrade, reaching 100 × 100 at level 9. The first load copies a previous 50 × 50 farm into the center and preserves its original save. A 3 × 3 footprint is reserved for the barn.
 - **Plow → Restore grass** lets you click or drag to remove empty tilled soil for free. Planted crops are skipped. Automatic routines leave the grass alone until you plow there again. Plowing a new spot costs the usual 1 gold. The same tool is in **Build → Land care**.
 - Choose **Plow** and click or drag across grass. Each new plowed tile costs 1 gold. **Plant → All seeds** lists all 23 varieties, including empty packets. Buy one seed directly or choose **Qty…** to enter an amount, use the + and − buttons, or buy the maximum you can afford. The total and remaining gold appear before you buy. Pick a seed and click or drag across plowed plots. The tool skips occupied land and stops when the selected seeds run out. Each group of four plants represents one crop.
 - After planting, drag **Water** across the soil. The blue drop means the crop is waiting. Each new planting or repeat picking needs one watering. Rain, wells, greenhouses and connected sprinklers do this automatically. Crops take 30–55 seconds longer per cycle. Plants already growing in an older save finish on their original schedule.
@@ -137,6 +137,19 @@ Open the clock at the top for the farm journal. Turn on **Clear View** to keep d
 - Guests visit every 4–6 active minutes. They spend three minutes at the farm. **Mailbox → Favors** lets you complete up to three tracked requests, call a guest back for pickup, or release goods reserved for that favor. Accepted requests last 30 active minutes. Automatic recipes and stall sales leave protected amounts in the barn.
 - In **Build → Garden**, try a flower arch, picnic table, garden statue, box hedge or farm sign. Click an ornament, bench, lamp, flower garden or fountain to move it or store it. Use **Place** to bring it back. The original tile must be free to undo storage. Press Escape to cancel a move.
 - Idle staff take walks and visit nearby places after 15–30 seconds. Orders take precedence. A worker in mid-stride finishes the current step before turning.
+
+## Festivals and collection
+
+Each three-day season ends with a festival: Blossom Fair, Summer Farm Show, Harvest Market and Lantern Night. Open **Quests → Festival** to see the entries, the goods each one needs and its prize.
+
+- The festival is announced on the first day. Entries open on the second day, and prizes are handed out on the third.
+- Enter one display each season. The first entry in every festival suits a level 1 farm. The largest prizes need bakery, dairy, loom or preserve goods.
+- An earned prize waits until you collect it, even in a later season. Festivals repeat every year, so nothing is missed for good.
+- **Quests → Collection** is the farm album for animals, coats, crops, artisan goods, farmhands, barn stages and festivals. It records what your farm has now and what it gains later. Each full page pays one gold reward.
+
+New farms start with fewer buttons. **Utilities**, **Manage**, **Visitors** and **Dismantle** appear at barn level 2 and **Workers** at level 4, or sooner if the farm already needs them. New buttons glow for a few seconds.
+
+Farmhand names and walking routes appear when you point at a worker, follow one, or open the worker layer. Blocked workers always show theirs. Power and water badges are small until you point at the building.
 
 ## Farmhands and routines
 

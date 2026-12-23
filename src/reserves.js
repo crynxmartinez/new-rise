@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { BANK, LOG_YARD, STONE_YARD, GOLD_MINE, STONE_MINE } from "./sites.js";
 
 export const stores = [LOG_YARD, STONE_YARD, BANK];
@@ -36,9 +37,9 @@ export const room = (s, k) => Math.max(0, limits(s)[k] - balance(s, k));
 
 // Completed jobs, refunds and one-off rewards must survive a full barn.
 // Purchases and repeatable production check available room before proceeding.
-export function credit(s, k, n) {
+export function credit(s, k, n, reason = "Rewards and refunds") {
   const taken = Math.min(n, room(s, k));
-  if (k === 2) s.coins += taken;
+  if (k === 2) pay(s, taken, reason);
   else s.materials[k] += taken;
   if (n > taken) (s.pendingResources ??= [0, 0, 0])[k] += n - taken;
   return taken;

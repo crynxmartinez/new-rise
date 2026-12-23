@@ -27,8 +27,8 @@
       <div id="resources" class="plate">
         <button id="bank" title="Open market">
           <canvas data-icon="coin"></canvas><b id="coins"></b></button
-        ><button id="storage" title="Barn storage">
-          <canvas data-icon="harvest"></canvas><b id="stock"></b>
+        ><button id="storage" title="Goods in barn · Produce, animal goods and workshop products">
+          <canvas data-icon="harvest"></canvas><b id="stock"></b><small>goods</small>
         </button>
       </div>
       <button id="barn" class="plate" aria-label="Open barn">
@@ -160,6 +160,7 @@
         </div>
         <div id="toolPanel">
           <div id="soilTools" hidden>
+            <button id="findLot" class="plate" hidden>Find space</button>
             <button id="fieldBox" class="plate">Select box</button>
             <button id="unplow" class="plate">Restore grass</button>
           </div>
@@ -234,6 +235,8 @@
       <h2 id="recoveryTitle">Open farm</h2>
       <p role="status"></p>
       <button class="action" id="retryRecovery">Retry</button>
+      <button class="action" id="importRecovery" hidden>Import a save</button>
+      <button class="action" id="freshRecovery" hidden>Start a new farm</button>
     </dialog>
     <script type="module" src="./src/main.js"></script>
   </body>

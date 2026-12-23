@@ -1,8 +1,12 @@
 import { power } from "./grid.js";
+import { drawMeadow, drawWear, showsGrid } from "./groundart.js";
+import { treeStyle, treeStyles, treeHeights } from "./treeart.js";
 import { drawInputs, missingInputs } from "./utilityicons.js";
 import { buildingPlan, fitsMove } from "./expansion.js";
-import { onMap, foundation } from "./footprints.js";
-import { buildingOrigin } from "./architecture.js";
+import { onMap, foundation, boundsOf } from "./footprints.js";
+import { buildingOrigin, dimensions } from "./architecture.js";
+import { yardInset } from "./workshopart.js";
+import { STONE_YARD, LOG_YARD, GOLD_MINE, STONE_MINE, SOLAR, SQUARE } from "./sites.js";
 import { treeFor } from "./orchard.js";
 import { fruitTree } from "./cropart.js";
 import { overviewLayers, groundLayer, worldSurface } from "./layers.js";
@@ -35,6 +39,8 @@ import {
   personAt,
   campsite,
 } from "./ambience.js";
+import { festivalDecor } from "./festivalart.js";
+import { festivalDay } from "./festival.js";
 import { facility, scaffold } from "./villageart.js";
 import { radius } from "./land.js";
 import { waterAt, wildSite, bridgeAt } from "./seasons.js";
@@ -45,7 +51,7 @@ import { drawAnimal, animalArt } from "./animalart.js";
 import { drawCart } from "./caravan.js";
 import { random, resource, obstacles } from "./land.js";
 import { canPlace, mapRevision, sceneryRevision, plotEdits } from "./farm.js";
-import { ground, tiles, width, height } from "./world.js";
+import { ground, offset, tiles, width, height } from "./world.js";
 import { mailbox, structure, polygon, ornament, oval } from "./models.js";
 import { center, barn, estate, owned, reserved } from "./farm.js";
 function plot(x, y, size) {
@@ -165,12 +171,12 @@ function zoneOverlays(g, state, labels = false) {
         : state.tool === "priority" && state.management
           ? state.management.view.palette[state.management.rank]
           : zones[z.kind][1];
-    const corner = ground(left, top);
+    const corner = z.points?.[0] ?? ground(left, top);
     if (!labels) {
       polygon(
         g,
         color + "24",
-        [
+        z.points ?? [
           corner,
           ground(right + 1, top),
           ground(right + 1, bottom + 1),
@@ -181,6 +187,14 @@ function zoneOverlays(g, state, labels = false) {
       );
       continue;
     }
+    if (state.tool === "resizeZone") {
+      for (const x of [left, right])
+        for (const y of [top, bottom]) {
+          const c = ground(x + 0.5, y + 0.5);
+          oval(g, c.x, c.y, 7 / state.camera.z, 7 / state.camera.z, "#ffe998");
+        }
+    }
+    if (z.points) continue;
     const text = z.id
       ? label(z)
       : right - left + 1 + " × " + (bottom - top + 1);
@@ -238,6 +252,17 @@ function drawOrders(g, state, visible) {
       }
   }
 }
+// Names and routes answer a question, so show them for the person being
+// pointed at or followed, for anyone who is stuck, or in the workers layer.
+function explains(state, a, k, job) {
+  if (state.management?.layer === "workers" || state.tool === "work")
+    return true;
+  if (job?.blocked || String(state.follow) === k) return true;
+  const spot = cells[state.hover];
+  return (
+    !!spot && Math.abs(spot.x - a.x) < 40 && Math.abs(spot.y - a.y + 14) < 46
+  );
+}
 function workerMarkers(g, state, now) {
   // At map scale a dash is less than a pixel. Draw all routes in one pass.
   const routes = state.camera.z < 0.25 ? new Path2D() : null;
@@ -245,7 +270,7 @@ function workerMarkers(g, state, now) {
   const box = state.selection;
   if (box && box.a >= 0 && box.b >= 0) {
     const { left, top, right, bottom } = bounds(box.a, box.b);
-    const points = [
+    const points = box.points ?? [
       ground(left, top),
       ground(right + 1, top),
       ground(right + 1, bottom + 1),
@@ -274,7 +299,11 @@ function workerMarkers(g, state, now) {
       }
       continue;
     }
-    if (a.walking && a.path?.length) {
+    const clearing =
+      job?.done > now && (job.action === "Mine" || job.action === "Chop");
+    const detail = explains(state, a, k, job);
+    if (!detail && !clearing) continue;
+    if (detail && a.walking && a.path?.length) {
       const line = routes || g;
       if (!routes) g.beginPath();
       let connected = workerInView(a, state);
@@ -297,11 +326,9 @@ function workerMarkers(g, state, now) {
         g.setLineDash([]);
       }
     }
-    if (job && !job.done && workerInView(cells[job.i], state))
+    if (detail && job && !job.done && workerInView(cells[job.i], state))
       footprint(g, { ...cells[job.i], size: 1 }, "#ffe25624", "#fff39a");
     if (state.camera.z < 0.48 || !workerInView(a, state)) continue;
-    const clearing =
-      job?.done > now && (job.action === "Mine" || job.action === "Chop");
     const caption =
       workerNames[k] +
       " · " +
@@ -344,26 +371,6 @@ function workerMarkers(g, state, now) {
   }
   g.restore();
 }
-// Two by two alternating tiles, projected with the same axes as the map.
-// This keeps a zoom transition from constructing thousands of diamond paths.
-const checks = [];
-function checkerboard(g, season) {
-  if (!checks[season]) {
-    const tile = document.createElement("canvas");
-    tile.width = tile.height = 2;
-    const ctx = tile.getContext("2d");
-    ctx.fillStyle = ["#bfd780", "#a6c76c", "#d9af64", "#cfdfdf"][season];
-    ctx.fillRect(0, 0, 1, 1);
-    ctx.fillRect(1, 1, 1, 1);
-    const pattern = g.createPattern(tile, "repeat");
-    pattern.setTransform(
-      new DOMMatrix([48, 23, -38, 29, surface[0].x, surface[0].y]),
-    );
-    checks[season] = pattern;
-  }
-  g.imageSmoothingEnabled = false;
-  polygon(g, checks[season], surface);
-}
 let grid;
 function terrain(g, state) {
   const pad = plot(-0.8, -0.8, tiles + 1.6);
@@ -383,8 +390,8 @@ function terrain(g, state) {
   );
 
   const { camera } = state;
-  if (camera.z > 0.15) checkerboard(g, state.sky.season);
-  if (camera.z < 0.12) {
+  drawMeadow(g, state.sky.season);
+  if (camera.z < 0.12 || !showsGrid(state)) {
     g.restore();
     return;
   }
@@ -547,6 +554,49 @@ function ownership(g, e) {
   footprint(g, e, null, "#ffecaa");
 }
 
+// Open yards, mines and panels have no windows to light.
+const unlit = new Set([
+  SOLAR,
+  SQUARE,
+  GOLD_MINE,
+  STONE_MINE,
+  STONE_YARD,
+  LOG_YARD,
+]);
+function litWindows(p, x, y) {
+  const { w, d } = dimensions(p);
+  const inset = yardInset(p.building, w, d);
+  const front = offset(w * 0.24 - inset / 2, d / 2 - 0.15 - inset, 0.7),
+    side = offset(w / 2 - 0.14 - inset, -inset / 2, 0.7);
+  return [
+    { x: x + front.x, y: y + front.y, r: 30 },
+    { x: x + side.x, y: y + side.y, r: 26 },
+  ];
+}
+// Bare earth in front of doors and along the paths between them.
+function trodden(g, { game, camera: c, sky }, visible) {
+  const { season } = sky;
+  const door = ground(barn.u + barn.size / 2, barn.v + barn.size + 0.35);
+  drawWear(g, door.x, door.y, 128, 66, season);
+  for (const { i, x, y } of visible) {
+    const p = game.plots[i];
+    if (p?.building === undefined) continue;
+    if (p.wings?.length) {
+      const o = buildingOrigin(p.wings),
+        { width: w, height: d } = boundsOf(p.wings);
+      drawWear(
+        g,
+        x + o.x - d * 12,
+        y + o.y + d * 11,
+        w * 46 + d * 24,
+        w * 21 + d * 20,
+        season,
+      );
+    } else if (c.z >= 0.44 && paths.includes(p.building))
+      drawWear(g, x, y, 66, 42, season);
+  }
+}
+
 // Reuse grass, bridges, and water at rest. Keep nearby trees in depth order
 // with moving actors, and render work sites live even at minimum zoom.
 function* scenery(g, state, visible, now, overview, sliced = false) {
@@ -554,6 +604,7 @@ function* scenery(g, state, visible, now, overview, sliced = false) {
   if (c.z >= 0.25) terrain(g, state);
   landscape(g, state);
   ownership(g, estate(game));
+  if (c.z >= 0.25) trodden(g, state, visible);
   const halfX = state.w / (2 * c.z),
     halfY = state.h / (2 * c.z);
   // Reuse the depth-ordered lists until the terrain, camera or occupancy changes.
@@ -614,7 +665,7 @@ function* scenery(g, state, visible, now, overview, sliced = false) {
         !bridgeAt(i) &&
         !wildSite(game, i)
       ) {
-        drawWildflower(g, x, y, r);
+        drawWildflower(g, x, y, r, state.sky.season);
       }
       continue;
     }
@@ -628,7 +679,7 @@ function* scenery(g, state, visible, now, overview, sliced = false) {
     else {
       const size = 0.64 + r * 0.58;
       g.scale(size, size);
-      drawTree(g, Math.floor(random(i + 230) * 3), state.sky.season === 2);
+      drawTree(g, treeStyle(i), state.sky.season);
     }
     g.restore();
   }
@@ -688,8 +739,8 @@ function* mapArtwork(g, state) {
     yield;
   }
   drawRock(ctx);
-  for (let k = 0; k < 3; k++) {
-    drawTree(ctx, k, state.sky.season === 2);
+  for (let k = 0; k < treeStyles; k++) {
+    drawTree(ctx, k, state.sky.season);
     yield;
   }
   const layer = (state.preparedGround = {});
@@ -719,6 +770,7 @@ function groundKey(state, distant, overview) {
   const { game } = state;
   return [
     distant ? sceneryRevision(game) : mapRevision(game),
+    !distant && showsGrid(state),
     game.level,
     game.mailbox,
     state.camp,
@@ -782,6 +834,7 @@ export function paint(g, state, time) {
   );
   landscapeMotion(g, state, t, c.z < 0.44);
   state.lights = [];
+  state.windows = [];
   state.stalls = [];
   drawFarmGround(g, state, t, now);
   fence(g, false, state);
@@ -880,6 +933,8 @@ export function paint(g, state, time) {
       )
         g.globalAlpha = 0.36;
       drawBarn(g, game.level, t, state.sky.night);
+      if (festivalDay(state.sky.day))
+        festivalDecor(g, state.sky.season, t);
     } else if (mail) {
       mailbox(g, state.ready > 0, t);
     } else if (p?.building !== undefined) {
@@ -897,6 +952,13 @@ export function paint(g, state, time) {
       else {
         if (p.building === 25) state.lights.push(i);
         if (p.building === 19) state.stalls.push(i);
+        if (
+          p.wings?.length &&
+          c.z >= 0.32 &&
+          state.windows.length < 48 &&
+          !unlit.has(p.building)
+        )
+          state.windows.push(...litWindows(p, x, y));
         const preview = state.review?.site === i && state.review.preview;
         if (preview) {
           const from = buildingOrigin(p.wings),
@@ -936,7 +998,7 @@ export function paint(g, state, time) {
         g.save();
         g.translate(21, -15);
         g.scale(0.63, 0.63);
-        drawTree(g, 1);
+        drawTree(g, 1, state.sky.season);
         g.restore();
       }
       const left = game.clearing?.[i] - now;
@@ -947,7 +1009,7 @@ export function paint(g, state, time) {
               (state.sky.weather === "Breeze" ? 0.065 : 0.012),
       );
       g.scale(size, size);
-      drawTree(g, Math.floor(random(i + 230) * 3), state.sky.season === 2);
+      drawTree(g, treeStyle(i), state.sky.season);
     }
     g.restore();
   }
@@ -970,7 +1032,15 @@ export function paint(g, state, time) {
         const p = game.plots[i],
           mask = missingInputs(grid, p.building, i);
         if (!mask || p.until) continue;
-        drawInputs(g, mask, x, y - (p.wings?.length ? 85 : 57), 1 / c.z);
+        // Shortage badges stay small until the building is pointed at.
+        const pointed = (game.plots[hover]?.wing ?? hover) === i;
+        drawInputs(
+          g,
+          mask,
+          x,
+          y - (p.wings?.length ? 85 : 57),
+          (pointed ? 1.1 : 0.72) / c.z,
+        );
       }
   }
   ambience(g, state, t, now);
@@ -989,9 +1059,7 @@ export function paint(g, state, time) {
     const id = resource(game, +key, now);
     if (id < 0) continue;
     const height =
-      (0.64 + r * 0.58) *
-      [1.99, 1.99, 1.52][Math.floor(random(+key + 230) * 3)] *
-      52;
+      (0.64 + r * 0.58) * treeHeights[treeStyle(+key)] * 52;
     g.save();
     g.translate(x, y);
     clearingWork(g, id, finish, now, t, c.z, height);
@@ -1033,6 +1101,18 @@ export function paint(g, state, time) {
     g.restore();
     return;
   }
+  if (state.tool === "construct" && state.suggested != null)
+    footprint(g, { ...cells[state.suggested], size: 1 }, "#f5c546aa", "#fff");
+  if (state.roadTiles)
+    for (const i of state.roadTiles)
+      footprint(
+        g,
+        { ...cells[i], size: 1 },
+        canPlace(game, i, now) && game.mailbox !== i
+          ? "#79efac96"
+          : "#d15b5b80",
+        "#ffefba",
+      );
   if (state.plan) {
     const { error, pieces, floor } = state.plan;
     const panels = new Set(
@@ -1042,7 +1122,13 @@ export function paint(g, state, time) {
       footprint(
         g,
         { ...cells[i], size: 1 },
-        error ? "#de493d80" : "#87ee8d65",
+        state.plan.blocked?.length
+          ? state.plan.blocked.includes(i)
+            ? "#f43421cc"
+            : "#ead98855"
+          : error
+            ? "#de493d80"
+            : "#87ee8d65",
         error ? "#fff1dd" : "#fffeda",
       );
     g.save();

@@ -1,3 +1,4 @@
+import { ledgerLines } from "./ledger.js";
 import { room } from "./reserves.js";
 import {
   availableNow,
@@ -48,7 +49,7 @@ export function marketPanel(
     ["shopping", "Cart"],
     ["minimum", "Restock"],
     ["surplus", "Sell excess"],
-    ["accounts", "Profit"],
+    ["accounts", "Ledger"],
   ];
   const favorite = (key) => v.favorites?.includes(key);
   const number = (kind, key, value, name) =>
@@ -183,6 +184,8 @@ export function marketPanel(
     if (view === "accounts") {
       title = "Farm accounts";
       const book = today(s);
+      html +=
+        "<p>Hiring is a one-time cost. Workers spend gold on tasks such as plowing, clearing and buying seeds. There are no recurring wages or upkeep fees.</p>";
       for (const entry of [book, v.yesterday].filter(Boolean)) {
         html +=
           "<h2>Day " +
@@ -199,6 +202,7 @@ export function marketPanel(
             )
             .join("") +
           "</div>";
+        html += ledgerLines(entry) + "<h2>Sales by product</h2>";
         const sales = Object.entries(entry.sold)
           .map(([id, item]) => {
             const label =

@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import {
   credit,
   room,
@@ -15,6 +16,7 @@ import {
   BARN,
   dropSite,
   dropCargo,
+  returnFreight,
   processRoutes,
   transport,
   storeOutput,
@@ -193,7 +195,8 @@ export function improve(s, i, now = gameNow(), direction) {
   if (plan?.blocked || (direction !== undefined && !plan?.selected))
     return false;
   if (s.valley.stock[8]) s.valley.stock[8]--;
-  else if (s.coins >= upgradeCost(p)) s.coins -= upgradeCost(p);
+  else if (s.coins >= upgradeCost(p))
+    pay(s, -upgradeCost(p), "Building upgrades");
   else return false;
   p.started = now;
   p.until = now + Math.min(rank(p), 4) * 15000;
@@ -246,7 +249,7 @@ export function sellProduct(s, n, q, now = gameNow()) {
     return false;
   const revenue = q * price(s, products[n].price, 40 + n, now);
   if (room(s, 2) < revenue) return false;
-  s.coins += revenue;
+  pay(s, revenue, "Workshop sales");
   s.valley.stock[n] -= q;
   sale(s, 40 + n, q, now, revenue);
   return true;
@@ -311,7 +314,7 @@ export function adopt(s, kind, rare, now = gameNow()) {
   if (!buyAnimal(s, kind, now)) return false;
   const a = s.animals.at(-1);
   if (rare) {
-    s.coins -= species[kind].cost;
+    pay(s, -species[kind].cost, "Rare animals");
     a.rare = true;
   }
   for (const [home, zone] of yards(s).homes) {
@@ -453,7 +456,7 @@ export function updateValley(s, now = gameNow()) {
         1 + Math.floor((now - l.next) / 15000),
       );
       if (!qty) continue;
-      s.coins += qty * l.each;
+      pay(s, qty * l.each, "Market stall");
       sale(s, l.n, qty, now, qty * l.each);
       l.next += qty * 15000;
       l.qty -= qty;
@@ -555,7 +558,7 @@ export function hire(
   if (contractEnd) s.valley.workers[k].temporary = contractEnd;
   else if (home === undefined) s.valley.workers[k].due = gameNow() + 2 * DAY;
   if (former) delete town.departed[k];
-  s.coins -= cost;
+  pay(s, -cost, "Hiring");
   return true;
 }
 export function changeRole(s, id, type) {
@@ -637,7 +640,7 @@ function perform(s, w, job, now) {
     return { returnGold: goldYield(p), message: "Carrying gold to the barn" };
   }
   if (action === "Return gold") {
-    credit(s, 2, job.payout);
+    credit(s, 2, job.payout, "Gold mine");
     return { message: "Delivered " + job.payout + " gold" };
   }
   if (action === "Load" || action === "Unload") return transport(s, w, job);
@@ -795,6 +798,27 @@ function toolTime(w) {
   );
 }
 // Save only the next step and tool deadline. Rebuild routes against the current farm.
+// A carried load would immediately recreate a skipped delivery. Return it
+// exactly once, including goods collected by ranchers and freight in transit.
+function recoverDelivery(s, w, job) {
+  if (job.action === "Deliver" && w.cargo) {
+    unload(s, w);
+    delete w.returnBarn;
+  } else if (job.action === "Unload" && w.freight) returnFreight(s, w);
+  else return false;
+  w.note = "Load recovered at barn · Clear a route or add a people gate";
+  w.checkAt = gameNow() + 3000;
+  return true;
+}
+export function skipOrders(s, w, index) {
+  const kept = [];
+  for (const [pos, j] of w.queue.entries()) {
+    if (j.done || (index !== undefined && pos !== index)) kept.push(j);
+    else recoverDelivery(s, w, j);
+  }
+  w.queue = kept;
+}
+
 export function stepWorkers(
   s,
   actors,
@@ -839,6 +863,9 @@ export function stepWorkers(
     });
     a.k = workerType(key, w);
     a.transport = w.freight ? (learned(s, 3) ? 3 : learned(s, 0) ? 2 : 1) : 0;
+    // What the basket shows. Animal goods travel without a crop index.
+    a.load = w.cargo ? loadOf(w) : 0;
+    a.cargoKind = a.load ? w.cargo.findIndex((n) => n > 0) : -1;
     if (w.leaving) {
       a.sleeping = false;
       a.job = null;
@@ -1009,16 +1036,36 @@ export function stepWorkers(
           changed = true;
           continue;
         }
-        if (
-          (job.action === "Unload" && w.freight) ||
-          (job.action === "Deliver" && w.cargo)
-        ) {
-          job.blocked = true;
-          job.wait = now + 15000;
-          w.note = "Open a path to the barn";
+        // Try the other faces of the barn, once each. Search remains
+        // under the normal per-frame pathfinding budget.
+        if (job.action === "Deliver" && w.cargo) {
+          const doors = [entrance, 4947, 4750, 4951];
+          const next = doors[doors.indexOf(job.i) + 1];
+          if (next !== undefined) {
+            job.i = next;
+            delete job.next;
+            delete job.arriveAt;
+            changed = true;
+            continue;
+          }
+        }
+        if (recoverDelivery(s, w, job)) {
+          finish(w.note);
           changed = true;
           continue;
         }
+        if (
+          job.action === "Deliver" ||
+          job.action === "Unload" ||
+          job.failedRoute
+        ) {
+          w.note =
+            "Skipped unreachable " + job.action + " · Check fences and gates";
+          finish(w.note);
+          changed = true;
+          continue;
+        }
+        job.failedRoute = true;
         w.note = "No route · check fences and gates";
         if (job.auto) finish(w.note);
         else {
@@ -1030,6 +1077,7 @@ export function stepWorkers(
       }
     }
     if (a.path?.length) {
+      delete job.failedRoute;
       const upcoming = a.path.at(-1);
       if (!walkable(s, upcoming, now)) {
         if (map) routesChanged(s);

@@ -145,7 +145,7 @@ export function haulPlan(s, w, now, claims) {
     (i) => s.plots[i].route && rankAt(s, i) > 0,
   );
   if (!nodes.length) {
-    w.note = "Connect a workshop or store";
+    w.note = "Village → Freight · Connect a workshop or store";
     return;
   }
   const active = Object.values(s.valley.workers).flatMap((hand) => {

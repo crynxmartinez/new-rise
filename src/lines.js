@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { tiles as N } from "./world.js";
 const area = N * N,
   blank = "0".repeat(N);
@@ -202,7 +203,7 @@ export function install(s, plan, owned) {
     if (row === blank) delete rows[y];
     else rows[y] = row;
   }
-  s.coins -= q.cost;
+  pay(s, -q.cost, "Pipes and cables");
   const current = cache.get(s);
   if (current) {
     const mask = current[q.layer].slice();

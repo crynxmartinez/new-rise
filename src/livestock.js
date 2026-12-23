@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { room } from "./reserves.js";
 import { yards, homeCapacity } from "./pastures.js";
 import { gameNow } from "./clock.js";
@@ -228,7 +229,7 @@ export function buyAnimal(s, kind, now = gameNow()) {
     s.animals.length >= herdCapacity(s)
   )
     return false;
-  s.coins -= spec.cost;
+  pay(s, -spec.cost, "Animals");
   registerAnimal(s, {
     kind,
     trait: [1, 2, 3, 4, 6][Math.floor(Math.random() * 5)],
@@ -312,7 +313,7 @@ export function sellGoods(s, kind, qty, now = gameNow()) {
   const revenue = qty * price(s, species[kind].price, 60 + kind, now);
   if (room(s, 2) < revenue) return false;
   s.goods[kind] -= qty;
-  s.coins += revenue;
+  pay(s, revenue, "Animal sales");
   sale(s, 60 + kind, qty, now, revenue);
   return true;
 }

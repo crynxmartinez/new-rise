@@ -95,6 +95,16 @@ try {
       localStorage.setItem(key, JSON.stringify(save));
   }, farm);
   await barn.goto(url);
+  // Move only this page's farm clock. The normal simulation finishes the work.
+  const wait = (hours) =>
+    barn.evaluate(
+      async (ms) => {
+        const clock = await import("/src/clock.js");
+        clock.freezeClock(clock.gameNow() + ms);
+        clock.resumeClock();
+      },
+      hours * 3600000 + 1000,
+    );
   const checkLevel = async (level) => {
     await barn
       .locator("#level")
@@ -105,14 +115,23 @@ try {
       await barn.evaluate((n) => n.toLocaleString(), farm.coins),
     );
   };
+  await barn.waitForSelector("main:not([hidden])");
+  await barn.waitForTimeout(2000);
+  assert.match(await barn.textContent("#level"), /Lv\. 1 → 2 ·/);
+  await wait(upgrades[1].hours);
   await checkLevel(2);
-  await barn.click("#home");
-  await barn.click('[data-do="upgrade"]');
   const build = barn.locator('[data-do="build"]');
   for (let level = 2; level < upgrades.length; level++) {
-    assert.match(await build.innerText(), /Instant/);
+    await barn.click("#home");
+    await barn.click('[data-do="upgrade"]');
+    assert.match(
+      await build.innerText(),
+      new RegExp(upgrades[level].hours + " hour"),
+    );
     await build.click();
+    await barn.click("#close");
     farm.coins -= upgrades[level].coins;
+    await wait(upgrades[level].hours);
     await checkLevel(level + 1);
   }
   assert.equal(await build.count(), 0);
@@ -122,7 +141,7 @@ try {
   await barn.reload();
   await checkLevel(9);
   console.log(
-    "Paid barn timer completed once, instant upgrades through level 9 persisted after reload.",
+    "Hosted barn waited for its timer, timed upgrades through level 9 persisted after reload.",
   );
   assert.deepEqual(errors, []);
   console.log(

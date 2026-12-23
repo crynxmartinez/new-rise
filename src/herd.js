@@ -12,7 +12,13 @@ import {
 } from "./pastures.js";
 import { SIZE, center, owned, index, reserved, barn } from "./farm.js";
 import { resource } from "./land.js";
-import { animalName, species, applyFeed, maturity } from "./livestock.js";
+import {
+  animalName,
+  species,
+  applyFeed,
+  maturity,
+  identity,
+} from "./livestock.js";
 
 const starts = [
   [45, 48],
@@ -318,6 +324,13 @@ export function stepHerd(
     const home = data.home;
     const zone = animalZone(game, data);
     a.anchor = data.pasture;
+    // Young animals graze around a parent.
+    if (data.parents && a.next === null && data.born + maturity > now) {
+      const parent = herd.find(
+        (b) => b.cell >= 0 && data.parents.includes(identity(game, b.id)),
+      );
+      if (parent) a.anchor = parent.cell;
+    }
     a.coat = data.coat;
     a.rare = data.rare;
     a.outing = layout.outings.get(home);
@@ -572,7 +585,9 @@ export function stepHerd(
         a.pause = 1.8 + rng() * 3.2;
         a.action =
           a.kind === 0
-            ? "Pecking"
+            ? rng() < 0.18
+              ? "Dust bathing"
+              : "Pecking"
             : a.kind === 3
               ? a.home !== undefined && distance(a.cell, a.home) < 3
                 ? "Swimming"

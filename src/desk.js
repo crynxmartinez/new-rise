@@ -1,4 +1,5 @@
 import { destinations } from "./guide.js";
+import { occasions } from "./occasions.js";
 import { claimChapter, questPage, questProgress } from "./quests.js";
 import {
   breed,
@@ -17,6 +18,7 @@ import { label, zones, pause, assignZone } from "./routines.js";
 import {
   fieldSteps,
   historyEdit,
+  resizeZone,
   layoutSteps,
   selectLayout,
   preview,
@@ -40,7 +42,7 @@ function liveTask(w, now = gameNow()) {
   if (job.wait > now) {
     const seconds = Math.ceil((job.wait - now) / 1000);
     const reason = job.blocked
-      ? "Route blocked"
+      ? "Route blocked · clear a path or add a gate"
       : job.action === "Harvest"
         ? "Growing"
         : "Gold reserve";
@@ -66,9 +68,12 @@ export function farmDesk(state, dialog, actions) {
   const s = state.game,
     v = s.valley,
     market = marketPanel(state, dialog, actions),
-    animals = herdPanel(state, dialog, actions);
+    animals = herdPanel(state, dialog, actions),
+    events = occasions(state, actions);
   const deskViews = [
     "quests",
+    "festival",
+    "collection",
     "farmTools",
     "nursery",
     "automation",
@@ -103,14 +108,18 @@ export function farmDesk(state, dialog, actions) {
       tabs = [];
     if (view === "ranch") return ranchPage(s, state.ranchHome, b, line);
     if (view === "nursery") return nurseryPage(s, b, line);
-    if (view === "quests" || view === "farmTools") {
+    if (["quests", "festival", "collection", "farmTools"].includes(view)) {
       const alerts = report(s).issues.length;
       tabs = [
         ["quests", "Chapter"],
+        ["festival", "Festival"],
+        ["collection", "Collection"],
         ["farmTools", "Farm tools" + (alerts ? " · " + alerts : "")],
       ];
       if (view === "quests")
         return { ...questPage(s, updateBadge(), b, portrait), tabs };
+      const special = events.page(view);
+      if (special) return { ...special, tabs };
     }
     if (view === "farmTools") {
       const r = report(s),
@@ -421,6 +430,7 @@ export function farmDesk(state, dialog, actions) {
   function tickDesk(now = gameNow()) {
     if (dialog.open && dialog.dataset.view === "minimum") market.totals();
     const q = updateBadge();
+    events.tick(now, dialog.open || !!state.tool);
     if (!dialog.open) return;
     if (dialog.dataset.view === "automation") {
       for (const button of dialog.querySelectorAll(
@@ -431,6 +441,13 @@ export function farmDesk(state, dialog, actions) {
         const text = worker ? liveTask(worker, now) : "Left the farm";
         if (status && status.textContent !== text) status.textContent = text;
       }
+    }
+    if (
+      dialog.dataset.view === "accounts" &&
+      lastTeam !== "accounts" + s.coins
+    ) {
+      lastTeam = "accounts" + s.coins;
+      open("accounts");
     }
     if (dialog.dataset.view === "quests" || dialog.dataset.view === "nursery") {
       const view = dialog.dataset.view;
@@ -448,6 +465,15 @@ export function farmDesk(state, dialog, actions) {
           : JSON.stringify([
               view,
               s.produce[1],
+              v.paused,
+              Object.values(v.workers).map((w) => [
+                w.on,
+                w.queue[0]?.action,
+                w.queue[0]?.i,
+                w.queue[0]?.actAt,
+                w.blocked,
+              ]),
+              Math.floor(now / 60000),
               s.animals.map((a) => [
                 a.home,
                 a.born + maturity > now,
@@ -495,29 +521,19 @@ export function farmDesk(state, dialog, actions) {
     $("reviewDraft").textContent = "Review · " + state.draft.length;
     $("reviewDraft").disabled = !state.draft.length;
   }
-  function boxAction(a, b) {
+  function boxAction(a, b, screen) {
     if (a < 0 || b < 0) return say("Select two corners on the farm");
     if (state.tool === "resizeZone") {
       if (!owned(s, a) || !owned(s, b)) return say("Draw within your farm");
       const z = v.zones?.find((z) => z.id === state.zoneId);
       if (!z) return tool("");
-      z.a = a;
-      z.b = b;
-      for (const w of Object.values(v.workers)) {
-        if (
-          w.queue[0]?.auto &&
-          !w.queue[0].done &&
-          (w.queue[0].zoneId === z.id || w.zone === z.id)
-        )
-          w.queue.shift();
-        delete w.checkAt;
-      }
+      resizeZone(state, z, a, b);
       commit();
       tool("");
       return open("zones");
     }
     if (["copyArea", "moveArea"].includes(state.tool)) {
-      const layout = selectLayout(s, a, b, state.tool === "copyArea");
+      const layout = selectLayout(s, a, b, state.tool === "copyArea", screen);
       if (layout.error) return say(layout.error);
       state.layout = layout;
       tool("layoutDrop");
@@ -527,7 +543,7 @@ export function farmDesk(state, dialog, actions) {
     }
     const plant = ["plant", "boxPlant"].includes(state.tool);
     showPlan(
-      fieldSteps(s, a, b, plant ? state.seed : undefined),
+      fieldSteps(s, a, b, plant ? state.seed : undefined, gameNow(), screen),
       plant ? "Plant " + crops[state.seed].name : "Plow field",
       state.tool,
     );
@@ -587,6 +603,7 @@ export function farmDesk(state, dialog, actions) {
   function handle(cmd, i, q) {
     const n = +i;
     if (market.handle(cmd, i) || animals.handle(cmd, n)) return true;
+    if (events.handle(cmd, i)) return true;
     if (deskViews.includes(cmd)) {
       open(cmd);
       return true;
@@ -632,7 +649,16 @@ export function farmDesk(state, dialog, actions) {
       case "questHarvest":
         tool(cmd === "questPlow" ? "plow" : "harvest");
         return true;
+      case "revertZone":
+        if (state.history?.past.at(-1)?.zone?.id === state.zoneId) {
+          undo(false);
+          open("zones");
+        }
+        return true;
       case "resizeZone":
+        delete state.follow;
+        tool(cmd);
+        return true;
       case "moveArea":
       case "copyArea":
         tool(cmd);

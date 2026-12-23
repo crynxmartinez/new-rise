@@ -204,6 +204,9 @@ export function zonePage(state, b, row) {
       b("All zones", "zones") +
       b("Find", "findZone") +
       b("Resize", "resizeZone") +
+      (state.history?.past.at(-1)?.zone === z
+        ? b("Undo resize", "revertZone")
+        : "") +
       b("Delete zone", "dropZone");
   }
   return { title, html, foot, tabs: [] };

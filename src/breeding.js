@@ -1,3 +1,8 @@
+import { workerNames, workerType } from "./catalog.js";
+import { contains, createZone } from "./routines.js";
+import { offShift, rankAt } from "./policy.js";
+import { calendar } from "./seasons.js";
+import { yardGates } from "./pastures.js";
 import { gameNow } from "./clock.js";
 import { buildings } from "./land.js";
 import { penStats } from "./farm.js";
@@ -79,10 +84,20 @@ export function room(s, home, now, booking = false, ignore) {
       if (zone.has(task.i)) shared++;
     }
   if (homeSpace(s, home) <= here || s.animals.length + all >= herdCapacity(s))
-    return "Add room or upgrade the home.";
+    return homeSpace(s, home) <= here
+      ? "No free beds. Upgrade this home or move a resident."
+      : "Farm animal limit reached. Build or upgrade an animal home.";
   const stats = penStats(s, home, now);
   return stats.count + shared >= stats.space
-    ? "Clear walking space or enlarge the yard."
+    ? "Yard full · " +
+        stats.count +
+        " animals + " +
+        shared +
+        " expected / " +
+        stats.space +
+        " walking spaces. Free " +
+        (stats.count + shared - stats.space + 1) +
+        " inside tile(s) or move the fence outward."
     : "";
 }
 
@@ -146,6 +161,14 @@ export function breed(s, id, mate, now = gameNow(), job) {
   );
   if (!pair || pair.reason) return false;
   s.produce[1] -= wheat[pair.kind];
+  const history = (s.valley.breedLog ??= []);
+  history.unshift({
+    home: a.home,
+    kind: pair.kind,
+    day: calendar(s, now).day,
+    auto: !!job,
+  });
+  if (history.length > 12) history.pop();
   a.nest = {
     mate,
     due: now + duration(s, id, mate) * (learned(s, 5) ? 48000 : 60000),
@@ -189,6 +212,8 @@ export function ranchTask(s, home, now, ignore) {
       : { action: "Welcome", choice: due.id };
   if (rows.length + pool.pending.length >= policy.target)
     return { reason: due ? "Ready to welcome" : "Nursery occupied" };
+  if (!rule(s, "breed"))
+    return { reason: "Auto breeding paused in Manage → Rules" };
   const pair = pool.pairs.find(
     (p) =>
       [p.id, p.mate].every((id) => {
@@ -199,7 +224,24 @@ export function ranchTask(s, home, now, ignore) {
   if (!pair)
     return {
       reason:
-        pool.pairs[0]?.reason || "Check adult pairs and breeding permissions",
+        pool.pairs[0]?.reason ||
+        (pool.pairs.length
+          ? "Approve both parents and remove favorite stars."
+          : rows.some((a) => a.restUntil > now)
+            ? "Parents resting · " +
+              Math.ceil(
+                (Math.min(
+                  ...rows
+                    .filter((a) => a.restUntil > now)
+                    .map((a) => a.restUntil),
+                ) -
+                  now) /
+                  60000,
+              ) +
+              " min left"
+            : rows.some((a) => a.born + maturity > now)
+              ? "Waiting for young animals to grow"
+              : "Need unrelated adults of the same species in this home"),
     };
   return { action: "Breed", choice: pair.id, mate: pair.mate };
 }
@@ -221,6 +263,105 @@ export function performRanch(s, job, now) {
     : { error: "Check nursery space" };
 }
 
+function ranchers(s) {
+  return Object.entries(s.valley.workers).filter(
+    ([k, w]) => !w.leaving && workerType(k, w) === 3,
+  );
+}
+export function coversHome(s, w, i, kind) {
+  return s.valley.zones?.some(
+    (z) =>
+      (z.id === w.zone || w.extraZones?.includes(z.id)) &&
+      contains(z, i) &&
+      (z.kind === 3 ||
+        (z.kind === 7 &&
+          (kind === undefined || kind === 1) &&
+          s.plots[i].building === 5) ||
+        (z.kind === 8 &&
+          (kind === undefined || kind === 0) &&
+          s.plots[i].building === 4)),
+  );
+}
+export function ranchStatus(s, i, now = gameNow()) {
+  const policy = s.plots[i].ranch;
+  if (!policy?.target) return "Automatic breeding off";
+  const team = ranchers(s);
+  if (s.valley.paused) return "Workers paused · Resume in Workers";
+  for (const [k, w] of team) {
+    const j = w.queue[0];
+    if (j?.i === i && ["Breed", "Welcome"].includes(j.action))
+      return (
+        workerNames[k] +
+        " · " +
+        j.action +
+        " · " +
+        (j.blocked ? "Check gate and path" : j.actAt ? "Working" : "On the way")
+      );
+  }
+  const info = ranchTask(s, i, now);
+  if (info.reason) return info.reason;
+  if (!team.length)
+    return s.level < 4
+      ? "Hire a rancher at barn level 4"
+      : "Hire a rancher in Workers";
+  const assigned = team.filter(([, w]) =>
+    coversHome(s, w, i, s.animals[info.choice]?.kind),
+  );
+  if (!assigned.length)
+    return "No rancher covers this home · Assign one in Ranch care";
+  const active = assigned.filter(([, w]) => w.on);
+  if (!active.length) return "Rancher routine paused · Resume in Workers";
+  if (!rankAt(s, i)) return "Home suspended · Raise tile priority";
+  const sky = calendar(s, now);
+  const working = active.filter(
+    ([, w]) =>
+      !offShift(w, sky.night, sky.hour) &&
+      !w.timetable?.[Math.floor(sky.hour / 4)],
+  );
+  if (!working.length) return "Waiting for a work shift";
+  const region = yards(s).homes.get(i);
+  if (
+    region &&
+    !working.some(([, w]) => region.has(w.cell)) &&
+    !yardGates(s, i).length
+  )
+    return "No entrance · Click a fence panel to add a people gate";
+  const [k, w] = working.find(([, w]) => !w.queue.length) ?? working[0];
+  if ((w.blocked === i && w.retry > now) || w.note?.includes("No route"))
+    return "No route · Clear a path from a people gate to the home";
+  return (
+    workerNames[k] +
+    " · " +
+    (w.queue.length
+      ? "Busy with " + w.queue[0].action
+      : "Waiting for dispatch") +
+    " · Next " +
+    info.action
+  );
+}
+function wheatInfo(s, i) {
+  const barn = s.produce[1],
+    orders = held(s, "produce", 1),
+    farm = rule(s, "wheatFloor"),
+    local = s.plots[i]?.ranch?.reserve || 0;
+  const free = spareWheat(s, i),
+    queued = barn - orders - Math.max(farm, local) - free;
+  return (
+    "<p><b>" +
+    Math.max(0, free) +
+    " wheat available</b> · " +
+    barn +
+    " in barn · " +
+    orders +
+    " held for orders · " +
+    queued +
+    " queued for breeding</p><p>Farm minimum " +
+    farm +
+    " · Home minimum " +
+    local +
+    ". Only the higher minimum applies. Change the farm minimum in Manage → Rules.</p>"
+  );
+}
 export function nurseryPage(s, b, line) {
   const now = gameNow(),
     { pending, pairs } = nursery(s, now);
@@ -236,6 +377,11 @@ export function nurseryPage(s, b, line) {
     " / " +
     herdCapacity(s) +
     " animals</div>" +
+    wheatInfo(s) +
+    "<h2>Automatic care</h2>" +
+    [...yards(s).homes.keys()]
+      .map((i) => homeLine(s, i, line, b, now))
+      .join("") +
     "<p>Choose unrelated adults sharing a fenced home. Bees split a colony. Leave a free place for each baby.</p>" +
     (pending.length
       ? "<h2>Nursery</h2>" +
@@ -289,10 +435,25 @@ export function nurseryPage(s, b, line) {
       .join("") ||
       "<p>No available pairs. Check for adult animals sharing a home. Parents and offspring or siblings cannot breed together.</p>") +
     "<p>Babies grow and parents rest for 5 minutes. Two rare parents pass on their coat at barn level 8. Auto breeding is off until you set a target in Ranch care.</p>" +
-    "<h2>Ranch care</h2>" +
-    [...yards(s).homes.keys()]
-      .map((i) => homeLine(s, i, line, b, now))
-      .join("");
+    "<h2>Recent breeding costs</h2>" +
+    ((s.valley.breedLog || [])
+      .map(
+        (e) =>
+          "<p>Day " +
+          (e.day + 1) +
+          " · " +
+          (e.auto ? "Rancher" : "Manual") +
+          " · " +
+          species[e.kind].name +
+          " at " +
+          (1 + (e.home % 100)) +
+          ", " +
+          (1 + Math.floor(e.home / 100)) +
+          " · −" +
+          wheat[e.kind] +
+          " wheat</p>",
+      )
+      .join("") || "<p>New breedings will appear here.</p>");
   return {
     title: "Animal nursery",
     tabs: [],
@@ -309,7 +470,7 @@ function homeLine(s, i, line, b, now, editing = false) {
   const policy = s.plots[i].ranch,
     cap = homeCapacity(s.plots[i]);
   const count = cap - homeSpace(s, i);
-  const info = policy?.target ? ranchTask(s, i, now) : {};
+  const stats = penStats(s, i, now);
   return line(
     "building" + s.plots[i].building,
     buildings[s.plots[i].building].name +
@@ -321,9 +482,13 @@ function homeLine(s, i, line, b, now, editing = false) {
       count +
       " / " +
       cap,
-    policy?.target
-      ? "Target " + policy.target + " · " + (info.reason || info.action)
-      : "Automatic breeding off",
+    "Beds used · " +
+      stats.count +
+      " / " +
+      stats.space +
+      " yard spaces · " +
+      (policy?.target ? "Target " + policy.target + " · " : "") +
+      ranchStatus(s, i, now),
     editing ? "" : b("Ranch care", "ranch:" + i),
   );
 }
@@ -343,7 +508,21 @@ export function ranchPage(s, i, b, line) {
     "</label>";
   const html =
     homeLine(s, i, line, b, gameNow(), true) +
-    "<p>Assign a rancher to a pasture covering this home. Feeding and collection follow its zone. A target of zero switches off breeding and welcoming.</p>" +
+    wheatInfo(s, i) +
+    '<div class="ranch-settings"><label>Assign rancher<select id="careHand"><option value="">Keep assignments</option>' +
+    ranchers(s)
+      .map(
+        ([k, w]) =>
+          '<option value="' +
+          k +
+          '">' +
+          workerNames[k] +
+          (coversHome(s, w, i) ? " · assigned" : "") +
+          "</option>",
+      )
+      .join("") +
+    "</select></label></div>" +
+    "<p>Choosing a rancher adds this home to their active pastures. Other assignments stay in place. A target of zero switches off breeding and welcoming.</p>" +
     '<div class="ranch-settings"><label>Target animals <input id="targetHerd" type="number" min="0" max="' +
     cap +
     '" value="' +
@@ -352,7 +531,11 @@ export function ranchPage(s, i, b, line) {
     '<label>Keep wheat in barn <input id="wheatReserve" type="number" min="0" max="9999" value="' +
     (policy.reserve || 0) +
     '"></label>' +
-    option("allowWelcome", "Welcome babies automatically", policy.welcome) +
+    option(
+      "allowWelcome",
+      "Welcome babies automatically",
+      policy.welcome ?? true,
+    ) +
     option("selectParents", "Only use approved parents", policy.select) +
     option("allowFeed", "Feed animals", policy.feed !== false) +
     option("allowCollect", "Collect products", policy.collect !== false) +
@@ -396,6 +579,33 @@ export function saveRanch(s, i, dialog) {
     reserve > 9999
   )
     return false;
+  const chosen = field("careHand")?.value;
+  if (chosen) {
+    const w = ranchers(s).find(([k]) => k === chosen)?.[1];
+    if (!w) return false;
+    if (!coversHome(s, w, i, null)) {
+      let z = s.valley.zones?.find((z) => z.kind === 3 && contains(z, i));
+      if (!z) {
+        let x = i % 100,
+          y = Math.floor(i / 100),
+          right = x,
+          bottom = y;
+        for (const j of yards(s).homes.get(i) ?? []) {
+          x = Math.min(x, j % 100);
+          y = Math.min(y, Math.floor(j / 100));
+          right = Math.max(right, j % 100);
+          bottom = Math.max(bottom, Math.floor(j / 100));
+        }
+        z = createZone(s, 3, y * 100 + x, bottom * 100 + right);
+      }
+      if (!z) return false;
+      if (w.zone === undefined) w.zone = z.id;
+      else (w.extraZones ??= []).push(z.id);
+    }
+    w.on = true;
+    delete w.retry;
+    delete w.blocked;
+  }
   p.ranch = {
     target,
     reserve,

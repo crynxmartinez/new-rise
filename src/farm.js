@@ -1,3 +1,5 @@
+import { pay } from "./ledger.js";
+import { validEntries } from "./ledger.js";
 import {
   credit,
   room,
@@ -178,12 +180,24 @@ function validDesk(v) {
       count(o.day) &&
       count(o.income) &&
       count(o.spent) &&
+      validEntries(o.entries) &&
       record(o.sold) &&
       mapOf(
         o.sold,
         (row, id) => count(+id) && count(row?.qty) && count(row?.revenue),
       ));
   return (
+    (v.breedLog === undefined ||
+      (Array.isArray(v.breedLog) &&
+        v.breedLog.length <= 12 &&
+        v.breedLog.every(
+          (e) =>
+            tile(e?.home) &&
+            count(e.kind) &&
+            species[e.kind] &&
+            count(e.day) &&
+            typeof e.auto === "boolean",
+        ))) &&
     optionalCount(v.harvests) &&
     (v.quest === undefined ||
       (record(v.quest) &&
@@ -197,6 +211,8 @@ function validDesk(v) {
           (k) => typeof k === "string" && /^[a-z0-9]{1,20}$/.test(k),
         ))) &&
     validPolicy(v) &&
+    validFestival(v.festival) &&
+    validAlbum(v.album) &&
     optionalCount(v.goldFloor) &&
     (v.seedRounds === undefined ||
       (count(v.seedRounds) && v.seedRounds <= 3)) &&
@@ -231,6 +247,8 @@ function validDesk(v) {
         )))
   );
 }
+import { validFestival } from "./festival.js";
+import { validAlbum } from "./collection.js";
 import { nearWater } from "./land.js";
 import { markets, techs, POST, storageSite, BATTERY } from "./town.js";
 function validToken(key) {
@@ -718,7 +736,7 @@ export function plantTree(s, i, id, convert = false, now = gameNow()) {
     return "Choose open grass inside your fence";
   const cost = tree.cost - (convert ? decor[2].cost : 0);
   if (s.coins < cost) return "Not enough gold for this tree";
-  s.coins -= cost;
+  pay(s, -cost, "Tree planting");
   setPlot(s, i, {
     building: id,
     fruit: now + tree.first * 1000,
@@ -761,7 +779,7 @@ export function tend(s, i, tool, seed, now = gameNow()) {
     if (p !== null)
       return p.id === undefined ? "Already plowed" : "A crop is growing here";
     if (s.coins < PLOW_COST) return "Not enough gold to plow";
-    s.coins -= PLOW_COST;
+    pay(s, -PLOW_COST, "Plowing");
     if (s.restored) delete s.restored[i];
     setPlot(s, i, {}, true);
   } else if (tool === "plant") {
@@ -804,7 +822,7 @@ export function trade(s, kind, id, q, now = gameNow()) {
     if (q > s.produce[id]) return false;
     const revenue = price(s, item.price, id, now) * q;
     if (room(s, 2) < revenue) return false;
-    s.coins += revenue;
+    pay(s, revenue, "Crop sales");
     sale(s, id, q, now, revenue);
     s.produce[id] -= q;
   } else {
@@ -816,7 +834,15 @@ export function trade(s, kind, id, q, now = gameNow()) {
       return false;
     if (q * item.cost > s.coins || (kind === "materials" && q > room(s, id)))
       return false;
-    s.coins -= q * item.cost;
+    pay(
+      s,
+      -q * item.cost,
+      kind === "seeds"
+        ? "Seeds"
+        : kind === "materials"
+          ? "Building materials"
+          : "Decorations",
+    );
     s[kind][id] += q;
   }
   return true;
@@ -834,7 +860,7 @@ export function affordable(s) {
 export function upgrade(s, now = gameNow()) {
   if (!affordable(s)) return false;
   const next = upgrades[s.level];
-  s.coins -= next.coins;
+  pay(s, -next.coins, "Barn upgrades");
   s.materials[0] -= next.wood;
   s.materials[1] -= next.stone;
   // The saved game clock excludes time while closed.
@@ -1116,7 +1142,7 @@ export function clearingPlan(s, sites, now = gameNow()) {
 export function startClearing(s, sites, now = gameNow()) {
   const plan = clearingPlan(s, sites, now);
   if (!plan.jobs.length || plan.cost > s.coins) return false;
-  s.coins -= plan.cost;
+  pay(s, -plan.cost, "Clearing trees and rocks");
   s.clearing ??= {};
   for (const { i, id } of plan.jobs)
     s.clearing[i] = now + obstacles[id].seconds * 1000;
@@ -1286,7 +1312,7 @@ export function runMill(s, i, now = gameNow()) {
   if (p?.building !== 3 || p.route || p.until || p.queue?.length) return false;
   if (p.finish !== undefined) {
     if (p.finish > now || room(s, 2) < MILL_GOLD) return false;
-    s.coins += MILL_GOLD;
+    pay(s, MILL_GOLD, "Mill income");
     delete p.finish;
   } else {
     if (s.produce[1] < 3) return false;

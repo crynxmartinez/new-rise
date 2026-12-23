@@ -4,8 +4,14 @@ const STEP_MS = 100,
   MAX_STEPS = 20;
 export function advanceBackground(from, now, step) {
   if (now <= from) return from;
-  const count = Math.min(MAX_STEPS, Math.ceil((now - from) / STEP_MS));
-  const elapsed = Math.min(now - from, MAX_STEPS * STEP_MS);
+  // Constrained tabs commonly wake several seconds apart. Cover those
+  // gaps in full without replaying suspended hours or queuing extra timers.
+  const gap = now - from;
+  const elapsed = gap <= 10000 ? gap : Math.min(gap, MAX_STEPS * STEP_MS);
+  const count = Math.min(
+    elapsed <= 2000 ? MAX_STEPS : 40,
+    Math.ceil(elapsed / STEP_MS),
+  );
   const start = now - elapsed;
   for (let n = 1; n <= count; n++) {
     const time = start + Math.round((elapsed * n) / count);

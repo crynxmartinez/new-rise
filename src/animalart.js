@@ -36,11 +36,47 @@ function eye(g, x, y, t, r = 1.9) {
   oval(g, x, y, r, r * 1.23, "#261c22");
   oval(g, x + 0.55, y - 0.75, r * 0.4, r * 0.4, "white");
 }
-function hen(g, id, t, phase, walking, eating) {
+// Mostly still, with a quick flick every few seconds.
+const flick = (t) => Math.max(0, Math.sin(t * 0.8)) ** 10 * Math.sin(t * 17);
+// Feather and hide colors for each inherited coat, then the rare gold.
+const feathers = [
+  null,
+  ["#8d3f22", "#c9713c", "#e59a5c"],
+  ["#4f5b66", "#8b9aa5", "#c3ced4"],
+  ["#a98d62", "#e2c793", "#f8ebcb"],
+  ["#a8701c", "#f0b63a", "#ffe08a"],
+];
+const patches = ["#39363b", "#8f4a2b", "#6d7c88", "#c08f55", "#e5a429"];
+const fleece = [
+  ["#e8cc9d", "#fff2ce", "#fffbe7"],
+  ["#a8754f", "#cf9c72", "#e6bd95"],
+  ["#8e979f", "#bcc5ca", "#dbe2e5"],
+  ["#cdb083", "#ecd6ac", "#faebcb"],
+  ["#d99a2a", "#f7c754", "#ffe391"],
+];
+function hen(g, id, t, phase, walking, eating, coat = 0, bathing = false) {
+  const plumage = feathers[coat];
+  if (bathing) {
+    oval(g, 0, 0, 19, 6, "#a97b4c");
+    oval(g, 0, 0, 14, 4, "#c99c66");
+    for (let k = 0; k < 6; k++) {
+      const p = (t * 1.3 + k / 6) % 1;
+      oval(
+        g,
+        (k % 2 ? 1 : -1) * (6 + p * 17),
+        -3 - Math.sin(p * Math.PI) * (13 + k),
+        2.6 * (1 - p) + 0.8,
+        2 * (1 - p) + 0.6,
+        "#d9b27fb0",
+      );
+    }
+    g.translate(Math.sin(t * 21) * 1.1, 7);
+    g.rotate(Math.sin(t * 13) * 0.13);
+  }
   const peck = eating * Math.max(0, Math.sin(t * 6)) ** 2;
   const swing = walking ? Math.sin(phase) : 0;
   const cream = id % 2 === 0;
-  for (const sign of [-1, 1]) {
+  for (const sign of bathing ? [] : [-1, 1]) {
     const x = sign * 3,
       footY = walking ? -Math.max(0, sign * Math.cos(phase)) * 4 : 0;
     const foot = x + sign * swing * 4;
@@ -53,17 +89,25 @@ function hen(g, id, t, phase, walking, eating) {
   for (let k = 0; k < 3; k++) {
     const angle = -0.84 + k * 0.4 + 0.12 * Math.sin(t * 5);
     oval(g, -10 + k, -4 - k, 3.5, 8, "#663b28", angle);
-    oval(g, -10 + k, -4 - k, 2.8, 7.4, cream ? "#e0a660" : "#a03e1b", angle);
+    oval(
+      g,
+      -10 + k,
+      -4 - k,
+      2.8,
+      7.4,
+      plumage?.[0] ?? (cream ? "#e0a660" : "#a03e1b"),
+      angle,
+    );
   }
   oval(g, 0, 0, 12.6, 9.6, "#783f24");
-  oval(g, 0, -0.2, 11.6, 8.9, cream ? "#f6d997" : "#d66d25");
-  oval(g, -1, -2, 9.8, 6.2, cream ? "#fffbe6" : "#ef9632");
+  oval(g, 0, -0.2, 11.6, 8.9, plumage?.[1] ?? (cream ? "#f6d997" : "#d66d25"));
+  oval(g, -1, -2, 9.8, 6.2, plumage?.[2] ?? (cream ? "#fffbe6" : "#ef9632"));
   g.save();
   g.rotate(walking ? 0.13 * Math.sin(phase * 2) : Math.sin(t * 4) * 0.07);
   shape(
     g,
     "M4 -1 Q-2 -8 -11 -2 Q-7 6 -2 5 Q3 7 4 -1Z",
-    cream ? ivory : "#f6b93e",
+    plumage?.[1] ?? (cream ? ivory : "#f6b93e"),
     "#b3652f",
     0.85,
   );
@@ -73,12 +117,12 @@ function hen(g, id, t, phase, walking, eating) {
   for (let i = -1; i <= 1; i++)
     oval(g, i * 2.6, -7, 2.4, i === 0 ? 4.3 : 3.4, "#cf3324", 0.15 * i);
   oval(g, 4, 5, 2.6, 4, "#db3424");
-  oval(g, 0, 0, 7.1, 7.6, cream ? "#fff7da" : "#ffba4d");
+  oval(g, 0, 0, 7.1, 7.6, plumage?.[2] ?? (cream ? "#fff7da" : "#ffba4d"));
   shape(g, "M5 0 L12 3 L5 5Z", "#ffb22c", "#a84f1f", 0.85);
   eye(g, 2, -1, t, 1.65);
   g.restore();
 }
-function cowHead(g, t) {
+function cowHead(g, t, patch = patches[0]) {
   for (const d of [-1, 1]) {
     g.save();
     g.scale(d, 1);
@@ -89,14 +133,14 @@ function cowHead(g, t) {
       -4,
       7,
       3.8,
-      d < 0 ? "#493a35" : "#3d3435",
-      0.4 * Math.sin(t * 2) * d,
+      patch,
+      (0.12 * Math.sin(t * 2) + 0.55 * flick(t + d)) * d,
     );
     oval(g, 15, -4, 3.9, 1.6, "#e58b78");
     g.restore();
   }
   shape(g, "M-13 -6 Q-12 -15 2 -13 Q15 -12 13 0 L10 10 Q0 18 -10 10Z", ivory);
-  shape(g, "M-12 -6 Q-8 -13 -3 -11 L-4 1 Q-7 6 -11 3Z", "#3c3437", null);
+  shape(g, "M-12 -6 Q-8 -13 -3 -11 L-4 1 Q-7 6 -11 3Z", patch, null);
   oval(g, -6, 0, 3, 3.5, "#fff7da");
   eye(g, -5.5, 0, t);
   eye(g, 7, 0, t);
@@ -115,7 +159,7 @@ function sheepHead(g, t) {
       6.2,
       3.3,
       "#483637",
-      d * (0.5 + 0.21 * Math.sin(t * 3)),
+      d * (0.5 + 0.1 * Math.sin(t * 2) + 0.5 * flick(t + d * 2)),
     );
     oval(g, d * 11, -1.8, 3.6, 1.6, "#d47c71", d * 0.5);
   }
@@ -129,7 +173,19 @@ function sheepHead(g, t) {
   for (let x = -6; x <= 6; x += 4)
     oval(g, x, -7 - Math.cos(x / 4) * 2, 4.6, 4.4, "#fff9df");
 }
-function grazer(g, id, t, phase, walking, eating, resting, sheep, wool) {
+function grazer(
+  g,
+  t,
+  phase,
+  walking,
+  eating,
+  resting,
+  sheep,
+  wool,
+  coat = 0,
+) {
+  const [shade, body, light] = fleece[coat],
+    patch = patches[coat];
   const lift = walking ? Math.abs(Math.sin(phase)) * 1.7 : 0;
   const bob = lift + Math.sin(t * 2.45) * 0.6;
   const dip = eating ? 0.5 + 0.5 * Math.sin(t * 2.25) : 0;
@@ -173,7 +229,7 @@ function grazer(g, id, t, phase, walking, eating, resting, sheep, wool) {
   g.translate(0, -29 + bob + lower);
   g.save();
   g.translate(-20, -5);
-  g.rotate(0.38 * Math.sin(t * 3.1) + 0.3);
+  g.rotate(0.12 * Math.sin(t * 2) + 0.95 * flick(t) + 0.3);
   if (sheep) oval(g, -3, 1, 5, 5, ivory);
   else {
     shape(g, "M0 0 Q-9 6 -5 18", null, "#815e41", 2.4);
@@ -182,7 +238,7 @@ function grazer(g, id, t, phase, walking, eating, resting, sheep, wool) {
   g.restore();
   if (sheep) {
     oval(g, -1, 0, 21, 13, "#a78363");
-    oval(g, -1, -1, 20, 12, "#e8cc9d");
+    oval(g, -1, -1, 20, 12, shade);
     const size = 3 + wool * 4;
     for (let i = 0; i < 15; i++) {
       const a = (i * Math.PI * 2) / 15;
@@ -192,11 +248,11 @@ function grazer(g, id, t, phase, walking, eating, resting, sheep, wool) {
         11 * Math.sin(a),
         size,
         size,
-        a < Math.PI ? "#dfc89e" : "#fff8dc",
+        a < Math.PI ? shade : light,
       );
     }
-    oval(g, 0, -2, 20 + wool * 2, 11 + wool * 3, "#fff2ce");
-    for (const x of [-12, -2, 8]) oval(g, x, -6, 6, 5, "#fffbe7");
+    oval(g, 0, -2, 20 + wool * 2, 11 + wool * 3, body);
+    for (const x of [-12, -2, 8]) oval(g, x, -6, 6, 5, light);
   } else {
     shape(
       g,
@@ -212,17 +268,29 @@ function grazer(g, id, t, phase, walking, eating, resting, sheep, wool) {
     shape(
       g,
       "M-21 -10 Q-16 -16 -7 -14 Q-2 -8 -5 -4 Q-13 -1 -11 8 L-18 8 Q-25 4 -21 -10Z",
-      "#39363b",
+      patch,
       null,
     );
     shape(
       g,
       "M5 -13 L17 -12 Q21 -8 15 -6 Q6 -1 9 4 Q3 10 -2 4 Q-4 1 2 -4Z",
-      "#34343a",
+      patch,
       null,
     );
     oval(g, -14, -10, 5, 2, "#555052");
   }
+  if (eating > 0.6)
+    // A tuft of grass disappears bite by bite.
+    for (const k of [-1, 0, 1])
+      rod(
+        g,
+        33 + k * 3,
+        28 - bob - lower,
+        33 + k * 5 + Math.sin(t * 3 + k),
+        21 + dip * 4 - bob - lower,
+        k ? "#5c9a37" : "#8fc34d",
+        2,
+      );
   const down = eating * ((sheep ? 15 : 16) + dip * 3);
   g.translate(21 + eating * 3, -3 + down);
   g.rotate(eating * 0.35 + (1 - eating) * 0.06 * Math.sin(t * 2));
@@ -231,14 +299,15 @@ function grazer(g, id, t, phase, walking, eating, resting, sheep, wool) {
     rod(g, -9, 9, 3, 13, "#c13923", 4);
     oval(g, -5, 15, 3.6, 4.4, "#fdb631");
     oval(g, -5, 17, 4, 1.5, "#a76223");
-    cowHead(g, t);
+    cowHead(g, t, patch);
   }
   g.restore();
 }
 export function animalArt(g, a, t, wool = 1) {
   const walking = a.next != null,
     phase = (a.distance || 0) / (a.kind === 0 ? 3.3 : 6);
-  const eating = a.dip || 0;
+  const eating = a.dip || 0,
+    coat = a.rare ? 4 : a.coat || 0;
   g.save();
   g.scale(a.face || 1, 1);
   const scale = [1.06, 1, 0.84, 1, 0.94, 0.96, 0.95, 1, 0.97][a.kind];
@@ -246,11 +315,20 @@ export function animalArt(g, a, t, wool = 1) {
   const time = t + a.id * 1.47;
   oval(g, 0, 0, a.kind === 0 ? 14 : 27, a.kind === 0 ? 5 : 8, "#34472551");
   if (a.kind >= 3) newAnimal(g, a, time, phase, walking, eating);
-  else if (!a.kind) hen(g, a.id, time, phase, walking, eating);
+  else if (!a.kind)
+    hen(
+      g,
+      a.id,
+      time,
+      phase,
+      walking,
+      eating,
+      coat,
+      !walking && a.action === "Dust bathing",
+    );
   else
     grazer(
       g,
-      a.id,
       time,
       phase,
       walking,
@@ -258,16 +336,7 @@ export function animalArt(g, a, t, wool = 1) {
       a.settle || 0,
       a.kind === 2,
       wool,
-    );
-  if ((a.coat || a.rare) && a.kind < 3)
-    oval(
-      g,
-      -5,
-      a.kind === 0 ? -14 : -27,
-      6,
-      4,
-      a.rare ? "#f9bd34" : ["", "#ad5b33", "#8199a6", "#e2c295"][a.coat],
-      0.25,
+      coat,
     );
   g.restore();
 }
@@ -466,7 +535,7 @@ function newAnimal(g, a, t, phase, walking, dip) {
   g.translate(0, y);
   g.save();
   g.translate(-radius + 2, -3);
-  g.rotate(Math.sin(t * 4) * 0.38);
+  g.rotate(Math.sin(t * 2) * 0.12 + flick(t) * 0.7);
   if (pig)
     shape(g, "M0 0 Q-12 2 -8 -5 Q-4 -9 -4 -4 Q-4 0 -10 -4", null, "#b45654", 2);
   else if (horse)

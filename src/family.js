@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { room } from "./reserves.js";
 import {
   animalName,
@@ -99,7 +100,7 @@ export function rehome(state, id, now = gameNow()) {
   state.herd.splice(id, 1);
   state.herd.forEach((x, n) => (x.id = n));
   if (state.carry > id) state.carry--;
-  s.coins += priceFor(a);
+  pay(s, priceFor(a), "Rehoming");
   return true;
 }
 

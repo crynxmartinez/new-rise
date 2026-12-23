@@ -104,12 +104,15 @@ try {
   await page.mouse.move(...screen(index(51, 53)), { steps: 16 });
   await page.mouse.up();
   assert.deepEqual((await read()).valley.stock.slice(13), [1, 1, 1, 1, 1]);
+  // Use the tile-grid modifier to select this exact 4 × 3 field.
+  await page.keyboard.down("Control");
   await page.keyboard.down("Alt");
   await page.mouse.move(...screen(index(52, 47)));
   await page.mouse.down();
   await page.mouse.move(...screen(index(55, 49)), { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up("Alt");
+  await page.keyboard.up("Control");
   assert.deepEqual((await read()).produce.slice(11), Array(12).fill(1));
   await page.keyboard.press("Escape");
   await click("plant");

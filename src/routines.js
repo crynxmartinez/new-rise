@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { powered } from "./grid.js";
 import { haulPlan } from "./freight.js";
 import { duty, nextBreak } from "./workforce.js";
@@ -137,7 +138,7 @@ export function train(s, k, key) {
   const n = w[key] || 0,
     cost = (n + 1) * 35;
   if (n >= 3 || s.coins < cost || n >= levelOf(w)) return false;
-  s.coins -= cost;
+  pay(s, -cost, "Worker training");
   w[key] = n + 1;
   return true;
 }
@@ -526,7 +527,10 @@ export function planWork(s, k, w, herd, now, claims) {
   let next,
     priority = 0;
   for (const [pos, z] of routes.entries()) {
-    const minRank = pos >= assigned ? 4 : priority + 1;
+    // Equal-priority nursery jobs in another assigned pasture take precedence
+    // over routine feeding and collection so a busy first yard cannot starve them.
+    const care = next && ["Feed", "Refill", "Collect"].includes(next.action);
+    const minRank = pos >= assigned ? 4 : care ? priority : priority + 1;
     const pick = choose(
       s,
       w,
@@ -538,10 +542,20 @@ export function planWork(s, k, w, herd, now, claims) {
     );
     if (pick === scanning) return scanning;
     if (!pick) continue;
+    if (
+      care &&
+      rankAt(s, pick.i) === priority &&
+      !["Breed", "Welcome"].includes(pick.action)
+    )
+      continue;
     pick.zoneId = z.id;
     next = pick;
     priority = rankAt(s, pick.i);
-    if (!s.valley.priorities || priority === 4) break;
+    if (
+      (!s.valley.priorities || priority === 4) &&
+      !["Feed", "Collect", "Refill"].includes(pick.action)
+    )
+      break;
   }
   if (
     !next ||

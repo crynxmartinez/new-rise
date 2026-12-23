@@ -2,6 +2,15 @@ import { SEED_DEPOT } from "./catalog.js";
 import { neighbors } from "./village.js";
 import { model, oval, polygon, ornament } from "./models.js";
 import { offset } from "./world.js";
+import {
+  shirts,
+  outfit,
+  hat,
+  slung,
+  carried,
+  gesture,
+  reach,
+} from "./peopleart.js";
 
 const wood = ["#efb676", "#aa6432", "#78402a"],
   ivory = ["#fff6d8", "#ffe6ac", "#c79562"],
@@ -169,9 +178,10 @@ function strike(g, action, phase, lift, sleeve) {
   }
 }
 export function person(g, a) {
-  const c =
-    neighbors[a.guest]?.[4] ??
-    ["#247c89", "#b94b32", "#526496", "#9b5c96", "#cc8326", "#538547"][a.k];
+  const c = neighbors[a.guest]?.[4] ?? shirts[a.k];
+  const worker = a.guest === undefined,
+    loaded = worker && a.load > 0 && !a.transport && !a.working,
+    pose = loaded || a.transport ? null : gesture(a);
   const stride = a.walking ? Math.sin(a.step) : 0;
   g.save();
   g.scale(a.face || 1, 1);
@@ -194,18 +204,12 @@ export function person(g, a) {
     g.rotate(0.32 - lift * 0.45);
     g.translate(0, 10);
   }
+  if (worker && !a.working && !loaded && !a.seated) slung(g, a.k);
   if (!striking) line(g, -6, -21, -9 + stride * 5, -12, 6, "#edac71");
   oval(g, 0, -18, 9, 11, c);
   line(g, -6, -13, 6, -13, 3, "#653823");
-  if (a.k === 0 || a.k === 3 || a.k === 4) {
-    line(g, -4, -24, 0, -17, 2, "#f4c995");
-    line(g, 7, -24, 5, -17, 2, "#f4c995");
-    g.fillStyle = a.k === 4 ? "#754228" : "#365074";
-    g.fillRect(-3, -19, 10, 8);
-    line(g, 0, -16, 4, -16, 1.6, "#e7bb6c");
-  }
-  if (a.k === 1 || a.k === 3)
-    oval(g, -8, -28 + stride, 6, 9, a.k === 1 ? "#773b25" : "#512f25", 0.5);
+  if (worker) outfit(g, a.k);
+  if (a.k === 3) oval(g, -8, -28 + stride, 6, 9, "#512f25", 0.5);
   const hand = a.working
     ? -7 * Math.sin(a.step)
     : a.activity
@@ -213,7 +217,7 @@ export function person(g, a) {
       : stride * 4;
   const picking = a.working && a.job?.action === "Pick";
   const gathering = a.working && a.job?.action === "Harvest";
-  if (!striking && !picking && !gathering)
+  if (!striking && !picking && !gathering && !loaded && !pose)
     line(g, 4, -22, 10, -14 + hand, 6, "#fac38a");
   if (a.working && a.job?.action === "Water") {
     g.save();
@@ -261,10 +265,13 @@ export function person(g, a) {
   oval(g, 0, -31, 10, 11, "#563325");
   oval(g, 3, -30, 8, 8, "#ffc18b");
   oval(g, 7, -31, 1.3, 1.8, "#192933");
-  oval(g, 0, -38, 10, 6, a.k === 0 ? "#ffbc44" : c);
-  oval(g, 2, -36, 14, 2.6, a.k === 0 ? "#ef9728" : c);
+  oval(g, 3.6, -27.6, 1.8, 1.1, "#f08f73");
+  hat(g, worker ? a.k : 5, c);
+  if (loaded) carried(g, a.cargoKind);
+  else if (pose) reach(g, pose);
   if (
     a.activity &&
+    !pose &&
     !a.walking &&
     !a.seated &&
     a.guest === undefined &&
@@ -314,12 +321,7 @@ export function person(g, a) {
       oval(g, -8, -36, 3, 3, "#f9b6c9");
     }
   }
-  if (a.k === 2) {
-    oval(g, 7, -39, 4, 4, "#584a3b");
-    oval(g, 7, -39, 3, 3, "#fff2aa");
-  }
-  if (a.k === 3) oval(g, -5, -39, 3.2, 3.2, "#ffc3bb");
-  if (a.k === 1 || a.k === 5) line(g, -5, -24, 5, -23, 3, "#ffcd68");
+  if (a.k === 5) line(g, -5, -24, 5, -23, 3, "#ffcd68");
   if (striking) {
     g.translate(0, -10);
     g.rotate(lift * 0.45 - 0.32);

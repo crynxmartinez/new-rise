@@ -2,6 +2,7 @@ import { utilityIcon } from "./utilityicons.js";
 import {
   crop,
   soil,
+  wilted,
   oval,
   polygon,
   structure,
@@ -236,7 +237,7 @@ export function drawPose(
         a.coat,
         a.rare,
         a.face,
-        a.action === "Sleeping",
+        ["Sleeping", "Dust bathing"].indexOf(a.action),
         stride,
         stride < 0 || a.kind === 7 ? Math.floor(t * 5 + a.id * 1.618) % 4 : 0,
         Math.round(a.dip * 2),
@@ -254,6 +255,7 @@ export function drawPose(
           !!a.walking,
           a.working ? a.job.action : "",
           Math.round(Math.sin(a.step) * 5),
+          a.load ? a.cargoKind : "",
         ].join()
       : "actor" + id;
   // Spread new herd artwork across frames. While an animation pose
@@ -337,9 +339,12 @@ export function drawField(g, p, x, y, i, t, now, patchScale = 0) {
   if (phase && images.warming && !images.warm(prefix + phase, scale)) phase = 0;
   const key = prefix + phase;
   const image = images.get(key, patchScale || scale, 90, 84, 52, (ctx) => {
-    soil(ctx);
-    if (p.watered) oval(ctx, 0, -5, 29, 12, "#4bacc335");
-    if (planted) {
+    soil(ctx, p.dry ? "dry" : p.watered ? "wet" : "");
+    if (planted && p.dry) {
+      wilted(ctx, (phase * Math.PI) / count);
+      oval(ctx, 0, -24, 7, 7, "#254553");
+      utilityIcon(ctx, "water", 0, -24, 12);
+    } else if (planted) {
       const growth =
         stage < 20
           ? stage / (simple ? 4 : 24)
@@ -349,10 +354,6 @@ export function drawField(g, p, x, y, i, t, now, patchScale = 0) {
               ? 1
               : 0.8;
       crop(ctx, p.id, growth, (phase * Math.PI) / count);
-      if (p.dry) {
-        oval(ctx, 0, -24, 7, 7, "#254553");
-        utilityIcon(ctx, "water", 0, -24, 12);
-      }
     }
   });
   if (patchScale)
@@ -503,43 +504,41 @@ export function drawRock(g) {
     88,
   );
 }
-function wildflower(g, r) {
+const grass = ["#82a83d", "#6f9a34", "#b08a3c", "#a9a88c"];
+function wildflower(g, r, season) {
   for (let k = 0; k < 5; k++) {
     const x = Math.sin(k * 16 + r) * 14,
       y = Math.cos(k * 12 + r) * 9;
-    oval(g, x, y, 1.5, 4, "#82a83d", k % 2 ? 0.56 : -0.5);
-    if (r < 0.07) {
+    oval(g, x, y, 1.5, season === 3 ? 3 : 4, grass[season], k % 2 ? 0.56 : -0.5);
+    // Only dry stems stand above the snow.
+    if (r < 0.07 && season < 3) {
       oval(g, x, y - 3, 2.7, 2.7, r < 0.025 ? "#ffc638" : "#fff9da");
       oval(g, x, y - 3, 1, 1, "#eda622");
     }
   }
 }
 // Group the small variations in grass while keeping the two flower colors distinct.
-export function drawWildflower(g, x, y, r) {
+export function drawWildflower(g, x, y, r, season = 0) {
   const sample =
     r < 0.025
       ? 0.01
       : r < 0.07
         ? 0.05
         : Math.max(0.075, Math.floor(r * 40) / 40);
-  const image = images.get("flowers" + sample, scale, 40, 36, 20, (ctx) =>
-    wildflower(ctx, sample),
+  const image = images.get(
+    "flowers" + sample + "," + season,
+    scale,
+    40,
+    36,
+    20,
+    (ctx) => wildflower(ctx, sample, season),
   );
   g.drawImage(image, x - 20, y - 20, 40, 36);
 }
-export function drawTree(g, style, autumn = false) {
-  // Apply the fall tint once per tree style instead of filtering every tree on every frame.
+export function drawTree(g, style, season = 0) {
   g.drawImage(
-    images.get(
-      (autumn ? "autumn" : "tree") + style,
-      scale,
-      140,
-      140,
-      110,
-      (ctx) => {
-        if (autumn) ctx.filter = "hue-rotate(-54deg)";
-        tree(ctx, style);
-      },
+    images.get("tree" + style + "," + season, scale, 140, 140, 110, (ctx) =>
+      tree(ctx, style, season),
     ),
     -70,
     -110,

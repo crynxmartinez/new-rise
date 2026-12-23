@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { automated } from "./grid.js";
 import { calendar } from "./seasons.js";
 import { held } from "./village.js";
@@ -36,7 +37,7 @@ export function assignTraining(s, w, id) {
     s.coins < 80 + (s.valley.goldFloor || 0)
   )
     return false;
-  s.coins -= 80;
+  pay(s, -80, "Worker specialty");
   w.specialty = id;
   return true;
 }

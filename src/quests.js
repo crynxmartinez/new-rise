@@ -1,3 +1,4 @@
+import { coversHome } from "./breeding.js";
 import { credit } from "./reserves.js";
 import { power, automated } from "./grid.js";
 import { gameNow } from "./clock.js";
@@ -6,7 +7,7 @@ import { buildings } from "./land.js";
 import { treeFor } from "./orchard.js";
 import { yards } from "./pastures.js";
 import { calendar, unlocks } from "./seasons.js";
-import { recipes } from "./catalog.js";
+import { recipes, workerType } from "./catalog.js";
 
 const goal = (key, target, title, hint, icon, label, action) => ({
   key,
@@ -79,8 +80,8 @@ const animals = (n) =>
   goal(
     "housed",
     n,
-    "Give animals a home",
-    "Assign residents in a coop or pen. Upgrade homes for more room.",
+    "House " + n + " animals",
+    "Counts assigned animals. Empty beds do not count. Assign residents in a coop or pen.",
     "pet2",
     "Homes",
     "directory",
@@ -369,7 +370,15 @@ export const chapters = [
     garden(25),
     yardsGoal(5),
     animals(24),
-    young(8),
+    goal(
+      "nurseries",
+      3,
+      "Automate three animal homes",
+      "Fence three homes with residents. Set a breeding target, enable automatic welcoming and assign an active rancher to each.",
+      "pet0",
+      "Ranch care",
+      "nursery",
+    ),
     workers(8),
     zones(8),
     auto(7),
@@ -429,7 +438,22 @@ function counts(s) {
     if (a.parents) tally.young++;
     if (a.rare) tally.rare++;
   }
-  for (const region of yards(s).homes.values()) if (region) tally.fenced++;
+  for (const [i, region] of yards(s).homes)
+    if (region) {
+      tally.fenced++;
+      const plan = s.plots[i].ranch;
+      if (
+        s.level === 9 &&
+        plan?.target &&
+        plan.welcome &&
+        s.animals.some((a) => a.home === i) &&
+        Object.entries(v.workers).some(
+          ([k, w]) =>
+            w.on && !w.leaving && workerType(k, w) === 3 && coversHome(s, w, i),
+        )
+      )
+        add("nurseries");
+    }
   const varieties = new Set();
   for (const p of s.plots) {
     if (!p || p.wing !== undefined || (p.until && !p.upgrading)) continue;
@@ -459,6 +483,12 @@ export function questProgress(s) {
   if (s.valley.quest?.level !== s.level)
     s.valley.quest = { level: s.level, done: [], claimed: false };
   const record = s.valley.quest;
+  if (
+    s.level === 9 &&
+    record.done.includes("young") &&
+    !record.done.includes("nurseries")
+  )
+    record.done[record.done.indexOf("young")] = "nurseries";
   const values = goals.every((g) => record.done.includes(g.key))
     ? {}
     : counts(s);

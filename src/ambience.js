@@ -4,9 +4,13 @@ import { waterAt, bridgeAt, sights, wildSite } from "./seasons.js";
 import { ground, offset } from "./world.js";
 import { model, oval, polygon } from "./models.js";
 import { person } from "./villageart.js";
-const barnWindows = [
-  offset(0, 1.3, 1.8),
-  offset(1.27, -0.44, 0.93),
+import { drawEffect, effectDone } from "./effects.js";
+import { festivalDay } from "./festival.js";
+import { lanternLights } from "./festivalart.js";
+// The side shed covers one barn window and brings its own.
+const barnWindows = (level) => [
+  offset(0, 1.3, level >= 9 ? 1.7 : 1.8),
+  level >= 3 ? offset(1.7, -0.52, 0.58) : offset(1.27, -0.44, 0.93),
   offset(1.27, 0.46, 0.93),
 ];
 const water = [],
@@ -194,6 +198,7 @@ export function campsite(g, x, y) {
 export function personAt(g, a) {
   g.save();
   g.translate(a.x, a.y);
+  g.scale(1.14, 1.14);
   person(g, a);
   g.restore();
 }
@@ -213,6 +218,8 @@ function glow(g, x, y, r) {
   }
   g.drawImage(halo, x - r, y - r, r * 2, r * 2);
 }
+const nightTint = [142, 174, 246],
+  goldTint = [255, 226, 172];
 // Use a single tint so dawn, darkness and storms cannot compound.
 function drawSky(g, c, w, h, t, twilight, darkness, light) {
   const fill = (color) => {
@@ -227,14 +234,21 @@ function drawSky(g, c, w, h, t, twilight, darkness, light) {
         : c.weather === "Clouds"
           ? 0.045
           : 0;
-  const blue = Math.max(darkness * 0.28, shade);
-  const amber = twilight * 0.075 * (1 - darkness);
-  if (blue || amber) {
-    const mix = amber / (blue + amber);
-    const rgb = [30 + 225 * mix, 52 + 115 * mix, 101 - 25 * mix].map(
-      Math.round,
+  // Multiplying keeps shadows and highlights apart where a flat veil would
+  // wash them out: deep blue at night, gold around sunrise and sunset.
+  const gold = twilight * (1 - darkness) * (c.wet ? 0.4 : 1);
+  if (darkness || gold || shade) {
+    const tint = nightTint.map((value, k) =>
+      Math.round(
+        255 *
+          (1 - darkness * (1 - value / 255)) *
+          (1 - gold * (1 - goldTint[k] / 255)) *
+          (1 - shade * (1 - darkness) * [1.5, 1.2, 0.8][k]),
+      ),
     );
-    fill("rgba(" + rgb.join(",") + "," + Math.max(blue, amber) + ")");
+    g.globalCompositeOperation = "multiply";
+    fill("rgb(" + tint.join(",") + ")");
+    g.globalCompositeOperation = "source-over";
   }
   if (c.weather === "Fog") {
     // Keep the playfield clear, with just a soft haze along the horizon.
@@ -334,37 +348,22 @@ export function ambience(g, state, t, now) {
   if (c.night || twilight > 0.4) {
     for (const i of state.lights) {
       const p = center(i);
-      glow(g, p.x, p.y - 48, 55);
+      glow(g, p.x, p.y - 48, 62);
     }
-    for (const { x, y } of barnWindows) glow(g, barn.x + x, barn.y + y, 38);
+    for (const { x, y } of barnWindows(s.level))
+      glow(g, barn.x + x, barn.y + y, 38);
+    if (c.season === 3 && festivalDay(c.day))
+      for (const { x, y } of lanternLights)
+        glow(g, barn.x + x, barn.y + y, 34);
+    // Warm windows fade in with the dark.
+    g.globalAlpha = Math.min(1, Math.max(0.25, darkness));
+    for (const { x, y, r } of state.windows) glow(g, x, y, r);
+    g.globalAlpha = 1;
   }
   for (const fx of state.effects) {
-    const a = (now - fx.start) / 1150;
-    if (a >= 1 || a < 0 || !visible(fx, state)) continue;
-    g.save();
-    g.translate(fx.x, fx.y);
-    g.globalAlpha = Math.min(1, (1 - a) * 3);
-    for (let j = 0; j < (state.lowPower ? 3 : 9); j++)
-      oval(
-        g,
-        Math.cos(j * 5) * 32 * a,
-        -20 * a + Math.sin(j * 5) * 16 * a,
-        4 * (1 - a),
-        3 * (1 - a),
-        fx.dust ? "#c28c56" : "#ffe791",
-      );
-    if (fx.text) {
-      g.font = "bold 15px system-ui";
-      g.textAlign = "center";
-      g.lineWidth = 3;
-      g.strokeStyle = "#243c32";
-      g.fillStyle = "#fff2b5";
-      g.strokeText(fx.text, 0, -30 - 44 * a);
-      g.fillText(fx.text, 0, -30 - 44 * a);
-    }
-    g.restore();
+    if (visible(fx, state)) drawEffect(g, fx, now, state.lowPower);
   }
-  state.effects = state.effects.filter((f) => now - f.start < 1150);
+  state.effects = state.effects.filter((fx) => !effectDone(fx, now));
 }
 export function soundEngine() {
   let ctx,
@@ -404,6 +403,20 @@ export function soundEngine() {
       } else if (type === "gold") {
         tone(880);
         tone(1318, 0.09);
+        tone(1760, 0.17, 0.2, 0.016, "triangle");
+      } else if (type === "harvest") {
+        // A soft pluck and two rising notes.
+        tone(196, 0.01, 0.09, 0.05, "triangle");
+        tone(523, 0.05, 0.16, 0.03);
+        tone(784, 0.12, 0.22, 0.028);
+      } else if (type === "water") {
+        [980, 820, 1100].forEach((f, i) => tone(f, i * 0.05, 0.1, 0.016));
+      } else if (type === "level") {
+        [392, 523, 659, 784, 1047].forEach((f, i) => {
+          tone(f, i * 0.13, 0.42, 0.034, "triangle");
+          tone(f / 2, i * 0.13, 0.4, 0.018);
+        });
+        for (const f of [523, 659, 784]) tone(f, 0.72, 1.3, 0.024);
       } else if (type === "storm") tone(56, 0.05, 1, 0.1, "triangle");
       else if (type === "dig") tone(130, 0.01, 0.18, 0.07, "triangle");
       else {

@@ -27,6 +27,23 @@ export function readFarm(text) {
   return partsOf(game, herd, clock);
 }
 
+export function chooseFarm(onFarm, onError) {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".newrise";
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 12 * 1024 * 1024) throw Error("File too large");
+      await onFarm(readFarm(await file.text()));
+    } catch (error) {
+      onError(error);
+    }
+  };
+  input.click();
+}
+
 export function farmTransfer(storage, canImport) {
   function exportFarm() {
     const parts = partsOf(storage.game, storage.herd, gameNow());
@@ -42,15 +59,8 @@ export function farmTransfer(storage, canImport) {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }
   function importFarm() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".newrise";
-    input.onchange = async () => {
-      const file = input.files[0];
-      if (!file) return;
-      try {
-        if (file.size > 12 * 1024 * 1024) throw Error("File too large");
-        const parts = readFarm(await file.text());
+    chooseFarm(
+      async (parts) => {
         if (
           !confirm(
             "Replace this browser's farm with the selected save? Export your current farm first if you want to keep it.",
@@ -59,13 +69,12 @@ export function farmTransfer(storage, canImport) {
           return;
         await storage.replaceFarm(parts);
         location.reload();
-      } catch {
+      },
+      () =>
         alert(
           "Could not import this save. Check the file and available storage. Your current farm is unchanged.",
-        );
-      }
-    };
-    input.click();
+        ),
+    );
   }
   return { exportFarm, importFarm: canImport ? importFarm : undefined };
 }

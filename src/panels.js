@@ -53,6 +53,7 @@ import {
   improve,
   sellProduct,
   sendMiner,
+  skipOrders,
 } from "./valley.js";
 import { depotLevel } from "./operations.js";
 import { schedule, buyChest } from "./merchant.js";
@@ -337,19 +338,24 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         b("Find", "findWorker") +
         "</div>";
       foot = b("All workers", "crew") + b("Schedule", "schedule:" + k);
+      if (role === 4) {
+        foot += b("Freight setup", "townSite:freight", false, true);
+        html +=
+          "<p>Open Village → Freight. Choose a store or workshop, enable deliveries and set its supply rules.</p>";
+      }
+      if (w.queue[0]?.blocked)
+        html +=
+          "<p>Route blocked. Open a people gate and leave a walkable tile by the destination. Skip returns carried goods to the barn.</p>";
       if (tab === "profile") {
         html +=
           workControls(s, k, b, tab) +
           row("building27", "Housing", bed(w), b("Manage", "housing"));
       } else if (tab === "routine") {
-        html +=
-          role === 4
-            ? b("Manage deliveries", "townSite:freight")
-            : workControls(s, k, b, tab);
+        if (role !== 4) html += workControls(s, k, b, tab);
       } else if (tab === "queue") {
         html +=
           (w.queue.length
-            ? "<p>Workers retry blocked routes and ripening crops automatically. Other tiles can be worked while they wait.</p>"
+            ? "<p>Blocked orders retry once. Failed loads return to the barn. Crops wait until ripe.</p>"
             : "<p>No queued jobs. Choose a task or set up a routine.</p>") +
           w.queue
             .slice(0, state.jobLimit || 40)
@@ -1028,11 +1034,11 @@ export function interact(
       state.locate(w.cell);
       break;
     case "skipJob":
-      if (!w.queue[n]?.done) w.queue.splice(n, 1);
+      skipOrders(s, w, n);
       back();
       break;
     case "emptyQueue":
-      w.queue = w.queue.filter((j) => j.done);
+      skipOrders(s, w);
       back();
       break;
     case "order": {

@@ -23,7 +23,7 @@ function free(s, from, i, j, now) {
     return true;
   return j !== s.mailbox && !s.clearing?.[j] && canPlace(s, j, now);
 }
-function obstacle(s, i, d, now) {
+export function obstacle(s, i, d, now) {
   const j = i + d;
   if (!onMap(i, d) || !owned(s, j)) return "Outside your farm";
   if (free(s, undefined, i, j, now)) return "";

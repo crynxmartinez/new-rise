@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { credit, room } from "./reserves.js";
 import { gameNow } from "./clock.js";
 import { paths } from "./catalog.js";
@@ -118,7 +119,7 @@ export function buyChest(s, visit, now = gameNow()) {
     return false;
   const extra = ivyChest(visit);
   const bag = extra.bag === "stock" ? s.valley.stock : s[extra.bag];
-  s.coins -= 30;
+  pay(s, -30, "Merchant chest");
   s.valley.stock[8]++;
   if (extra.bag === "materials") credit(s, extra.id, extra.qty);
   else bag[extra.id] += extra.qty;
@@ -199,9 +200,9 @@ export function barter(s, slot, visit, now = gameNow()) {
   }
   if (item.crop !== undefined) {
     s.produce[item.crop] -= item.amount;
-    s.coins += item.price;
+    pay(s, item.price, "Merchant contract");
   } else {
-    s.coins -= item.price;
+    pay(s, -item.price, "Merchant purchases");
     const bag = item.bag === "stock" ? s.valley.stock : s[item.bag];
     bag[item.id] += item.amount;
   }

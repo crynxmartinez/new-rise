@@ -52,8 +52,10 @@ try {
   const a = index(44, 48),
     b = index(47, 55);
   const draw = async () => {
+    await page.keyboard.down("Control");
     await page.mouse.move(...screen(a));
     await page.mouse.down();
+    await page.keyboard.up("Control");
     await page.mouse.move(...screen(b), { steps: 5 });
   };
   await click("crew");
@@ -94,8 +96,10 @@ try {
   await click("crew");
   await cmd("worker:0");
   await cmd("order:Plow:0");
+  await page.keyboard.down("Control");
   await page.mouse.move(...screen(index(46, 52)));
   await page.mouse.down();
+  await page.keyboard.up("Control");
   await page.mouse.move(...screen(index(48, 53)), { steps: 6 });
   await page.mouse.up();
   assert.equal((await read()).valley.workers[0].queue.length, 6);

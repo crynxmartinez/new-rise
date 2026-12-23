@@ -5,6 +5,13 @@ import { offset } from "./world.js";
 import { boundsOf, stageOf } from "./footprints.js";
 import { productIcon } from "./villageart.js";
 import { recipes } from "./catalog.js";
+import {
+  yardInset,
+  drawBehind,
+  drawYard,
+  drawTower,
+  towerHub,
+} from "./workshopart.js";
 
 const stone = ["#dfd5ba", "#ac9e87", "#7c746b"],
   oak = ["#d29154", "#996139", "#73402e"],
@@ -64,15 +71,17 @@ export function dimensions(p) {
   };
 }
 // The whole structure shares a single foundation, continuous walls and one ridge.
-export function drawEstate(g, id, { w, d, tier, wall, peak }) {
+export function drawEstate(g, id, shape) {
+  const { w, d, tier, wall, peak } = shape;
   const { box, face, roof } = model(g);
   const glass = id === 20,
     stable = [4, 5, 40, 41, 42, 43, 44].includes(id),
     depot = id >= 45 && id <= 48;
   const color = roofs[colors[id] ?? 1],
     trim = tier >= 2 ? brass : cream;
-  const half = w / 2 - 0.14,
-    side = d / 2 - 0.15,
+  const inset = yardInset(id, w, d),
+    half = (w - inset) / 2 - 0.14,
+    side = (d - inset) / 2 - 0.15,
     e = wall + 0.15;
   const plaster = glass
     ? ["#a7e2e4", "#609b9b", "#477c86"]
@@ -222,6 +231,11 @@ export function drawEstate(g, id, { w, d, tier, wall, peak }) {
     roof(0, 0, 1.3, w - 0.04, d - 0.04, 0.65);
     return;
   }
+  if (id === 3) return drawTower(g, shape);
+  drawBehind(g, id, shape);
+  g.save();
+  const corner = offset(-inset / 2, -inset / 2);
+  g.translate(corner.x, corner.y);
   box(-half, -side, 0.12, half * 2, side * 2, wall, plaster);
   const post = glass ? cream : oak;
   for (let n = 0; n <= w; n++)
@@ -465,7 +479,7 @@ export function drawEstate(g, id, { w, d, tier, wall, peak }) {
     g.fillRect(-5, -5, 10, 10);
     g.restore();
   }
-  if (stable || (recipes[id] && id !== 3)) {
+  if (stable || recipes[id]) {
     const badge = offset(b + 0.005, 0, e + peak * 0.36);
     g.save();
     g.translate(badge.x, badge.y);
@@ -484,11 +498,14 @@ export function drawEstate(g, id, { w, d, tier, wall, peak }) {
     }
     g.restore();
   }
+  g.restore();
+  drawYard(g, id, shape);
 }
-export function millRotor(g, { w, wall, peak }, t) {
-  const pos = offset(w / 2, 0, wall + 0.15 + peak * 0.32);
+export function millRotor(g, shape, t) {
+  const pos = towerHub(shape);
   g.save();
   g.translate(pos.x, pos.y);
+  g.scale(pos.scale, pos.scale);
   g.transform(0.88, -0.46, 0, 1, 0, 0);
   g.rotate(t);
   for (let k = 0; k < 4; k++) {

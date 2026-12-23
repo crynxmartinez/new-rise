@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { credit } from "./reserves.js";
 import { farmFacilities, held } from "./village.js";
 import { ready } from "./catalog.js";
@@ -96,7 +97,7 @@ export function researchBlock(s, id) {
 export function research(s, id, now) {
   if (researchBlock(s, id)) return false;
   const [, , gold, wood, stone, seconds] = techs[id];
-  s.coins -= gold;
+  pay(s, -gold, "Research");
   s.materials[0] -= wood;
   s.materials[1] -= stone;
   town(s).project = { id, end: now + seconds * 1000 };
@@ -171,7 +172,7 @@ export function festival(s, now) {
   )
     return false;
   s.valley.stock[1] -= 2;
-  s.coins -= 30;
+  pay(s, -30, "Festival");
   t.festival = day;
   t.reputation = (t.reputation || 0) + 1;
   for (const w of Object.values(s.valley.workers)) {

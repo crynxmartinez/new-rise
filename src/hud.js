@@ -1,3 +1,4 @@
+import { pay } from "./ledger.js";
 import { stockPanel } from "./resourcepanel.js";
 import { limits, room, expedition } from "./reserves.js";
 import { pumpRate, upgraded } from "./utilitytech.js";
@@ -498,6 +499,7 @@ function blueprint(s, b, i) {
 }
 import { instantBarn } from "./testing.js";
 import { finishBarnUpgrade } from "./valley.js";
+import { revealTools } from "./unlocks.js";
 export function hud(state, commit) {
   const extra = panels(state, { button, row, portrait, blueprint });
   const s = state.game,
@@ -631,6 +633,7 @@ export function hud(state, commit) {
       updateShop();
       if (current === "zones") refreshField(state, dialog);
     }
+    revealTools(s, $);
     barnLabel(gameNow());
     $("badge").textContent =
       "Lv. " + s.level + (s.barnUntil ? " → " + (s.level + 1) : "");
@@ -651,9 +654,12 @@ export function hud(state, commit) {
     desk.refreshTools();
     mode.hidden = !state.tool || !!state.management;
     $("demolitionTools").hidden = state.tool !== "demolish";
-    $("soilTools").hidden = !["plow", "plant", "unplow"].includes(state.tool);
-    $("unplow").hidden = state.tool === "plant";
-    $("fieldBox").hidden = state.tool === "unplow";
+    const placing = state.tool === "construct" && state.design !== FENCE;
+    $("soilTools").hidden =
+      !placing && !["plow", "plant", "unplow"].includes(state.tool);
+    $("findLot").hidden = !placing;
+    $("unplow").hidden = placing || state.tool === "plant";
+    $("fieldBox").hidden = placing || state.tool === "unplow";
     mode.textContent =
       state.boxText ||
       {
@@ -662,7 +668,7 @@ export function hud(state, commit) {
           workerNames[state.worker] +
             " · " +
             state.job.action +
-            " · Drag a box to assign",
+            " · Screen box · Ctrl for tile grid",
         zone: "Draw a zone · Drag corner to corner",
         carry:
           "Carrying " +
@@ -687,19 +693,21 @@ export function hud(state, commit) {
           " · Drag to plant",
         moveArea: "Move area · Drag around the structures",
         copyArea: "Copy layout · Drag around the structures",
-        resizeZone: "Resize zone · Drag new boundaries",
+        resizeZone:
+          "Resize · Drag a corner or draw new bounds · Ctrl+Z to undo",
         layoutDrop: "Click the top corner of the new area",
         draft: "Blueprint · Click to add or remove",
-        boxPlant: "Plant a rectangle · Drag to preview",
-        boxPlow: "Plow a rectangle · Drag to preview",
+        boxPlant: "Plant · Drag a box · Ctrl for tile grid",
+        boxPlow: "Plow · Drag a box · Ctrl for tile grid",
         demolish: "Drag to preview",
         unplow: "Restore grass · Free · Drag over empty soil",
         plow: "Plow · " + PLOW_COST + " gold per tile · Drag across grass",
         water:
           "Water · Drag across dry crops and trees · Rain and sprinklers help",
-        harvest: "Harvest · Drag over crops or trees · Alt + drag for a box",
-        construct:
-          state.design === FENCE
+        harvest: "Harvest · Alt + drag a box · Add Ctrl for tile grid · Esc to finish",
+        construct: [0, 21, 22].includes(state.design)
+          ? buildings[state.design].name + " · Drag to build · Shift to pan"
+          : state.design === FENCE
             ? "Fence · Drag a line or rectangle · R to rotate"
             : buildings[state.design]?.name +
               (state.withYard
@@ -735,6 +743,7 @@ export function hud(state, commit) {
     if (name !== "carry") delete state.carry;
     if (name !== "construct") delete state.assignTo;
     if (name !== "edit") state.moving = null;
+    delete state.suggested;
     state.tool = name;
     dialog.close();
     refresh();
@@ -1336,6 +1345,21 @@ export function hud(state, commit) {
       if (view === "barn") {
         html =
           (s.barnUntil ? barnProgress(s) : "") +
+          "<p>Goods count includes produce, animal goods and workshop stock. Workers use these in recipes, deliveries and animal care.</p>" +
+          '<div class="choices">' +
+          button("Gold ledger", "accounts") +
+          button("Export backup", "exportFarm") +
+          (state.backup
+            ? button(
+                state.backup.active ? "Stop file backup" : "Back up to file",
+                "fileBackup",
+              )
+            : "") +
+          (state.importFarm ? button("Import backup", "importFarm") : "") +
+          "</div>" +
+          (state.backup
+            ? "<p>File backup updates every two minutes in this tab. Export a copy before changing devices.</p>"
+            : "") +
           stockPanel(s, button, row) +
           shelves(s);
         foot =
@@ -1738,6 +1762,7 @@ export function hud(state, commit) {
           '<div class="courier">Daily prices · ' +
           seasons[calendar(s).season] +
           button("Add animals", "adopt") +
+          button("Ledger", "accounts") +
           button("Demand & contracts", "dispatch") +
           "</div>" +
           html;
@@ -1942,6 +1967,12 @@ export function hud(state, commit) {
       refresh();
       return open("fruitTree");
     }
+    if (cmd === "fileBackup") {
+      state.backup?.toggle().then(() => {
+        if (current === "barn" && dialog.open) open("barn");
+      });
+      return;
+    }
     if (cmd === "startClear") {
       const { cost, jobs } = clearingPlan(s, state.clearSites);
       if (scheduleSite(s, state.site, state.clearSites)) {
@@ -2001,7 +2032,7 @@ export function hud(state, commit) {
     if (cmd === "byproduct" && ["wax", "fertilizer"].includes(i) && s[i]) {
       const gold = s[i] * (i === "wax" ? 18 : 12);
       if (room(s, 2) < gold) return say("Make room for gold or build a bank");
-      s.coins += gold;
+      pay(s, gold, "Byproduct sales");
       s[i] = 0;
       commit();
       refresh();
@@ -2209,11 +2240,11 @@ export function hud(state, commit) {
     "demolish",
   ])
     $(id).onclick = () => {
+      if (id === "harvest") return tool("harvest");
       if (state.tool === id) {
         tool("");
         if (id === "plant" || id === "place") open(id);
-      } else if (["plow", "water", "harvest", "demolish"].includes(id))
-        tool(id);
+      } else if (["plow", "water", "demolish"].includes(id)) tool(id);
       else open(id);
     };
   document.querySelectorAll("[data-icon]").forEach((c) => icon(c, s.level));
