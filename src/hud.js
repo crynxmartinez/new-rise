@@ -759,7 +759,7 @@ export function hud(state, commit) {
           workerNames[state.worker] +
             " · " +
             state.job.action +
-            " · Screen box · Ctrl for tile grid",
+            " · Drag tile corner to corner",
         zone: "Draw a zone · Drag corner to corner",
         carry:
           "Carrying " +
@@ -788,15 +788,14 @@ export function hud(state, commit) {
           "Resize · Drag a corner or draw new bounds · Ctrl+Z to undo",
         layoutDrop: "Click the top corner of the new area",
         draft: "Blueprint · Click to add or remove",
-        boxPlant: "Plant · Drag a box · Ctrl for tile grid",
-        boxPlow: "Plow · Drag a box · Ctrl for tile grid",
+        boxPlant: "Plant · Drag tile corner to corner",
+        boxPlow: "Plow · Drag tile corner to corner",
         demolish: "Drag to preview",
         unplow: "Restore grass · Free · Drag over empty soil",
         plow: "Plow · " + PLOW_COST + " gold per tile · Drag across grass",
         water:
           "Water · Drag across dry crops and trees · Rain and sprinklers help",
-        harvest:
-          "Harvest · Alt + drag a box · Add Ctrl for tile grid · Esc to finish",
+        harvest: "Harvest · Alt + drag a tile box · Esc to finish",
         construct: paths.includes(state.design)
           ? buildings[state.design].name + " · Drag to build · Shift to pan"
           : state.design === FENCE

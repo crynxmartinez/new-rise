@@ -17,13 +17,10 @@ import { startProject } from "./valley.js";
 import { gameNow } from "./clock.js";
 import { costText, hasParts, partsOf, sumParts } from "./costs.js";
 
-export function* rectangle(a, b, screen) {
-  const { left, right, top, bottom } = screen ?? bounds(a, b);
+export function* rectangle(a, b) {
+  const { left, right, top, bottom } = bounds(a, b);
   for (let y = top; y <= bottom; y++)
-    for (let x = left; x <= right; x++) {
-      const i = y * SIZE + x;
-      if (!screen || screen.has(i)) yield i;
-    }
+    for (let x = left; x <= right; x++) yield y * SIZE + x;
 }
 export function footprintIds(s, i) {
   return [i, ...(s.plots[i]?.wings || []).map((d) => i + d)];
@@ -204,9 +201,9 @@ export function historyEdit(state, redo = false) {
   state.history[redo ? "past" : "future"].push(stack.pop());
   return "";
 }
-export function selectLayout(s, a, b, copy, screen) {
-  const inside = new Set(rectangle(a, b, screen)),
-    origin = screen ?? bounds(a, b),
+export function selectLayout(s, a, b, copy) {
+  const inside = new Set(rectangle(a, b)),
+    origin = bounds(a, b),
     entries = [];
   for (const i of inside) {
     const p = s.plots[i];
@@ -408,9 +405,9 @@ export function applyLayout(state, plan, now = gameNow()) {
     return "";
   });
 }
-export function fieldSteps(s, a, b, seed, now = gameNow(), screen) {
+export function fieldSteps(s, a, b, seed, now = gameNow()) {
   const steps = [];
-  for (const i of rectangle(a, b, screen)) {
+  for (const i of rectangle(a, b)) {
     const p = s.plots[i];
     if (seed === undefined) {
       if (canPlace(s, i, now) && i !== s.mailbox && !s.clearing?.[i])

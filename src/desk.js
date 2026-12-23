@@ -523,7 +523,7 @@ export function farmDesk(state, dialog, actions) {
     $("reviewDraft").textContent = "Review · " + state.draft.length;
     $("reviewDraft").disabled = !state.draft.length;
   }
-  function boxAction(a, b, screen) {
+  function boxAction(a, b) {
     if (a < 0 || b < 0) return say("Select two corners on the farm");
     if (state.tool === "resizeZone") {
       if (!owned(s, a) || !owned(s, b)) return say("Draw within your farm");
@@ -535,7 +535,7 @@ export function farmDesk(state, dialog, actions) {
       return open("zones");
     }
     if (["copyArea", "moveArea"].includes(state.tool)) {
-      const layout = selectLayout(s, a, b, state.tool === "copyArea", screen);
+      const layout = selectLayout(s, a, b, state.tool === "copyArea");
       if (layout.error) return say(layout.error);
       state.layout = layout;
       tool("layoutDrop");
@@ -545,7 +545,7 @@ export function farmDesk(state, dialog, actions) {
     }
     const plant = ["plant", "boxPlant"].includes(state.tool);
     showPlan(
-      fieldSteps(s, a, b, plant ? state.seed : undefined, gameNow(), screen),
+      fieldSteps(s, a, b, plant ? state.seed : undefined, gameNow()),
       plant ? "Plant " + crops[state.seed].name : "Plow field",
       state.tool,
     );

@@ -68,7 +68,14 @@ import { drawAnimal, animalArt } from "./animalart.js";
 import { drawCart } from "./caravan.js";
 import { random, resource, obstacles } from "./land.js";
 import { canPlace, mapRevision, sceneryRevision, plotEdits } from "./farm.js";
-import { ground, offset, tiles, width, height } from "./world.js";
+import {
+  footprintCorners,
+  ground,
+  offset,
+  tiles,
+  width,
+  height,
+} from "./world.js";
 import { mailbox, structure, polygon, ornament, oval } from "./models.js";
 import { center, barn, estate, owned, reserved } from "./farm.js";
 function plot(x, y, size) {
@@ -178,30 +185,16 @@ function zoneOverlays(g, state, labels = false) {
       if (selected == null || zone.id === selected) regions.push(zone);
     }
   }
-  if (state.zoneDrag) regions.push(state.zoneDrag);
   g.save();
   for (const z of regions) {
     if (z.a < 0 || z.b < 0) continue;
-    const { left, top, right, bottom } = bounds(z.a, z.b),
-      color = z.demolish
-        ? "#dc4535"
-        : state.tool === "priority" && state.management
-          ? state.management.view.palette[state.management.rank]
-          : zones[z.kind][1];
-    const corner = z.points?.[0] ?? ground(left, top);
+    const area = bounds(z.a, z.b);
+    const { left, top, right, bottom } = area;
+    const color = zones[z.kind][1];
+    const points = footprintCorners(area);
+    const corner = points[0];
     if (!labels) {
-      polygon(
-        g,
-        color + "24",
-        z.points ?? [
-          corner,
-          ground(right + 1, top),
-          ground(right + 1, bottom + 1),
-          ground(left, bottom + 1),
-        ],
-        color,
-        3,
-      );
+      polygon(g, color + "24", points, color, 3);
       continue;
     }
     if (state.tool === "resizeZone") {
@@ -211,7 +204,6 @@ function zoneOverlays(g, state, labels = false) {
           oval(g, c.x, c.y, 7 / state.camera.z, 7 / state.camera.z, "#ffe998");
         }
     }
-    if (z.points) continue;
     const text = z.id
       ? label(z)
       : right - left + 1 + " × " + (bottom - top + 1);
@@ -226,16 +218,85 @@ function zoneOverlays(g, state, labels = false) {
     g.fillStyle = "white";
     g.fillText(text, corner.x, corner.y - 3);
   }
+  drawAreaPreview(g, state, labels);
   g.restore();
 }
+
+function drawAreaPreview(g, state, labels) {
+  const area = state.zoneDrag ?? state.selection;
+  if (!area || area.a < 0 || area.b < 0) return;
+  const grid = bounds(area.a, area.b);
+  const points = footprintCorners(grid);
+  const work = area === state.selection;
+  const color =
+    work && !area.jobs.length
+      ? "#e8ab8f"
+      : area.demolish
+        ? "#ff8270"
+        : state.tool === "priority" && state.management
+          ? state.management.view.palette[state.management.rank]
+          : "#80f4b0";
+  const scale = state.camera.z;
+  if (!labels) {
+    polygon(g, color + "42", points, "#173b34c0", 5 / scale);
+    polygon(g, null, points, color, 2.5 / scale);
+    return;
+  }
+  if (work) {
+    // Keep individual eligible tiles visible without breaking up the shared footprint.
+    for (const i of jobTiles(area.jobs)) {
+      const u = i % tiles,
+        v = Math.floor(i / tiles);
+      const middle = ground(u + 0.5, v + 0.5);
+      if (
+        Math.abs(middle.x - state.camera.x) > state.w / 2 / scale + 40 ||
+        Math.abs(middle.y - state.camera.y) > state.h / 2 / scale + 25
+      )
+        continue;
+      polygon(
+        g,
+        "#dcffe52c",
+        [
+          ground(u + 0.16, v + 0.16),
+          ground(u + 0.84, v + 0.16),
+          ground(u + 0.84, v + 0.84),
+          ground(u + 0.16, v + 0.84),
+        ],
+        "#f4fff3c4",
+        1.3 / scale,
+      );
+    }
+  }
+  for (const point of points) {
+    oval(g, point.x, point.y, 5 / scale, 5 / scale, "#173b34");
+    oval(g, point.x, point.y, 3.2 / scale, 3.2 / scale, color);
+  }
+  const label =
+    grid.right - grid.left + 1 + " × " + (grid.bottom - grid.top + 1);
+  const corner = points[0];
+  g.font = "bold " + 12 / scale + "px system-ui";
+  g.textAlign = "center";
+  const w = g.measureText(label).width + 16 / scale;
+  g.fillStyle = "#173b34";
+  g.beginPath();
+  g.roundRect(
+    corner.x - w / 2,
+    corner.y - 23 / scale,
+    w,
+    18 / scale,
+    5 / scale,
+  );
+  g.fill();
+  g.fillStyle = color;
+  g.fillText(label, corner.x, corner.y - 10 / scale);
+}
+
 function drawOrders(g, state, visible) {
   const sets = [];
   for (const w of Object.values(state.game.valley.workers)) {
     if (w.queue.length) sets.push(jobTiles(w.queue));
   }
-  const selected = state.selection?.jobs;
-  if (!sets.length && !selected?.length) return;
-  const box = selected?.length ? jobTiles(selected) : null;
+  if (!sets.length) return;
   if (
     sets.length &&
     state.camera.z < 0.78 &&
@@ -253,15 +314,13 @@ function drawOrders(g, state, visible) {
       state.orderLayer = { sets: sets.slice(), tiles };
     }
     drawPatches(g, state, 0, state.orderLayer.tiles);
-    sets.length = 0;
-    if (!box) return;
+    return;
   }
   const c = state.camera,
     hw = state.w / 2 / c.z + 45,
     hh = state.h / 2 / c.z + 30;
   for (const { i, x, y } of visible) {
     if (i < 0 || Math.abs(x - c.x) > hw || Math.abs(y - c.y) > hh) continue;
-    if (box?.has(i)) marker(g, x, y, "box");
     for (const orders of sets)
       if (orders.has(i)) {
         marker(g, x, y, "order");
@@ -284,20 +343,6 @@ function workerMarkers(g, state, now) {
   // At map scale a dash is less than a pixel. Draw all routes in one pass.
   const routes = state.camera.z < 0.25 ? new Path2D() : null;
   g.save();
-  const box = state.selection;
-  if (box && box.a >= 0 && box.b >= 0) {
-    const { left, top, right, bottom } = bounds(box.a, box.b);
-    const points = box.points ?? [
-      ground(left, top),
-      ground(right + 1, top),
-      ground(right + 1, bottom + 1),
-      ground(left, bottom + 1),
-    ];
-    const good = box.jobs.length > 0;
-    polygon(g, good ? "#34dfbd1e" : "#ed756b28", points, "#193b37b5", 5);
-    polygon(g, null, points, good ? "#e8fff4" : "#ffb097", 2.5);
-    for (const p of points) oval(g, p.x, p.y, 4.5, 4.5, "#fff3bf");
-  }
   for (const [k, w] of Object.entries(state.game.valley.workers)) {
     const a = state.people[k],
       job = w.queue[0];

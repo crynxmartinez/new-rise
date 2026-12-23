@@ -65,7 +65,6 @@ import {
   constrain,
   project,
   tileAt,
-  screenBox,
 } from "./world.js";
 import {
   center,
@@ -871,7 +870,6 @@ function workerBox(end) {
     end,
     state.herd,
     gameNow(),
-    drag.work.screen,
   );
 }
 function resizeOrigin(i) {
@@ -955,12 +953,6 @@ canvas.onpointerdown = (e) => {
           start: resizeOrigin(pick(x, y)),
           harvestArea,
           customBox,
-          screenMode:
-            !e.ctrlKey &&
-            !e.metaKey &&
-            (state.tool === "work" ||
-              harvestArea ||
-              (customBox && state.tool !== "resizeZone")),
         }
       : null,
     movingMail,
@@ -987,11 +979,7 @@ function moveDrag(e) {
     return;
   }
   if (drag.work) {
-    if (drag.work.screenMode) {
-      const from = project(state.camera, state.w, state.h, drag.x, drag.y),
-        to = project(state.camera, state.w, state.h, e.clientX, e.clientY);
-      drag.work.screen = screenBox(from, to);
-    }
+    const end = pick(e.clientX, e.clientY);
     if (
       ["zone", "priority", "protect", "regrow", "demolish"].includes(
         state.tool,
@@ -1001,23 +989,12 @@ function moveDrag(e) {
     ) {
       state.zoneDrag = {
         a: drag.work.start,
-        b: pick(e.clientX, e.clientY),
-        points: drag.work.screen?.points,
+        b: end,
         demolish: state.tool === "demolish",
-        kind:
-          state.tool === "regrow" || state.tool === "demolish"
-            ? 3
-            : drag.work.harvestArea ||
-                drag.work.customBox ||
-                state.tool === "priority" ||
-                state.tool === "protect"
-              ? 6
-              : state.zoneKind,
       };
       return;
     }
-    const end = pick(e.clientX, e.clientY);
-    if (drag.work.screenMode || state.selection?.b !== end) {
+    if (state.selection?.b !== end) {
       state.selection = workerBox(end);
       state.boxText =
         end < 0 || drag.work.start < 0
@@ -1162,9 +1139,8 @@ canvas.onpointerup = (e) => {
       }
       const a = drag.work.start,
         b = pick(e.clientX, e.clientY);
-      const screen = drag.work.screen;
       finishDrag();
-      return ui.boxAction(a, b, screen);
+      return ui.boxAction(a, b);
     }
     if (state.tool === "priority") {
       const a = drag.work.start,
@@ -1211,7 +1187,6 @@ canvas.onpointerup = (e) => {
         drag.work.start,
         pick(e.clientX, e.clientY),
         gameNow(),
-        drag.work.screen,
       );
       finishDrag();
       if (!count) return ui.say("No ripe crops or fruit inside this box");

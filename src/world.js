@@ -43,34 +43,14 @@ export function project(camera, w, h, x, y) {
     y: camera.y + (y - h / 2) / camera.z,
   };
 }
-// Convert all four corners, since the isometric axes are not screen axes.
-export function screenBox(a, b) {
-  const points = [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }];
-  const grid = points.map(tileAt);
-  const range = (axis) =>
-    grid.map((p) => clamp(Math.floor(p[axis]), 0, tiles - 1));
-  const u = range("u"),
-    v = range("v");
-  const minX = Math.min(a.x, b.x),
-    maxX = Math.max(a.x, b.x),
-    minY = Math.min(a.y, b.y),
-    maxY = Math.max(a.y, b.y);
-  return {
-    points,
-    left: Math.min(...u),
-    right: Math.max(...u),
-    top: Math.min(...v),
-    bottom: Math.max(...v),
-    has(i) {
-      const p = ground((i % tiles) + 0.5, Math.floor(i / tiles) + 0.5);
-      return (
-        p.x >= minX - 0.5 &&
-        p.x <= maxX + 0.5 &&
-        p.y >= minY - 0.5 &&
-        p.y <= maxY + 0.5
-      );
-    },
-  };
+// Extend one full tile past the inclusive selection on each far edge.
+export function footprintCorners({ left, top, right, bottom }) {
+  return [
+    ground(left, top),
+    ground(right + 1, top),
+    ground(right + 1, bottom + 1),
+    ground(left, bottom + 1),
+  ];
 }
 export function zoomAt(camera, w, h, x, y, z) {
   const p = project(camera, w, h, x, y);

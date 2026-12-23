@@ -12,11 +12,15 @@ import {
 } from "../src/valley.js";
 import { saveRanch, ranchStatus, room } from "../src/breeding.js";
 import { watchMoney } from "../src/operations.js";
-import { screenBox } from "../src/world.js";
-import { center } from "../src/farm.js";
+import { footprintCorners, ground } from "../src/world.js";
 import { workBox } from "../src/workbox.js";
-import { historyEdit, resizeZone, fieldSteps } from "../src/layout.js";
-import { createZone } from "../src/routines.js";
+import {
+  historyEdit,
+  resizeZone,
+  fieldSteps,
+  rectangle,
+} from "../src/layout.js";
+import { bounds, createZone } from "../src/routines.js";
 import { findLot } from "../src/placement.js";
 import { yardPlan } from "../src/yard.js";
 import { advanceBackground } from "../src/background.js";
@@ -161,7 +165,7 @@ test("ledger includes plowing and seeds and rejects unsafe imported categories",
   s.valley.book.entries["<img>"] = { count: 1, gold: 3 };
   assert.equal(valid(s), false);
 });
-test("screen selection uses projected centers and zone resize has undo and redo", () => {
+test("tile footprints use inclusive bounds for workers and field tools; zone resize supports undo", () => {
   const s = farm();
   hire(s, 0);
   const state = { game: s },
@@ -171,14 +175,29 @@ test("screen selection uses projected centers and zone resize has undo and redo"
   assert.equal(z.a, 4242);
   assert.equal(historyEdit(state, true), "");
   assert.equal(z.b, 4545);
-  const box = screenBox(center(4242), center(4545));
-  const field = fieldSteps(s, 4242, 4545, undefined, t, box);
+  const ids = [...rectangle(4749, 4444)];
+  assert.equal(ids.length, 24);
+  assert.deepEqual(ids, [...rectangle(4444, 4749)]);
+  assert.ok(ids.includes(4449) && ids.includes(4744));
+  assert.deepEqual(footprintCorners(bounds(4749, 4444)), [
+    ground(44, 44),
+    ground(50, 44),
+    ground(50, 48),
+    ground(44, 48),
+  ]);
+  assert.deepEqual(footprintCorners(bounds(4444, 4444)), [
+    ground(44, 44),
+    ground(45, 44),
+    ground(45, 45),
+    ground(44, 45),
+  ]);
+  const field = fieldSteps(s, 4242, 4545, undefined, t);
+  const jobs = workBox(s, 0, { action: "Plow" }, 4242, 4545, [], t).jobs;
   assert.ok(field.length >= 4);
-  assert.ok(field.every(({ i }) => box.has(i)));
-  const jobs = workBox(s, 0, { action: "Plow" }, 4242, 4545, [], t, box).jobs;
-  assert.ok(jobs.length >= 4);
-  assert.ok(jobs.every((j) => box.has(j.i)));
-  assert.ok(!jobs.some((j) => j.i === 4245));
+  assert.deepEqual(
+    field.map(({ i }) => i).sort(),
+    jobs.map(({ i }) => i).sort(),
+  );
 });
 test("find space returns a buildable yard and names a blocking tile", () => {
   const s = farm();

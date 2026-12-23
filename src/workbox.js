@@ -57,7 +57,7 @@ function matches(s, i, action, now, previous) {
 
 // A box is a one-time order. Rebuild the selection at release so moving animals,
 // completed work and a shrinking rectangle never leave stale targets behind.
-export function workBox(s, k, job, a, b, herd = [], now = gameNow(), screen) {
+export function workBox(s, k, job, a, b, herd = [], now = gameNow()) {
   const { action, choice = 0 } = job;
   const worker = s.valley.workers[k];
 
@@ -67,7 +67,6 @@ export function workBox(s, k, job, a, b, herd = [], now = gameNow(), screen) {
   const ranch = action === "Feed" || action === "Collect";
   const room = MAX_ORDERS - worker.queue.length;
   const box = { a, b, jobs, full: false, action };
-  if (screen) box.points = screen.points;
   if (a < 0 || b < 0 || a >= SIZE * SIZE || b >= SIZE * SIZE) return box;
   for (const other of Object.values(s.valley.workers)) {
     const claims = reservations(other.queue, other === worker);
@@ -86,12 +85,7 @@ export function workBox(s, k, job, a, b, herd = [], now = gameNow(), screen) {
   if (ranch) {
     for (const [id, animal] of s.animals.entries()) {
       const i = herd[id]?.cell ?? animal.lastCell ?? animal.home;
-      if (
-        !owned(s, i) ||
-        claimed(id) ||
-        !(screen ? screen.has(i) : contains(box, i))
-      )
-        continue;
+      if (!owned(s, i) || claimed(id) || !contains(box, i)) continue;
       if (
         action === "Collect"
           ? animal.ready <= now
@@ -100,7 +94,7 @@ export function workBox(s, k, job, a, b, herd = [], now = gameNow(), screen) {
         add(i, id);
     }
   } else {
-    const { left, top, right, bottom } = screen ?? bounds(a, b);
+    const { left, top, right, bottom } = bounds(a, b);
     // Alternate row direction to avoid walking back across the field after every row.
     const stepY = Math.floor(a / SIZE) === top ? 1 : -1;
     let forward = a % SIZE === left;
@@ -108,7 +102,7 @@ export function workBox(s, k, job, a, b, herd = [], now = gameNow(), screen) {
       const y = stepY > 0 ? top + row : bottom - row;
       for (let col = 0; col <= right - left; col++) {
         const i = index(forward ? left + col : right - col, y);
-        if (claimed(i) || (screen && !screen.has(i))) continue;
+        if (claimed(i)) continue;
         if (matches(s, i, action, now, previous.get(i))) add(i);
       }
       forward = !forward;
@@ -127,12 +121,7 @@ export function boxLabel(s, box) {
       ? PLOW_COST
       : obstacles.find((o) => o.action === action)?.cost;
   let label =
-    (box.points
-      ? "Screen box · "
-      : right - left + 1 + " × " + (bottom - top + 1) + " · ") +
-    action +
-    " × " +
-    n;
+    right - left + 1 + " × " + (bottom - top + 1) + " · " + action + " × " + n;
   if (unit && n)
     label +=
       " · " + unit * n + " gold" + (unit * n > s.coins ? " (short)" : "");

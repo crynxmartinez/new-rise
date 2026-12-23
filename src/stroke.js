@@ -4,9 +4,9 @@ import { fruitReady } from "./orchard.js";
 import { bounds } from "./routines.js";
 
 // Use a single time for the entire selection. No plot scans during pointer movement.
-export function harvestBox(s, a, b, now, screen) {
+export function harvestBox(s, a, b, now) {
   if (a < 0 || b < 0 || a >= SIZE * SIZE || b >= SIZE * SIZE) return 0;
-  const { left, top, right, bottom } = screen ?? bounds(a, b);
+  const { left, top, right, bottom } = bounds(a, b);
   let n = 0;
   for (let v = top; v <= bottom; v++)
     for (let u = left; u <= right; u++) {
@@ -14,7 +14,6 @@ export function harvestBox(s, a, b, now, screen) {
         p = s.plots[i];
       if (
         !p ||
-        (screen && !screen.has(i)) ||
         !(p.id !== undefined ? remaining(p, now) === 0 : fruitReady(p, now))
       )
         continue;
