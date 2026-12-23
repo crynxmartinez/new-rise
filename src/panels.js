@@ -1152,9 +1152,11 @@ export function interact(
       back();
       break;
     case "product":
-      if (!sellProduct(s, n, +q))
-        say("Check stock and gold capacity in the barn");
-      back();
+      if (sellProduct(s, n, +q)) back();
+      else {
+        open(view);
+        say("Stock, price or gold space changed. Check the updated amounts.");
+      }
       break;
     case "contract": {
       const id = n % 5;

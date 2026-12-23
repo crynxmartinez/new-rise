@@ -360,6 +360,42 @@ function card(pic, name, quantity, details, actions = "", locked = false) {
     "</div></article>"
   );
 }
+const byproducts = [
+  { key: "wax", name: "Beeswax", icon: "goods7", price: 18 },
+  { key: "fertilizer", name: "Fertilizer", icon: "goods6", price: 12 },
+];
+function saleCard(icon, name, have, unit, action, space, bonus = false) {
+  const qty = Math.min(have, Math.floor(space / unit));
+  const limited = qty < have;
+  const info = unit + " gold each" + (bonus ? " · +15%" : "");
+  const summary = !qty
+    ? "Spend " + (unit - space) + " gold or build a bank to sell 1"
+    : qty === 1
+      ? "Only 1 fits in gold storage"
+      : (qty * unit).toLocaleString() +
+        " gold · " +
+        (limited
+          ? (have - qty).toLocaleString() + " left in barn"
+          : "Entire stack");
+  return card(
+    icon,
+    name,
+    have,
+    info +
+      (limited || qty > 1
+        ? '<span class="sale-summary">' + summary + "</span>"
+        : ""),
+    button("Sell 1", action + ":1", !qty, qty === 1) +
+      (qty > 1
+        ? button(
+            limited ? "Sell max · " + qty.toLocaleString() : "Sell all",
+            action + ":" + qty,
+            false,
+            true,
+          )
+        : ""),
+  );
+}
 const groups = [
   ["stock", "Fruit, crafts & special goods", products],
   ["produce", "Produce", crops],
@@ -1674,42 +1710,38 @@ export function hud(state, commit) {
             }
             const action = "trade:" + i + ":";
             const locked = c.level > s.level;
+            if (selling && !locked)
+              return saleCard(
+                view + i,
+                c.name,
+                have,
+                unitPrice,
+                "trade:" + i,
+                goldSpace,
+                inSeason(i, calendar(s).season),
+              );
             const details =
               unitPrice +
               " gold" +
               (view === "seeds"
                 ? " · " + c.seconds + "s to grow" + cropInfo(c)
-                : " each" +
-                  (selling && inSeason(i, calendar(s).season)
-                    ? " · +15%"
-                    : ""));
+                : " each");
             const actions = locked
               ? button("View upgrade", "upgrade")
               : button(
-                  selling ? "Sell 1" : "Buy 1",
+                  "Buy 1",
                   action + 1,
-                  selling
-                    ? goldSpace < unitPrice
-                    : s.coins < unitPrice ||
-                        (view === "materials" && !room(s, i)),
+                  s.coins < unitPrice || (view === "materials" && !room(s, i)),
                   true,
                 ) +
-                (selling
-                  ? have > 1
-                    ? button(
-                        "All · " + have * unitPrice,
-                        action + have,
-                        have * unitPrice > goldSpace,
-                      )
-                    : ""
-                  : view === "seeds"
-                    ? button("Qty…", "seedQuantity:" + i, s.coins < unitPrice)
-                    : button(
-                        "×5",
-                        action + 5,
-                        s.coins < unitPrice * 5 ||
-                          (view === "materials" && room(s, i) < 5),
-                      ));
+                (view === "seeds"
+                  ? button("Qty…", "seedQuantity:" + i, s.coins < unitPrice)
+                  : button(
+                      "×5",
+                      action + 5,
+                      s.coins < unitPrice * 5 ||
+                        (view === "materials" && room(s, i) < 5),
+                    ));
             return card(
               view + i,
               c.name,
@@ -1730,18 +1762,13 @@ export function hud(state, commit) {
                 const quantity = s.goods[i];
                 return !quantity
                   ? ""
-                  : card(
+                  : saleCard(
                       "goods" + i,
                       a.product,
                       quantity,
-                      price(s, a.price, 60 + i) + " gold each",
-                      button("Sell 1", "goods:" + i + ":1", false, true) +
-                        (quantity > 1
-                          ? button(
-                              "All · " + quantity * price(s, a.price, 60 + i),
-                              "goods:" + i + ":" + quantity,
-                            )
-                          : ""),
+                      price(s, a.price, 60 + i),
+                      "goods:" + i,
+                      goldSpace,
                     );
               })
               .join(""),
@@ -1756,20 +1783,14 @@ export function hud(state, commit) {
                 const q = s.valley.stock[n],
                   unit = price(s, a.price, 40 + n);
                 return q
-                  ? card(
+                  ? saleCard(
                       "stock" + n,
                       a.name,
                       q,
-                      unit +
-                        " gold each" +
-                        (inSeason(40 + n, calendar(s).season) ? " · +15%" : ""),
-                      button("Sell 1", "product:" + n + ":1", false, true) +
-                        (q > 1
-                          ? button(
-                              "All · " + q * unit,
-                              "product:" + n + ":" + q,
-                            )
-                          : ""),
+                      unit,
+                      "product:" + n,
+                      goldSpace,
+                      inSeason(40 + n, calendar(s).season),
                     )
                   : "";
               })
@@ -1787,22 +1808,24 @@ export function hud(state, commit) {
           '<div class="empty">' +
           portrait("harvest") +
           "<h2>No produce to sell</h2><small>Harvest a crop or collect goods from an animal.</small></div>";
-      if (selling) {
-        if (s.wax)
-          html += row(
-            "goods7",
-            "Beeswax",
-            s.wax + " stored · 18 gold each",
-            button("Sell all", "byproduct:wax"),
+      if (selling && (s.wax || s.fertilizer))
+        html +=
+          "<h2>Byproducts</h2>" +
+          grid(
+            byproducts
+              .filter(({ key }) => s[key])
+              .map(({ key, name, icon, price }) =>
+                saleCard(
+                  icon,
+                  name,
+                  s[key],
+                  price,
+                  "byproduct:" + key,
+                  goldSpace,
+                ),
+              )
+              .join(""),
           );
-        if (s.fertilizer)
-          html += row(
-            "goods6",
-            "Fertilizer",
-            s.fertilizer + " stored · 12 gold each",
-            button("Sell all", "byproduct:fertilizer"),
-          );
-      }
       if (selling)
         html =
           '<div class="courier">' +
@@ -2081,11 +2104,17 @@ export function hud(state, commit) {
       }
       return;
     }
-    if (cmd === "byproduct" && ["wax", "fertilizer"].includes(i) && s[i]) {
-      const gold = s[i] * (i === "wax" ? 18 : 12);
-      if (room(s, 2) < gold) return say("Make room for gold or build a bank");
+    if (cmd === "byproduct") {
+      const item = byproducts.find(({ key }) => key === i);
+      const qty = Number(q);
+      if (!item || !Number.isSafeInteger(qty) || qty < 1) return;
+      const gold = qty * item.price;
+      if (qty > (s[i] || 0) || room(s, 2) < gold) {
+        open("sell");
+        return say("Stock or gold space changed. Check the updated amounts.");
+      }
       pay(s, gold, "Byproduct sales");
-      s[i] = 0;
+      s[i] -= qty;
       commit();
       refresh();
       open("sell");
@@ -2096,7 +2125,10 @@ export function hud(state, commit) {
         commit();
         refresh();
         open("sell");
-      } else say("Check stock and gold capacity in the barn");
+      } else {
+        open("sell");
+        say("Stock or gold space changed. Check the updated amounts.");
+      }
       return;
     }
     if (cmd === "watch") {
@@ -2234,6 +2266,9 @@ export function hud(state, commit) {
         commit();
         refresh();
         if (current === "sell") open(current);
+      } else if (current === "sell") {
+        open("sell");
+        say("Stock, price or gold space changed. Check the updated amounts.");
       } else say("Check your balance and storage in the barn");
     } else if (cmd === "build") {
       if (upgrade(s)) {
