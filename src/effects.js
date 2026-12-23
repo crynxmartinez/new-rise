@@ -4,6 +4,8 @@ import { oval } from "./cropart.js";
 // arc worked out from its index, so nothing is stored per particle.
 export const EFFECT_MS = 1150;
 const palettes = {
+  plant: ["#b9e86a", "#7cc345", "#579b38"],
+  unplow: ["#c28c56", "#dcb283", "#9dce59"],
   harvest: ["#8ed043", "#ffd34e", "#5ea332", "#ffb02e"],
   water: ["#8fe5ff", "#4db9ea", "#d9f8ff"],
   coin: ["#ffe588", "#ffc63d", "#fff6cf"],
@@ -16,7 +18,9 @@ export function drawEffect(g, fx, now, lowPower) {
   const life = fx.kind === "party" ? 2600 : EFFECT_MS;
   const a = (now - fx.start) / life;
   if (a >= 1 || a < 0) return;
-  const kind = fx.dust ? "dust" : fx.kind || "spark",
+  // Drag tools pass their tool name, even when they have no custom effect.
+  const requested = fx.dust ? "dust" : fx.kind;
+  const kind = Object.hasOwn(palettes, requested) ? requested : "spark",
     colors = palettes[kind],
     party = kind === "party";
   const count = Math.ceil((pieces[kind] ?? 9) * (lowPower ? 0.35 : 1));
