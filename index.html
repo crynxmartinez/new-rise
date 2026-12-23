@@ -2,11 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>New Rise • Homestead</title>
     <link rel="stylesheet" href="./src/map.css" />
     <link rel="stylesheet" href="./src/manager.css" />
     <link rel="stylesheet" href="./src/guide.css" />
+    <link rel="stylesheet" href="./src/phone.css" />
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -22,7 +23,7 @@
       ></canvas>
       <button class="plate" id="home" title="Open storage and upgrades">
         <canvas data-icon="barn"></canvas
-        ><span>New Rise<small id="level"></small></span>
+        ><span>New Rise<small id="level"></small></span><b id="phoneLevel" hidden></b>
       </button>
       <div id="resources" class="plate">
         <button id="bank" title="Open market">
@@ -160,6 +161,7 @@
         </div>
         <div id="toolPanel">
           <div id="soilTools" hidden>
+            <button id="rotateSite" class="plate" hidden>Rotate</button>
             <button id="findLot" class="plate" hidden>Find space</button>
             <button id="fieldBox" class="plate">Select box</button>
             <button id="unplow" class="plate">Restore grass</button>
@@ -168,6 +170,21 @@
           <button id="mode" class="plate" title="Cancel tool" hidden></button>
         </div>
       </nav>
+      <div id="phoneTop" hidden>
+        <button id="farmMenu" popovertarget="farmDrawer" aria-label="Farm menu">
+          <svg width="23" height="20" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 3h18M3 10h18M3 17h18"/>
+          </svg>
+          Menu
+        </button>
+      </div>
+      <div id="phoneQuick" hidden></div>
+      <section id="farmDrawer" popover aria-label="Farm menu">
+        <div class="plate">
+          <header>Farm menu<button id="closeDrawer" aria-label="Close farm menu">×</button></header>
+          <div id="farmLinks"></div>
+        </div>
+      </section>
       <div id="tip" hidden></div>
       <div id="status" role="status" hidden></div>
       <dialog class="plate" aria-labelledby="title">

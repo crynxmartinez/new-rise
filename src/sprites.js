@@ -1,3 +1,4 @@
+import { festivalDecor } from "./festivalart.js";
 import { utilityIcon } from "./utilityicons.js";
 import {
   crop,
@@ -182,20 +183,25 @@ export function drawPose(
   }
   const moving = a.walking || a.working || a.next != null || a.reaction > 0;
   // Keep movement smooth, but share the redraw budget across a crowded pasture.
-  const rate = crowdedHerd
-    ? moving
-      ? 14
-      : 6
-    : moving
-      ? far
-        ? 15
-        : 24
-      : far
-        ? 6
-        : 12;
+  const rate =
+    crowdedHerd && far
+      ? moving
+        ? 8
+        : 4
+      : crowdedHerd
+        ? moving
+          ? 14
+          : 6
+        : moving
+          ? far
+            ? 15
+            : 24
+          : far
+            ? 6
+            : 12;
   const frame = Math.floor(t * rate + ((id * 0.618) % 1));
   const density = far
-    ? Math.max(0.5, scale)
+    ? scale
     : crowdedHerd && reduced && scale <= 1.5
       ? 1
       : Math.min(reduced ? 1.5 : 2, scale);
@@ -221,7 +227,7 @@ export function drawPose(
     ((a.walking && !a.working) ||
       (a.working && ["Harvest", "Pick", "Plow"].includes(a.job?.action)));
   const ready = share && data.ready <= now;
-  const steps = 8;
+  const steps = far ? 4 : 8;
   const stride =
     share && a.next != null
       ? Math.round(
@@ -237,9 +243,11 @@ export function drawPose(
         a.coat,
         a.rare,
         a.face,
-        ["Sleeping", "Dust bathing"].indexOf(a.action),
+        a.action,
         stride,
-        stride < 0 || a.kind === 7 ? Math.floor(t * 5 + a.id * 1.618) % 4 : 0,
+        stride < 0 || a.kind === 7
+          ? Math.floor(t * 5 + a.id * 1.618) % (far ? 2 : 4)
+          : 0,
         Math.round(a.dip * 2),
         Math.round(a.settle * 2),
         ready,
@@ -253,7 +261,7 @@ export function drawPose(
           a.k,
           a.face,
           !!a.walking,
-          a.working ? a.job.action : "",
+          a.working ? a.job?.action : "",
           Math.round(Math.sin(a.step) * 5),
           a.load ? a.cargoKind : "",
         ].join()
@@ -509,7 +517,15 @@ function wildflower(g, r, season) {
   for (let k = 0; k < 5; k++) {
     const x = Math.sin(k * 16 + r) * 14,
       y = Math.cos(k * 12 + r) * 9;
-    oval(g, x, y, 1.5, season === 3 ? 3 : 4, grass[season], k % 2 ? 0.56 : -0.5);
+    oval(
+      g,
+      x,
+      y,
+      1.5,
+      season === 3 ? 3 : 4,
+      grass[season],
+      k % 2 ? 0.56 : -0.5,
+    );
     // Only dry stems stand above the snow.
     if (r < 0.07 && season < 3) {
       oval(g, x, y - 3, 2.7, 2.7, r < 0.025 ? "#ffc638" : "#fff9da");
@@ -545,6 +561,21 @@ export function drawTree(g, style, season = 0) {
     140,
     140,
   );
+}
+// Reuse a single small canvas for the bunting. It sways by only a couple
+// of pixels, so the world map needs just one pose for each season.
+export function drawFestival(g, season, t) {
+  const pose = far ? 0 : Math.floor(t * (reduced ? 8 : 16));
+  const image = images.get(
+    "festival" + season,
+    Math.min(2, scale),
+    320,
+    204,
+    104,
+    (ctx) => festivalDecor(ctx, season, t),
+    pose,
+  );
+  g.drawImage(image, -160, -104, 320, 204);
 }
 export function drawBarn(g, level, t, night) {
   g.drawImage(

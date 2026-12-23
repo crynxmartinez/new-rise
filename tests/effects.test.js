@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawEffect } from "../src/effects.js";
+import { drawEffect, queueEffect, pruneEffects } from "../src/effects.js";
 
 function render(kind, lowPower, dust = false) {
   const colors = [];
@@ -25,6 +25,21 @@ function render(kind, lowPower, dust = false) {
   for (const color of colors) assert.match(color, /^#[a-f0-9]{6}$/i);
   return colors;
 }
+
+test("overlapping jobs keep celebrations but cap effects and expire without drawing", () => {
+  const state = { effects: [], lowPower: false };
+  for (const lowPower of [false, true]) {
+    state.lowPower = lowPower;
+    queueEffect(state, { kind: "party", start: 0 });
+    for (let i = 0; i < 10000; i++)
+      queueEffect(state, { kind: "harvest", start: 1 });
+    assert.equal(state.effects.length, lowPower ? 18 : 36);
+    pruneEffects(state.effects, 1200);
+    assert.deepEqual(state.effects, [{ kind: "party", start: 0 }]);
+    pruneEffects(state.effects, 2600);
+    assert.equal(state.effects.length, 0);
+  }
+});
 
 test("every drag tool draws valid particles in both detail modes", () => {
   for (const tool of ["plow", "plant", "water", "harvest", "unplow"]) {

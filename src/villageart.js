@@ -194,7 +194,7 @@ export function person(g, a) {
     line(g, d * 4, -15, x, y, 6, "#394354");
     line(g, x - 1, y, x + 3, y, 5, "#623a25");
   }
-  const striking = a.working && a.swing != null;
+  const striking = a.working && a.job && a.swing != null;
   const lift = striking
     ? Math.sin(Math.PI * Math.max(0, (a.swing - 0.11) / 0.89) ** 1.65) ** 2
     : 0;

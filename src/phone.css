@@ -1,0 +1,762 @@
+/* On phones, keep a clear corridor between the status strip and the tool belt. */
+#farmDrawer {
+  display: none;
+}
+@media (max-width: 770px), (max-height: 540px) and (max-width: 1100px) {
+  main {
+    --phone-edge: max(8px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --north: max(8px, env(safe-area-inset-top));
+    --south: max(8px, env(safe-area-inset-bottom));
+    --belt: 68px;
+    --line: 1px solid #ebca81;
+    --glass: linear-gradient(160deg, #214b45fa, #102e30fc);
+    --rim: 0 2px 0 1px #372b19ad, 0 4px 10px #142e2836, inset 0 1px #ffffff21;
+  }
+  main button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main aside,
+  main #barn,
+  #phoneTop #home span,
+  #phoneTop #storage small {
+    display: none;
+  }
+  main #phoneTop {
+    position: absolute;
+    inset: var(--north) var(--phone-edge) auto;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: center;
+    grid-template-rows: 52px 42px;
+    gap: 6px;
+    pointer-events: none;
+  }
+  #phoneTop > *,
+  main #phoneQuick > *,
+  main #zoom,
+  main nav.plate {
+    pointer-events: auto;
+    background: var(--glass);
+    border: var(--line);
+    box-shadow: var(--rim);
+    border-radius: 15px;
+  }
+  #phoneTop > :is(button, div),
+  main #phoneQuick > button {
+    position: static;
+    margin: 0;
+    translate: none;
+    transform: none;
+    height: 100%;
+    min-width: 0;
+    width: auto;
+    padding: 0 9px;
+    font: bold 14px Georgia;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  #phoneTop #home canvas {
+    width: 41px;
+    height: 41px;
+  }
+  #phoneTop #phoneLevel {
+    font: bold 16px Georgia;
+    color: #ffdf9a;
+  }
+  #phoneTop #resources {
+    display: flex;
+    justify-content: space-evenly;
+    gap: 2px;
+    padding: 0 2px;
+  }
+  #phoneTop #resources button {
+    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 0 4px;
+    font: 700 clamp(12px, 3.7vw, 16px) system-ui;
+  }
+  #phoneTop #resources canvas {
+    height: 24px;
+    width: 24px;
+  }
+  #phoneTop #resources #bank {
+    color: #ffdc76;
+  }
+  #phoneTop #resources #storage {
+    border-left: 1px solid #fff2bc3d;
+  }
+  #phoneTop #farmMenu {
+    flex-direction: column;
+    gap: 1px;
+    font: 700 11px system-ui;
+    color: #452f14;
+    background: linear-gradient(#ffe59b, #e8ab4c);
+    justify-self: end;
+  }
+  #phoneTop #journal {
+    justify-self: start;
+    text-align: left;
+    font: 700 11px system-ui;
+  }
+  #phoneTop #journal small {
+    display: block;
+    color: #ffda88;
+    font: 600 11px system-ui;
+  }
+  #phoneTop #sun {
+    display: block;
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+  #phoneTop #quests {
+    justify-self: center;
+    padding: 0 10px;
+  }
+  #phoneTop #mail {
+    flex-direction: row;
+    justify-self: end;
+    gap: 4px;
+    text-decoration: none;
+  }
+  #phoneTop #mail.ready {
+    background: linear-gradient(#457951, #215a44);
+  }
+  #phoneTop #mail canvas {
+    height: 25px;
+    width: 25px;
+  }
+  #phoneTop #mailCount {
+    display: block;
+    font: 700 12px system-ui;
+  }
+  /* Independent rows keep the money strip wide even when weather names grow. */
+
+  #phoneTop #home {
+    grid-area: 1/1/2/4;
+    width: 100%;
+    padding: 0 3px;
+  }
+  #phoneTop #resources {
+    grid-area: 1/4/2/11;
+  }
+  #phoneTop #farmMenu {
+    grid-area: 1/11/2/-1;
+    width: 100%;
+  }
+  #phoneTop #journal {
+    grid-area: 2/1/3/6;
+    width: 100%;
+  }
+  #phoneTop #quests {
+    grid-area: 2/6/3/10;
+    width: 100%;
+  }
+  #phoneTop #mail {
+    grid-area: 2/10/3/-1;
+    width: 100%;
+  }
+  main #phoneQuick,
+  main #zoom {
+    position: absolute;
+    top: auto;
+    bottom: calc(var(--south) + var(--belt) + 9px);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    width: max-content;
+    margin: 0;
+  }
+  main #phoneQuick {
+    left: var(--phone-edge);
+    gap: 6px;
+  }
+  main #phoneQuick > button {
+    font: bold 13px Georgia;
+    text-align: left;
+    padding: 0 8px 0 4px;
+    gap: 3px;
+  }
+  main #phoneQuick canvas {
+    height: 30px;
+    width: 30px;
+  }
+  main #phoneQuick small {
+    display: block;
+    font: 600 10px system-ui;
+    color: #ffdb90;
+  }
+  main #zoom {
+    right: var(--phone-edge);
+    left: auto;
+    padding: 0;
+    gap: 0;
+  }
+  main #zoom button {
+    width: 42px;
+    height: 42px;
+    font: 600 21px system-ui;
+    border: 0;
+  }
+  main #zoom #focus {
+    font-size: 18px;
+    color: #ffd47b;
+  }
+  main nav.plate {
+    position: absolute;
+    bottom: var(--south);
+    left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    width: min(510px, 100vw - 2 * var(--phone-edge));
+    height: var(--belt);
+    padding: 4px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+  }
+  main nav.plate > button:not(#mode) {
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    background: none;
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    border-radius: 11px;
+    font: 700 clamp(10px, 2.9vw, 13px) system-ui;
+    letter-spacing: -0.2px;
+  }
+  main nav.plate > button:not(#mode) canvas {
+    width: 34px;
+    height: 34px;
+  }
+  main nav.plate > button:not(#mode)[aria-pressed="true"],
+  main nav.plate > button:not(#mode):active {
+    color: #fff4cf;
+    background: linear-gradient(#a76a2d, #805023);
+    border-color: var(--gold);
+  }
+  main nav #toolPanel:not(:has(#mode[hidden])) {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 5px;
+    align-items: center;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    pointer-events: none;
+  }
+  main nav #toolPanel #mode,
+  main nav #toolPanel #soilTools,
+  main nav #toolPanel #demolitionTools {
+    position: static;
+    transform: none;
+    pointer-events: auto;
+    max-width: 100%;
+    margin: 0;
+  }
+  main nav #toolPanel #mode {
+    font: 600 12px system-ui;
+    min-height: 40px;
+    padding: 6px 13px;
+    border-radius: 13px;
+  }
+  main #toolPanel #soilTools {
+    display: flex;
+    gap: 6px;
+  }
+  main #toolPanel #soilTools button {
+    min-height: 40px;
+    font: 700 12px system-ui;
+    padding: 6px 12px;
+  }
+  main #toolPanel #demolitionTools {
+    width: 100%;
+  }
+  main:has(#mode:not([hidden])) :is(#zoom, #phoneQuick),
+  main:has(#draftTools:not([hidden])) :is(#zoom, #phoneQuick) {
+    display: none;
+  }
+  main #status {
+    top: calc(var(--north) + 107px);
+    font-size: 12px;
+    max-width: 94vw;
+    z-index: 4;
+  }
+  body.managing main :is(#phoneTop, #phoneQuick, #zoom) {
+    display: none;
+  }
+  main #management {
+    left: var(--phone-edge);
+    top: var(--north);
+    width: min(440px, 100vw - 2 * var(--phone-edge));
+    max-height: 48dvh;
+  }
+  #farmDrawer:is(:popover-open, [data-fallback]:not([hidden])) {
+    display: block;
+    z-index: 12;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: var(--north) var(--phone-edge) var(--south);
+    border: 0;
+    background: #081e2080;
+    color: var(--ivory);
+  }
+  #farmDrawer > div {
+    width: min(100%, 430px);
+    max-height: 100%;
+    overflow: auto;
+    margin-left: auto;
+    background: linear-gradient(145deg, #214b45, #0f2a30);
+    padding: 12px;
+    border-radius: 18px;
+  }
+  #farmDrawer header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 6px;
+    font: bold 22px Georgia;
+    margin: 0 0 8px;
+  }
+  #closeDrawer {
+    width: 42px;
+    height: 42px;
+    font: 24px system-ui;
+    border: 1px solid #d6b778;
+    border-radius: 50%;
+  }
+  #farmLinks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  #farmLinks > button {
+    display: flex;
+    position: static;
+    flex-direction: column;
+    translate: none;
+    min-width: 0;
+    width: auto;
+    min-height: 82px;
+    text-align: center;
+    margin: 0;
+    padding: 6px 1px;
+    gap: 5px;
+    background: linear-gradient(#38645a, #254746);
+    border: 1px solid #82a18588;
+    box-shadow: none;
+    border-radius: 12px;
+    color: var(--ivory);
+    font: 700 12px system-ui;
+  }
+  #farmLinks > button :is(svg, canvas) {
+    width: 31px;
+    height: 31px;
+  }
+  #farmLinks #trader small {
+    font: 600 11px system-ui;
+    color: #ffda88;
+  }
+  #farmLinks #trader.open,
+  main:has(#trader.open) #farmMenu {
+    border-color: #fff6c5;
+  }
+  main:has(#trader.open) #farmMenu::before {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    content: "";
+    border-radius: 50%;
+    width: 10px;
+    height: 10px;
+    background: #468c4a;
+    border: 2px solid #ecf995;
+  }
+  #farmLinks #saveFarm span {
+    display: block;
+  }
+  #farmLinks :is(#map, #social)::before {
+    content: "";
+    width: 28px;
+    height: 28px;
+    background: var(--gold);
+    mask: var(--symbol) center / contain no-repeat;
+  }
+  #farmLinks #map {
+    --symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 5l6-3v17l-6 3zm8-3 6 3v17l-6-3zm8 3 6-3v17l-6 3z'/%3E%3C/svg%3E");
+  }
+  #farmLinks #social {
+    --symbol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='7' r='5'/%3E%3Cpath d='M3 22a9 9 0 0 1 18 0Z'/%3E%3C/svg%3E");
+  }
+}
+@media (max-width: 369px) {
+  #phoneTop #home canvas {
+    width: 29px;
+    height: 29px;
+  }
+  #phoneTop #phoneLevel {
+    font-size: 13px;
+  }
+  #phoneTop #resources canvas {
+    width: 17px;
+    height: 17px;
+  }
+  #phoneTop #resources button {
+    font-size: 11px;
+    gap: 2px;
+  }
+  #phoneTop #sun {
+    display: none;
+  }
+  #phoneTop #quests {
+    gap: 3px;
+    padding: 0;
+    font-size: 12px;
+  }
+  #questCount {
+    font-size: 11px;
+  }
+  #phoneTop #mail canvas {
+    width: 21px;
+  }
+  #phoneTop #mailCount {
+    font-size: 11px;
+  }
+  main #phoneQuick canvas {
+    width: 23px;
+    height: 23px;
+  }
+  main #phoneQuick > button {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  main #zoom button {
+    width: 38px;
+  }
+}
+@media (max-height: 540px) and (max-width: 1100px) and (min-width: 540px) {
+  main {
+    --belt: 55px;
+  }
+  main #phoneTop {
+    grid-template-columns: 80px 1fr 134px 98px 88px 48px;
+    grid-template-rows: 44px;
+  }
+  #phoneTop #home {
+    grid-area: 1/1;
+  }
+  #phoneTop #home canvas {
+    width: 32px;
+    height: 32px;
+  }
+  #phoneTop #phoneLevel {
+    font-size: 14px;
+  }
+  #phoneTop #resources button {
+    font-size: 14px;
+  }
+  #phoneTop #resources {
+    grid-area: 1/2;
+  }
+  #phoneTop #journal {
+    grid-area: 1/3;
+  }
+  #phoneTop #quests {
+    grid-area: 1/4;
+    gap: 4px;
+    padding: 0;
+    font-size: 13px;
+  }
+  #phoneTop #questCount {
+    font-size: 11px;
+  }
+  #phoneTop #mail {
+    grid-area: 1/5;
+  }
+  #phoneTop #farmMenu {
+    grid-area: 1/6;
+  }
+  main nav.plate {
+    width: min(420px, 100vw - 2 * var(--phone-edge) - 245px);
+  }
+  main nav.plate > button:not(#mode) canvas {
+    width: 26px;
+    height: 26px;
+  }
+  main nav.plate > button:not(#mode) {
+    font-size: 11px;
+  }
+  main #phoneQuick,
+  main #zoom {
+    bottom: var(--south);
+    height: var(--belt);
+  }
+  main #phoneQuick > button {
+    padding: 0;
+    width: 50px;
+    flex-direction: column;
+    font-size: 10px;
+  }
+  main #phoneQuick small {
+    display: none;
+  }
+  main #zoom button {
+    width: 36px;
+    height: 50px;
+  }
+  main #status {
+    top: calc(var(--north) + 50px);
+  }
+  main #management {
+    width: min(45vw, 350px);
+    max-height: calc(100dvh - 2 * var(--north) - 66px);
+  }
+  #farmDrawer > div {
+    width: min(650px, 100%);
+  }
+  #farmLinks {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+@media (max-height: 540px) and (min-width: 540px) and (max-width: 760px) {
+  main #phoneTop {
+    grid-template-columns: 68px 1fr 115px 86px 74px 46px;
+  }
+  #phoneTop #resources button {
+    font-size: 12px;
+    padding: 0 2px;
+  }
+  #phoneTop #resources canvas {
+    width: 19px;
+    height: 19px;
+  }
+  #phoneTop #home canvas {
+    width: 26px;
+    height: 26px;
+  }
+  #phoneTop #phoneLevel {
+    font-size: 12px;
+  }
+  #phoneTop #sun {
+    display: none;
+  }
+  #phoneTop #quests {
+    font-size: 12px;
+  }
+  #phoneTop #mail canvas {
+    width: 20px;
+  }
+  #phoneTop #mailCount {
+    font-size: 11px;
+  }
+}
+@media (max-width: 770px), (max-height: 540px) and (max-width: 1100px) {
+  #phoneTop #resources b[data-short] {
+    font-size: 0;
+  }
+  #phoneTop #resources b[data-short]::after {
+    content: attr(data-short);
+    font-size: 13px;
+  }
+  #phoneTop #resources button {
+    min-width: 0;
+  }
+  #phoneTop #journal span:last-child {
+    overflow: hidden;
+    min-width: 0;
+  }
+  #phoneTop #weather,
+  #phoneTop #hour {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #phoneTop #mail {
+    gap: 2px;
+    padding: 0 2px;
+  }
+  #phoneTop #mail canvas {
+    flex-shrink: 0;
+  }
+  main #phoneQuick > button {
+    text-decoration: none;
+  }
+  main #phoneQuick small {
+    max-width: 75px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  main #phoneQuick > button:active,
+  #phoneTop button:active,
+  #farmLinks button:active {
+    filter: brightness(1.4);
+  }
+}
+@media (max-width: 360px), (max-width: 660px) and (max-height: 540px) {
+  #phoneTop #resources b[data-short]::after {
+    font-size: 11px;
+  }
+  #phoneTop #resources button {
+    gap: 2px;
+    padding: 0 1px;
+  }
+}
+
+@media (max-height: 540px) and (min-width: 540px) and (max-width: 640px) {
+  main #phoneTop {
+    grid-template-columns: 64px minmax(0, 1fr) 103px 78px 64px 42px;
+    gap: 4px;
+  }
+  #phoneTop #home canvas {
+    width: 23px;
+    height: 23px;
+  }
+  #phoneTop #mail canvas {
+    display: none;
+  }
+  #phoneTop #quests {
+    font-size: 11px;
+    gap: 2px;
+  }
+  #phoneTop #questCount {
+    font-size: 10px;
+  }
+  #phoneTop #resources {
+    padding: 0;
+  }
+  #phoneTop #resources canvas {
+    width: 15px;
+    height: 15px;
+  }
+  #phoneTop #resources button {
+    font-size: 10px;
+  }
+  #phoneTop #resources b[data-short]::after {
+    font-size: 10px;
+  }
+  #phoneTop #journal {
+    font-size: 10px;
+    padding: 0 3px;
+  }
+  main #zoom button {
+    width: 32px;
+  }
+  main nav.plate {
+    width: calc(100vw - 2 * var(--phone-edge) - 221px);
+  }
+  main nav.plate > button:not(#mode) {
+    font-size: 10px;
+  }
+}
+@media (max-width: 770px), (max-height: 540px) and (max-width: 1100px) {
+  main dialog.plate[open][data-view]:not([data-view="review"]) {
+    max-height: calc(100dvh - var(--north) - var(--south));
+    max-width: calc(100vw - 2 * var(--phone-edge));
+    border-radius: 19px;
+    box-shadow:
+      0 2px 0 1px #402d1d,
+      0 10px 22px #0b1a2055;
+  }
+  main dialog.plate[open] #close,
+  main dialog.plate[open] #openGuide,
+  main dialog.plate[open] #returnPage {
+    min-width: 40px;
+    height: 40px;
+  }
+  main dialog.plate[open] #tabs button,
+  main dialog.plate[open] .action {
+    min-height: 40px;
+  }
+  main dialog.plate[open] #body {
+    min-width: 0;
+    min-height: 0;
+  }
+  main dialog.plate[open] #tabs button,
+  main dialog.plate[open] .action {
+    border-radius: 9px;
+  }
+  main dialog.plate[open] #foot {
+    column-gap: 6px;
+  }
+  main dialog.plate[open] #foot .action {
+    font-size: 12px;
+  }
+  main #management {
+    box-shadow: var(--rim);
+    border-radius: 16px;
+  }
+}
+@media (max-height: 540px) and (max-width: 1100px) {
+  main dialog.plate[data-view][open]:not([data-view="review"]) {
+    padding: 8px 12px;
+  }
+  main dialog.plate[data-view][open] header {
+    margin-bottom: 4px;
+  }
+  main dialog.plate[data-view][open] #title {
+    font-size: 20px;
+  }
+  main
+    dialog.plate[data-view][open]:not([data-view="review"]):has(
+      #tabs > button
+    ) {
+    display: grid;
+    grid-template-columns: clamp(100px, 20vw, 148px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: calc(100vw - 2 * var(--phone-edge));
+    height: calc(100dvh - var(--north) - var(--south));
+    column-gap: 10px;
+  }
+  main dialog[data-view][open] :is(header, #foot) {
+    grid-column: 1/-1;
+  }
+  main
+    dialog.plate[data-view][open]:not([data-view="review"])
+    #tabs:not(:empty) {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    overflow: auto;
+    margin: 0;
+    scrollbar-width: thin;
+    min-height: 0;
+  }
+  main dialog.plate[data-view][open] #tabs button {
+    flex: none;
+    min-width: 0;
+    font-size: 12px;
+    min-height: 38px;
+    white-space: normal;
+  }
+  main dialog.plate[data-view][open] #foot {
+    flex-wrap: nowrap;
+    overflow: auto;
+    max-height: 70px;
+    min-width: 0;
+    scrollbar-width: thin;
+    gap: 5px;
+    padding-top: 4px;
+  }
+  main dialog.plate[data-view][open] #foot > * {
+    flex-shrink: 0;
+  }
+  main dialog.plate[data-view][open] #foot .action {
+    min-height: 38px;
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+}

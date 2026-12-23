@@ -33,8 +33,8 @@ try {
     const body = (await res.text())
       .replaceAll("\r\n", "\n")
       .replace(
-        "  simulate(now, dt);\n  if (state.management)",
-        "  simulate(now, dt);\n  const simStop=performance.now();\n  if (state.management)",
+        "  if (state.management) manager.tick(now);",
+        "  const simStop=performance.now();\n  if (state.management) manager.tick(now);",
       )
       .replace("  paint(\n", "  const drawStart=performance.now();\n  paint(\n")
       .replace(

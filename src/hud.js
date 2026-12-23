@@ -101,7 +101,24 @@ import {
 import { barnModel, ornament, oval, sprig } from "./models.js";
 export const $ = (s) => document.getElementById(s);
 const total = (a) => a.reduce((x, y) => x + y, 0);
+const compactNumber = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+function stockLabel(id, value) {
+  const el = $(id);
+  const text = id === "coins" ? value.toLocaleString() : String(value);
+  if (el.textContent === text) return;
+  el.textContent = text;
+  if (value >= 10000) el.dataset.short = compactNumber.format(value);
+  else delete el.dataset.short;
+}
+const barnLevels = new WeakMap();
 function icon(canvas, level) {
+  if (canvas.dataset.icon === "barn" && canvas.parentElement?.id === "home") {
+    if (barnLevels.get(canvas) === level && barnLevels.has(canvas)) return;
+    barnLevels.set(canvas, level);
+  }
   canvas.width = canvas.height = 144;
   const g = canvas.getContext("2d", { willReadFrequently: true });
   g.scale(3, 3);
@@ -625,7 +642,12 @@ export function hud(state, commit) {
           " · " +
           barnCountdown(s, now)
         : "Barn Lv. " + s.level + " · " + n + " × " + n;
-    if ($("level").textContent !== label) $("level").textContent = label;
+    if ($("level").textContent !== label) {
+      $("level").textContent = label;
+      $("phoneLevel").textContent = state.saveError
+        ? "Save!"
+        : "Lv. " + s.level + (s.barnUntil ? " ↑" : "");
+    }
   }
   function refresh() {
     order.sync();
@@ -637,29 +659,46 @@ export function hud(state, commit) {
     barnLabel(gameNow());
     $("badge").textContent =
       "Lv. " + s.level + (s.barnUntil ? " → " + (s.level + 1) : "");
-    $("coins").textContent = s.coins.toLocaleString();
+    stockLabel("coins", s.coins);
     $("coins").title = "Gold capacity · " + limits(s)[2].toLocaleString();
-    $("stock").textContent =
+    stockLabel(
+      "stock",
       total(s.produce) +
-      total(s.goods) +
-      total(s.valley.stock) +
-      (s.wax || 0) +
-      (s.fertilizer || 0);
+        total(s.goods) +
+        total(s.valley.stock) +
+        (s.wax || 0) +
+        (s.fertilizer || 0),
+    );
     state.ready = readyCount(s);
     $("mailCount").textContent = state.ready
       ? state.ready + " ready"
       : "Orders";
     $("mail").classList.toggle("ready", !!state.ready);
     const mode = $("mode");
+    const phone = !$("phoneTop").hidden;
+    const touchHarvest = phone && state.tool === "harvest";
     desk.refreshTools();
     mode.hidden = !state.tool || !!state.management;
     $("demolitionTools").hidden = state.tool !== "demolish";
     const placing = state.tool === "construct" && state.design !== FENCE;
+    const rotate =
+      phone &&
+      state.tool === "construct" &&
+      (state.design === FENCE ||
+        (!state.withYard &&
+          baseSize(state.design)[0] !== baseSize(state.design)[1]));
+    $("rotateSite").hidden = !rotate;
     $("soilTools").hidden =
-      !placing && !["plow", "plant", "unplow"].includes(state.tool);
+      !rotate &&
+      !touchHarvest &&
+      !placing &&
+      !["plow", "plant", "unplow"].includes(state.tool);
     $("findLot").hidden = !placing;
-    $("unplow").hidden = placing || state.tool === "plant";
-    $("fieldBox").hidden = placing || state.tool === "unplow";
+    $("unplow").hidden =
+      rotate || touchHarvest || placing || state.tool === "plant";
+    $("fieldBox").hidden = rotate || placing || state.tool === "unplow";
+    $("fieldBox").textContent =
+      touchHarvest && state.harvestBox ? "Use brush" : "Select box";
     mode.textContent =
       state.boxText ||
       {
@@ -704,7 +743,8 @@ export function hud(state, commit) {
         plow: "Plow · " + PLOW_COST + " gold per tile · Drag across grass",
         water:
           "Water · Drag across dry crops and trees · Rain and sprinklers help",
-        harvest: "Harvest · Alt + drag a box · Add Ctrl for tile grid · Esc to finish",
+        harvest:
+          "Harvest · Alt + drag a box · Add Ctrl for tile grid · Esc to finish",
         construct: [0, 21, 22].includes(state.design)
           ? buildings[state.design].name + " · Drag to build · Shift to pan"
           : state.design === FENCE
@@ -728,6 +768,17 @@ export function hud(state, commit) {
             : decor[state.item]?.name + " × " + s.items[state.item],
       }[state.tool] ||
       "";
+    if (phone && !mode.hidden) {
+      if (touchHarvest)
+        mode.textContent = state.harvestBox
+          ? "Harvest · Drag a box"
+          : "Harvest · Tap or drag over ripe crops";
+      else
+        mode.textContent = mode.textContent
+          .replace("Click", "Tap")
+          .replace(" · Shift to pan", " · Pan with two fingers")
+          .replace(/ · (Ctrl|Esc|R to ).*$/, "");
+    }
     for (const b of document.querySelectorAll("nav button:not(#mode)"))
       b.setAttribute(
         "aria-pressed",
@@ -744,6 +795,7 @@ export function hud(state, commit) {
     if (name !== "construct") delete state.assignTo;
     if (name !== "edit") state.moving = null;
     delete state.suggested;
+    state.harvestBox = false;
     state.tool = name;
     dialog.close();
     refresh();
@@ -2197,8 +2249,17 @@ export function hud(state, commit) {
     $(id).onclick = () => open("barn");
   $("plow").title = "Plow for " + PLOW_COST + " gold per new tile";
   $("mode").onclick = () => tool("");
-  $("fieldBox").onclick = () =>
-    tool(state.tool === "plant" ? "boxPlant" : "boxPlow");
+  $("fieldBox").onclick = () => {
+    if (state.tool === "harvest") {
+      state.harvestBox = !state.harvestBox;
+      refresh();
+    } else tool(state.tool === "plant" ? "boxPlant" : "boxPlow");
+  };
+  $("rotateSite").onclick = () => {
+    state.rotated = !state.rotated;
+    delete state.suggested;
+    refresh();
+  };
   $("unplow").onclick = () => tool(state.tool === "unplow" ? "plow" : "unplow");
   $("mail").onclick = () => open("mail");
   $("demolitionTools").innerHTML = removalChoices(state.demolitionFilter);

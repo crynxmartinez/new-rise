@@ -1,3 +1,5 @@
+import { queueEffect } from "./effects.js";
+import { phoneControls, touchCamera } from "./phone.js";
 import { fileBackup } from "./filebackup.js";
 import { findLot } from "./placement.js";
 import { crossedTiles } from "./stroke.js";
@@ -117,7 +119,12 @@ const g = canvas.getContext("2d", {
   alpha: false,
   willReadFrequently: boot.guarded,
 });
-const sound = soundEngine();
+const sound = soundEngine(() => {
+  game.valley.sound = false;
+  ui.say(
+    "Audio unavailable · Check sound permissions and enable it again in the journal",
+  );
+});
 let storage;
 try {
   storage = await openFarm(key, tour);
@@ -155,13 +162,14 @@ let target,
   pointer,
   last = 0;
 function effect(i, text = "", dust = false, kind) {
-  state.effects.push({ ...center(i), text, dust, kind, start: gameNow() });
+  if (state.background || state.management?.tab === "power") return;
+  queueEffect(state, { ...center(i), text, dust, kind, start: gameNow() });
 }
 // Confetti over the barn for barn levels, prizes and finished album pages.
 state.celebrate = (message) => {
   if (state.background) return;
   sound.play("level");
-  state.effects.push({
+  queueEffect(state, {
     x: barn.x,
     y: barn.y - 40,
     text: "",
@@ -214,17 +222,30 @@ export async function saveFarm(manual = false, closing = false) {
     if (manual) button.disabled = false;
   }
 }
+const quietMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const pickups = new Map();
 function fly(kind, n) {
+  if (quietMotion.matches || !Element.prototype.animate || state.management)
+    return;
+  // Combine quick successive sales without repeated layout reads and animations.
+  const active = pickups.get(kind);
+  const label = (kind === "coin" ? "● " : "✦ ") + "+";
+  if (active) {
+    active.total += n;
+    active.dot.textContent = label + active.total;
+    return;
+  }
   const goal = $(kind === "coin" ? "bank" : "storage").getBoundingClientRect();
   const dot = document.createElement("span");
   dot.className = "pickup";
-  dot.textContent = (kind === "coin" ? "● " : "✦ ") + "+" + n;
+  dot.textContent = label + n;
+  pickups.set(kind, { dot, total: n });
   const x = state.w / 2 || innerWidth / 2,
     y = state.h / 2 || innerHeight / 2;
   dot.style.left = x + "px";
   dot.style.top = y + "px";
   document.body.appendChild(dot);
-  dot.animate(
+  const animation = dot.animate(
     [
       { transform: "translateY(0)" },
       { transform: "translateY(-56px)" },
@@ -239,7 +260,11 @@ function fly(kind, n) {
       },
     ],
     { duration: 850, easing: "ease-in-out" },
-  ).onfinish = () => dot.remove();
+  );
+  animation.onfinish = animation.oncancel = () => {
+    dot.remove();
+    pickups.delete(kind);
+  };
 }
 window.addEventListener(
   "pointerdown",
@@ -249,6 +274,10 @@ window.addEventListener(
   { once: true },
 );
 const ui = hud(state, commit);
+phoneControls(() => {
+  state.harvestBox = false;
+  ui.refresh();
+});
 if (!tour) state.backup = fileBackup(storage, (msg) => ui.say(msg));
 const manager = farmManager(state, ui, commit);
 state.notice = (message) => {
@@ -270,8 +299,10 @@ function focus() {
 function sizeCanvas() {
   document.body.classList.toggle("reduced-detail", state.lowPower);
   // Bound the canvas backing store on high-DPI and ultrawide screens.
+  // A small high-DPI phone can keep crisp art within the same pixel budget.
+  const small = canvas.clientWidth * canvas.clientHeight < 450000;
   const dpr = Math.min(
-    state.stressed ? 0.75 : state.lowPower ? 0.85 : 2,
+    state.stressed ? 0.75 : state.lowPower ? (small ? 1.25 : 0.85) : 2,
     devicePixelRatio,
     Math.sqrt(
       (state.stressed ? 900000 : state.lowPower ? 1600000 : 4500000) /
@@ -300,6 +331,14 @@ function resize() {
 }
 resize();
 window.addEventListener("resize", resize);
+touchCamera(canvas, finishDrag, (from, to, scale) => {
+  delete state.follow;
+  const { w, h, camera } = state;
+  target = zoomAt(camera, w, h, from.x, from.y, camera.z * scale);
+  target.x -= (to.x - from.x) / target.z;
+  target.y -= (to.y - from.y) / target.z;
+  Object.assign(camera, constrain(target, w, h));
+});
 function zoom(factor, x = state.w / 2, y = state.h / 2) {
   target = zoomAt(target, state.w, state.h, x, y, target.z * factor);
 }
@@ -852,7 +891,8 @@ canvas.onpointerdown = (e) => {
       state.tool,
     ) ||
       (e.altKey && ["plant", "plow"].includes(state.tool)));
-  const harvestArea = state.tool === "harvest" && e.altKey && !e.shiftKey;
+  const harvestArea =
+    state.tool === "harvest" && (e.altKey || state.harvestBox) && !e.shiftKey;
   const stroke =
     e.shiftKey || harvestArea || customBox
       ? null
@@ -1339,6 +1379,7 @@ onTransfer?.(async () => {
   const main = document.querySelector("main");
   main.inert = true;
   if (await closeFarm()) {
+    $("farmDrawer").hidePopover?.();
     for (const dialog of document.querySelectorAll("dialog[open]"))
       dialog.close();
     return true;
@@ -1504,8 +1545,7 @@ window.addEventListener("keydown", (e) => {
       (!state.withYard &&
         baseSize(state.design)[0] !== baseSize(state.design)[1]))
   ) {
-    state.rotated = !state.rotated;
-    ui.refresh();
+    $("rotateSite").click();
   }
   if (e.key === "Escape" && !document.querySelector("dialog").open) {
     finishDrag();
@@ -1719,7 +1759,10 @@ let lastMiniMap = -Infinity;
 let warmFrames = 0;
 const guardFrame = frameGuard({
   // Reaches the console and any error monitoring without ending the loop.
-  onError: (error) => reportError(error),
+  onError: (error) => {
+    if (globalThis.reportError) globalThis.reportError(error);
+    else console.error(error);
+  },
   onStop: showStopped,
 });
 function loop(time) {
@@ -1900,7 +1943,7 @@ function drawFrame(time) {
     main.inert = false;
     $("openingFarm")?.remove();
   }
-  if (warmFrames > 0 && time - lastMiniMap >= 120) {
+  if (warmFrames > 0 && $("phoneTop").hidden && time - lastMiniMap >= 120) {
     miniMap(mini, state);
     lastMiniMap = time;
   }

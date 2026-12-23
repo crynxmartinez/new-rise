@@ -1,3 +1,4 @@
+import { pruneEffects } from "./effects.js";
 import { power } from "./grid.js";
 import { drawMeadow, drawWear, showsGrid } from "./groundart.js";
 import { treeStyle, treeStyles, treeHeights } from "./treeart.js";
@@ -6,7 +7,14 @@ import { buildingPlan, fitsMove } from "./expansion.js";
 import { onMap, foundation, boundsOf } from "./footprints.js";
 import { buildingOrigin, dimensions } from "./architecture.js";
 import { yardInset } from "./workshopart.js";
-import { STONE_YARD, LOG_YARD, GOLD_MINE, STONE_MINE, SOLAR, SQUARE } from "./sites.js";
+import {
+  STONE_YARD,
+  LOG_YARD,
+  GOLD_MINE,
+  STONE_MINE,
+  SOLAR,
+  SQUARE,
+} from "./sites.js";
 import { treeFor } from "./orchard.js";
 import { fruitTree } from "./cropart.js";
 import { overviewLayers, groundLayer, worldSurface } from "./layers.js";
@@ -19,6 +27,7 @@ import {
   drawField,
   drawBuilding,
   drawBarn,
+  drawFestival,
   drawRock,
   drawTree,
   drawWildflower,
@@ -39,7 +48,7 @@ import {
   personAt,
   campsite,
 } from "./ambience.js";
-import { festivalDecor } from "./festivalart.js";
+
 import { festivalDay } from "./festival.js";
 import { facility, scaffold } from "./villageart.js";
 import { radius } from "./land.js";
@@ -391,10 +400,11 @@ function terrain(g, state) {
 
   const { camera } = state;
   drawMeadow(g, state.sky.season);
-  if (camera.z < 0.12 || !showsGrid(state)) {
-    g.restore();
-    return;
-  }
+  g.restore();
+  if (camera.z >= 0.25 && showsGrid(state)) drawTileGrid(g);
+}
+function drawTileGrid(g) {
+  g.save();
   g.strokeStyle = "#738b4eb0";
   g.lineWidth = 0.88;
   if (!grid) {
@@ -601,7 +611,7 @@ function trodden(g, { game, camera: c, sky }, visible) {
 // with moving actors, and render work sites live even at minimum zoom.
 function* scenery(g, state, visible, now, overview, sliced = false) {
   const { game, camera: c } = state;
-  if (c.z >= 0.25) terrain(g, state);
+  terrain(g, state);
   landscape(g, state);
   ownership(g, estate(game));
   if (c.z >= 0.25) trodden(g, state, visible);
@@ -809,6 +819,8 @@ export function paint(g, state, time) {
   g.translate(w / 2, h / 2);
   g.scale(c.z, c.z);
   g.translate(-c.x, -c.y);
+  // Run before the utilities overlay can return early, even on a preview copy.
+  if (state.effects.length) pruneEffects(state.effects, now);
   prepareSprites(state);
   const halfX = w / (2 * c.z),
     halfY = h / (2 * c.z);
@@ -823,7 +835,6 @@ export function paint(g, state, time) {
   const key = groundKey(state, distant, overview);
   if (state.preparedGround?.expires <= now) delete state.preparedGround;
   if (state.groundLayer?.expires <= now) state.groundLayer.valid = false;
-  if (distant) terrain(g, state);
   groundLayer(
     g,
     state,
@@ -832,7 +843,12 @@ export function paint(g, state, time) {
     key,
     distant,
   );
+  // The world texture already includes the meadow. Keep the tool grid live
+  // so entering build mode never has to regenerate a 100 × 100 surface.
+  if (distant && c.z >= 0.12 && showsGrid(state)) drawTileGrid(g);
   landscapeMotion(g, state, t, c.z < 0.44);
+  const dark =
+    state.sky.night || state.sky.hour < 6.84 || state.sky.hour > 17.76;
   state.lights = [];
   state.windows = [];
   state.stalls = [];
@@ -933,8 +949,7 @@ export function paint(g, state, time) {
       )
         g.globalAlpha = 0.36;
       drawBarn(g, game.level, t, state.sky.night);
-      if (festivalDay(state.sky.day))
-        festivalDecor(g, state.sky.season, t);
+      if (festivalDay(state.sky.day)) drawFestival(g, state.sky.season, t);
     } else if (mail) {
       mailbox(g, state.ready > 0, t);
     } else if (p?.building !== undefined) {
@@ -950,9 +965,16 @@ export function paint(g, state, time) {
       else if (p.color) g.filter = buildingColors[p.color];
       if (p.until && !p.upgrading) scaffold(g, t, p, now, staffed.has(i));
       else {
-        if (p.building === 25) state.lights.push(i);
+        if (
+          dark &&
+          p.building === 25 &&
+          state.lights.length < 96 &&
+          c.z >= 0.22
+        )
+          state.lights.push(i);
         if (p.building === 19) state.stalls.push(i);
         if (
+          dark &&
           p.wings?.length &&
           c.z >= 0.32 &&
           state.windows.length < 48 &&
@@ -974,7 +996,13 @@ export function paint(g, state, time) {
       }
     } else if (p?.item !== undefined) {
       if (fade) g.globalAlpha = 0.45;
-      if (p.item === 1 || p.item === 3) state.lights.push(i);
+      if (
+        dark &&
+        (p.item === 1 || p.item === 3) &&
+        state.lights.length < 96 &&
+        c.z >= 0.22
+      )
+        state.lights.push(i);
       drawDecor(g, p.item, t);
     } else if (node === 1) {
       const left = game.clearing?.[i] - now;
@@ -1058,8 +1086,7 @@ export function paint(g, state, time) {
       continue;
     const id = resource(game, +key, now);
     if (id < 0) continue;
-    const height =
-      (0.64 + r * 0.58) * treeHeights[treeStyle(+key)] * 52;
+    const height = (0.64 + r * 0.58) * treeHeights[treeStyle(+key)] * 52;
     g.save();
     g.translate(x, y);
     clearingWork(g, id, finish, now, t, c.z, height);

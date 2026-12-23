@@ -4,7 +4,7 @@ import { waterAt, bridgeAt, sights, wildSite } from "./seasons.js";
 import { ground, offset } from "./world.js";
 import { model, oval, polygon } from "./models.js";
 import { person } from "./villageart.js";
-import { drawEffect, effectDone } from "./effects.js";
+import { drawEffect } from "./effects.js";
 import { festivalDay } from "./festival.js";
 import { lanternLights } from "./festivalart.js";
 // The side shed covers one barn window and brings its own.
@@ -353,49 +353,86 @@ export function ambience(g, state, t, now) {
     for (const { x, y } of barnWindows(s.level))
       glow(g, barn.x + x, barn.y + y, 38);
     if (c.season === 3 && festivalDay(c.day))
-      for (const { x, y } of lanternLights)
-        glow(g, barn.x + x, barn.y + y, 34);
+      for (const { x, y } of lanternLights) glow(g, barn.x + x, barn.y + y, 34);
     // Warm windows fade in with the dark.
     g.globalAlpha = Math.min(1, Math.max(0.25, darkness));
     for (const { x, y, r } of state.windows) glow(g, x, y, r);
     g.globalAlpha = 1;
   }
+  const light = state.lowPower || state.effects.length > 12 || cam.z < 0.5;
   for (const fx of state.effects) {
-    if (visible(fx, state)) drawEffect(g, fx, now, state.lowPower);
+    if (
+      visible(fx, state) &&
+      (cam.z >= 0.22 || fx.kind === "party" || fx.text === "Here")
+    )
+      drawEffect(g, fx, now, light);
   }
-  state.effects = state.effects.filter((fx) => !effectDone(fx, now));
 }
-export function soundEngine() {
+export function soundEngine(onUnavailable) {
+  const lastSound = new Map();
+  let voices = 0;
   let ctx,
     beat = 0,
     next = 0,
     enabled = false;
+  function unavailable(error) {
+    if (!enabled) return;
+    enabled = false;
+    console.warn("Farm audio paused", error);
+    onUnavailable?.();
+  }
   function tone(f, delay = 0.01, length = 0.24, gain = 0.04, type = "sine") {
-    if (!ctx || !enabled) return;
-    const osc = ctx.createOscillator(),
-      vol = ctx.createGain(),
-      start = ctx.currentTime + delay;
-    osc.frequency.value = f;
-    osc.type = type;
-    vol.gain.setValueAtTime(0.0001, start);
-    vol.gain.exponentialRampToValueAtTime(gain, start + 0.03);
-    vol.gain.exponentialRampToValueAtTime(0.0001, start + length);
-    osc.connect(vol).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + length + 0.01);
+    if (!ctx || !enabled || voices >= 32 || ctx.state === "closed") return;
+    try {
+      const osc = ctx.createOscillator(),
+        vol = ctx.createGain(),
+        start = ctx.currentTime + delay;
+      osc.frequency.value = f;
+      osc.type = type;
+      vol.gain.setValueAtTime(0.0001, start);
+      vol.gain.exponentialRampToValueAtTime(gain, start + 0.03);
+      vol.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      osc.connect(vol).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + length + 0.01);
+      voices++;
+      osc.onended = () => {
+        voices--;
+        osc.disconnect();
+        vol.disconnect();
+      };
+    } catch (error) {
+      unavailable(error);
+    }
   }
   return {
     enable(on) {
       enabled = on;
       if (!on) {
-        ctx?.suspend();
+        ctx
+          ?.suspend()
+          .catch((error) =>
+            console.warn("Could not suspend farm audio", error),
+          );
         return;
       }
-      ctx ??= new AudioContext();
-      ctx.resume();
-      tone(523);
+      try {
+        ctx ??= new AudioContext();
+        ctx.resume().catch(unavailable);
+        tone(523);
+      } catch (error) {
+        unavailable(error);
+      }
     },
     play(type) {
+      if (!ctx || !enabled || ctx.state !== "running") return;
+      // Simultaneous deliveries or rewards should sound like one event.
+      if (
+        ctx.currentTime - (lastSound.get(type) ?? -Infinity) <
+        (type === "level" ? 1 : 0.1)
+      )
+        return;
+      lastSound.set(type, ctx.currentTime);
       if (type === "rooster") {
         [520, 661, 605, 781, 640].forEach((f, i) =>
           tone(f, i * 0.16, 0.28, 0.018, "triangle"),

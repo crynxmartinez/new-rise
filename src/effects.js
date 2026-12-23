@@ -14,10 +14,29 @@ const palettes = {
   spark: ["#ffe791"],
 };
 const pieces = { party: 44, harvest: 12, coin: 9, water: 9 };
+// Bound the visual backlog independently of the number of jobs completed.
+// Leave room for a celebration even when a large field is being brushed.
+export function queueEffect(state, fx) {
+  const list = state.effects;
+  const limit = state.lowPower ? 18 : 36;
+  if (fx.kind === "party") {
+    const old = list.findIndex((e) => e.kind === "party");
+    if (old >= 0) list.splice(old, 1);
+  }
+  while (list.length >= limit) list.splice(list[0].kind === "party" ? 1 : 0, 1);
+  list.push(fx);
+}
+
+export function pruneEffects(list, now) {
+  let keep = 0;
+  for (const fx of list) if (!effectDone(fx, now)) list[keep++] = fx;
+  list.length = keep;
+}
+
 export function drawEffect(g, fx, now, lowPower) {
   const life = fx.kind === "party" ? 2600 : EFFECT_MS;
   const a = (now - fx.start) / life;
-  if (a >= 1 || a < 0) return;
+  if (!(a >= 0 && a < 1)) return;
   // Drag tools pass their tool name, even when they have no custom effect.
   const requested = fx.dust ? "dust" : fx.kind;
   const kind = Object.hasOwn(palettes, requested) ? requested : "spark",
@@ -63,4 +82,5 @@ export function drawEffect(g, fx, now, lowPower) {
   g.restore();
 }
 export const effectDone = (fx, now) =>
+  !Number.isFinite(fx.start) ||
   now - fx.start >= (fx.kind === "party" ? 2600 : EFFECT_MS);
