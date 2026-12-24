@@ -43,6 +43,7 @@ import {
   buildingPlan,
 } from "./expansion.js";
 import { trees, treeFor, fieldCrops, pickFruit } from "./orchard.js";
+import { EARLY_CROPS } from "./plantlist.js";
 import { validVillage, updateSpot } from "./village.js";
 import { gameNow } from "./clock.js";
 import {
@@ -1010,8 +1011,28 @@ export function migrateOrchard(s) {
     },
   };
 }
+// Farms saved before the later crops arrived gain empty places for them.
+function growCrops(s) {
+  const grow = (a) =>
+    Array.isArray(a) && a.length === EARLY_CROPS
+      ? [...a, ...Array(crops.length - a.length).fill(0)]
+      : a;
+  const workers = Object.fromEntries(
+    Object.entries(s.valley.workers ?? {}).map(([id, w]) => [
+      id,
+      w?.cargo ? { ...w, cargo: grow(w.cargo) } : w,
+    ]),
+  );
+  return {
+    ...s,
+    seeds: grow(s.seeds),
+    produce: grow(s.produce),
+    valley: { ...s.valley, workers },
+  };
+}
 function growInventory(s) {
   if (s?.version !== 5) return s;
+  if (s.valley && s.seeds.length === EARLY_CROPS) return growCrops(s);
   if (s.valley && s.seeds.length > 6) return migrateOrchard(s);
   const pad = (a) =>
     a.length >= 5 && a.length < crops.length

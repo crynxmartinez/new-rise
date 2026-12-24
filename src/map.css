@@ -1435,6 +1435,9 @@ dialog .choices button {
 #body h2 {
   margin-top: 12px;
 }
+#body .crop-group {
+  margin: 18px 0 10px;
+}
 #body .choices {
   margin-bottom: 8px;
 }

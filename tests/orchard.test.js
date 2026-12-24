@@ -2,6 +2,7 @@ import { services } from "./networks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  crops,
   fresh,
   valid,
   construct,
@@ -202,7 +203,7 @@ test("new visitor and mailbox goods respect unlocks and recipes refund exactly",
   for (let k = 0; k < 20; k++) {
     const o = order(s, 0);
     for (const g of o.goods) {
-      assert.ok(g.id <= 14);
+      assert.ok(crops[g.id].level <= 2);
       if (g.id === 13) found = true;
     }
     completeOrder(s, 0, o.number, true);

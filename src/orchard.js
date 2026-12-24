@@ -1,53 +1,11 @@
 import { gameNow } from "./clock.js";
+import { fieldCrops, trees, treeOf } from "./plantlist.js";
+export { fieldCrops, trees } from "./plantlist.js";
 
-// Append-only inventory IDs. A bonus season affects selling, never seed availability.
-export const fieldCrops = [
-  ["Potato", 1, 30, 5, 14, 2],
-  ["Onion", 1, 40, 6, 18, 0],
-  ["Cucumber", 2, 60, 16, 20, 1, 30],
-  ["Lettuce", 2, 35, 8, 20, 0],
-  ["Garlic", 3, 85, 14, 47, 3],
-  ["Bell pepper", 3, 90, 23, 32, 1, 42],
-  ["Rice", 4, 135, 24, 83, 2],
-  ["Chili", 4, 115, 29, 44, 1, 55],
-  ["Blueberry", 5, 145, 36, 59, 1, 65],
-  ["Lavender", 5, 170, 32, 119, 0],
-  ["Cotton", 6, 200, 39, 149, 2],
-  ["Sugarcane", 6, 230, 45, 176, 3],
-].map(([name, level, seconds, cost, price, bonus, regrow], i) => ({
-  id: 11 + i,
-  name,
-  level,
-  seconds,
-  cost,
-  price,
-  bonus,
-  regrow,
-}));
-
-export const trees = [
-  ["Apple", 5, 2, 85, 120, 34, 2, "#e44432"],
-  ["Lemon", 13, 2, 95, 130, 38, 3, "#ffdb32"],
-  ["Peach", 14, 3, 115, 150, 48, 1, "#ff9468"],
-  ["Cherry", 15, 4, 145, 165, 57, 0, "#ce1748"],
-  ["Pear", 16, 5, 175, 180, 68, 2, "#c2de45"],
-  ["Orange", 17, 6, 210, 200, 82, 3, "#ff891b"],
-].map(([fruit, product, level, cost, seconds, price, bonus, color], i) => ({
-  building: 33 + i,
-  name: fruit + " tree",
-  fruit,
-  product,
-  level,
-  cost,
-  seconds: seconds + 180 + 20 * i,
-  first: seconds + 180 + 20 * i + 300,
-  price,
-  bonus,
-  color,
-  description:
-    "Water each cycle for an extra fruit every second watered harvest.",
-}));
-export const treeFor = (p) => trees[p?.building - 33];
+export const treeFor = (p) => treeOf(p?.building);
+// Market records mark stock from 40 and animal goods from 60. Later stock
+// moves past the animal goods so both stay unique.
+export const stockCode = (n) => (n < 20 ? 40 : 80) + n;
 export const fruitReady = (p, now) =>
   (p?.building === 15 || !!treeFor(p)) && !p.until && !(p.fruit > now);
 export function treeGrowth(p, now) {
@@ -99,8 +57,9 @@ export function unload(s, w) {
   delete w.cargo;
   delete w.fruitCargo;
 }
+// A bonus season affects selling, never seed availability.
 const bonuses = new Map([
   ...fieldCrops.map((c) => [c.id, c.bonus]),
-  ...trees.map((t) => [40 + t.product, t.bonus]),
+  ...trees.map((t) => [stockCode(t.product), t.bonus]),
 ]);
 export const inSeason = (id, season) => bonuses.get(id) === season;

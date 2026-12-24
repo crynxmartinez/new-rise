@@ -4,15 +4,15 @@ export const DAY = 30 * 60 * 1000;
 export const seasons = ["Spring", "Summer", "Autumn", "Winter"];
 export const unlocks = [
   "",
-  "Husbandry · wells · grain mill · potato & onion",
-  "Underground utilities · wind generator · river pump · sprinklers · ducks · corn · apple and lemon trees",
-  "Sawmill · stonecutter · solar arrays · batteries · water towers · goats · dairy · bakery · feed mill · peach trees",
-  "Contracts · juice press · rabbits · farmhands · zones · cottages · Seed Depot · preserves · rice & chili · cherry trees",
-  "Carpenter · iron mine · smelter · glassworks · smokehouse · builders and crafters · pigs · industrial sprinklers · managed orchards · fishing · blueberry & lavender · pear trees",
-  "Bees · candle maker · loom · workshop · cotton & sugarcane · orange trees",
-  "Machine shop · tractors · conveyors · mechanics · restaurant · horses · roadside stall",
-  "Train station · research lab · greenhouse · rare livestock",
-  "Entire valley",
+  "Husbandry · wells · grain mill · potato, onion, radish & spinach",
+  "Underground utilities · wind generator · river pump · sprinklers · ducks · corn, cabbage, green beans & tulips · apple and lemon trees",
+  "Sawmill · stonecutter · solar arrays · batteries · water towers · goats · dairy · bakery · feed mill · watermelon, broccoli & beetroot · peach and plum trees",
+  "Contracts · juice press · rabbits · farmhands · zones · cottages · Seed Depot · preserves · rice, chili, zucchini & cauliflower · cherry and apricot trees",
+  "Carpenter · iron mine · smelter · glassworks · smokehouse · builders and crafters · pigs · industrial sprinklers · managed orchards · fishing · blueberry, lavender, raspberry & cantaloupe · pear and fig trees",
+  "Bees · candle maker · loom · workshop · cotton, sugarcane, roses & grapes · orange, banana and olive trees",
+  "Machine shop · tractors · conveyors · mechanics · restaurant · horses · roadside stall · pineapple · mango and avocado trees",
+  "Train station · research lab · greenhouse · rare livestock · coffee · almond and coconut trees",
+  "Entire valley · dragon fruit · pomegranate trees",
 ];
 export function calendar(s, now = gameNow()) {
   const elapsed = Math.max(0, now - s.merchant.start + (s.valley?.offset || 0)),

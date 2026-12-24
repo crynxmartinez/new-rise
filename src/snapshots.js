@@ -1,4 +1,4 @@
-import { migrateFarmData, migrateOrchard, valid, SIZE } from "./farm.js";
+import { migrateSave, valid, SIZE } from "./farm.js";
 import { animalZone, yardGates } from "./pastures.js";
 
 const chunkSize = 128;
@@ -55,7 +55,7 @@ export function unpack(parts) {
       };
     }
   }
-  game = migrateFarmData(migrateOrchard(game));
+  game = migrateSave(game);
   if (!Number.isSafeInteger(clock) || clock < 0 || !valid(game))
     throw Error("Invalid farm");
   const herd = JSON.parse(parts.herd || "[]");

@@ -62,7 +62,7 @@ test("a harvest drag collects only ripe crops once and leaves the soil plowed", 
   stroke.extend({ u: 56.5, v: 47.5 });
   stroke.extend(start);
   assert.equal(stroke.count, 3);
-  assert.deepEqual(s.produce, [2, 1, ...Array(21).fill(0)]);
+  assert.deepEqual(s.produce, [2, 1, ...Array(38).fill(0)]);
   assert.equal(s.plots[index(53, 47)].id, 1);
   for (const u of [52, 54, 55]) assert.deepEqual(s.plots[index(u, 47)], {});
   assert.equal(s.coins, 135);

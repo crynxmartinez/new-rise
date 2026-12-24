@@ -1,5 +1,6 @@
 import { credit } from "./reserves.js";
 import { crops } from "./farm.js";
+import { EARLY_CROPS } from "./plantlist.js";
 const neighbors = [
   "Mira’s Kitchen",
   "Hilltop Bakery",
@@ -9,10 +10,11 @@ const neighbors = [
   "Pine Lodge",
 ];
 export function order(s, slot) {
-  const { number, level, expanded } = s.orders[slot];
+  const { number, level, expanded, garden } = s.orders[slot];
   const choices = crops.filter(
     (c, i) =>
-      (expanded || i < 11) &&
+      // Orders already on the board keep asking for the same crops.
+      (garden || i < (expanded ? EARLY_CROPS : 11)) &&
       !c.exclusive &&
       c.season === undefined &&
       c.level <= level,
@@ -52,7 +54,12 @@ export function completeOrder(s, slot, number, skip = false) {
     s.xp += request.xp;
     s.delivered++;
   }
-  s.orders[slot] = { number: number + 3, level: s.level, expanded: true };
+  s.orders[slot] = {
+    number: number + 3,
+    level: s.level,
+    expanded: true,
+    garden: true,
+  };
   return request;
 }
 export function readyCount(s) {
@@ -76,6 +83,7 @@ export function refreshOrders(s, day) {
         number: entry.number + 3 * (start + attempt),
         level: s.level,
         expanded: true,
+        garden: true,
       };
       const next = order(s, slot);
       if (next.goods[0].id === old.goods[0].id || used.has(next.goods[0].id))

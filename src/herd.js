@@ -1,3 +1,4 @@
+import { treeFor } from "./orchard.js";
 import { gameNow } from "./clock.js";
 import { calendar, waterAt, wildSite } from "./seasons.js";
 import { paths, rank } from "./catalog.js";
@@ -455,10 +456,7 @@ export function stepHerd(
             continue;
           if (a.kind === 7) {
             if (
-              (p.building >= 33 &&
-                p.building <= 38 &&
-                p.fruit > now &&
-                !p.pollinated) ||
+              (treeFor(p) && p.fruit > now && !p.pollinated) ||
               p.building === 26
             ) {
               a.targetStation = n;

@@ -1,5 +1,12 @@
 import { credit } from "./reserves.js";
-import { fieldCrops, trees } from "./orchard.js";
+import {
+  fieldCrops,
+  newTrees,
+  earlyTrees,
+  treeOf,
+  treeWith,
+  FIRST_CROPS,
+} from "./plantlist.js";
 import { DAY } from "./seasons.js";
 import { gameNow } from "./clock.js";
 import {
@@ -57,6 +64,25 @@ export const neighbors = [
     "#6553a0",
   ],
 ];
+const cropWish = (c) => [
+  c.name,
+  "produce",
+  c.id,
+  2,
+  Math.ceil(c.price * 2.8),
+  "Buy " +
+    c.name.toLowerCase() +
+    " seeds at the market and sow on plowed soil.",
+];
+const fruitWish = (t) => [
+  t.fruit,
+  "stock",
+  t.product,
+  1,
+  Math.ceil(t.price * 1.45),
+  "Open Plant → Fruit trees and grow a " + t.fruit.toLowerCase() + " tree.",
+];
+// Saved favors point at a place in this list. Add new wishes at the end.
 export const needs = [
   [
     "Carrot",
@@ -89,26 +115,10 @@ export const needs = [
   ["Apple", "stock", 5, 2, 94, "Pick ripe apples at the orchard."],
   ["Cheese", "stock", 2, 1, 124, "Process milk at the dairy."],
   ["Jam", "stock", 4, 1, 140, "Use strawberries at the preserves kitchen."],
-  ...fieldCrops.map((c) => [
-    c.name,
-    "produce",
-    c.id,
-    2,
-    Math.ceil(c.price * 2.8),
-    "Buy " +
-      c.name.toLowerCase() +
-      " seeds at the market and sow on plowed soil.",
-  ]),
-  ...trees
-    .slice(1)
-    .map((t) => [
-      t.fruit,
-      "stock",
-      t.product,
-      1,
-      Math.ceil(t.price * 1.45),
-      "Open Plant → Fruit trees and grow a " + t.fruit.toLowerCase() + " tree.",
-    ]),
+  ...fieldCrops.slice(0, FIRST_CROPS).map(cropWish),
+  ...earlyTrees.slice(1).map(fruitWish),
+  ...fieldCrops.slice(FIRST_CROPS).map(cropWish),
+  ...newTrees.map(fruitWish),
 ];
 export const bagFor = (s, key) => (key === "stock" ? s.valley.stock : s[key]);
 export function initVillage(s, now = gameNow()) {
@@ -196,11 +206,10 @@ export function requestType(s, id) {
         orchard = new Set();
       for (const p of s.plots) {
         if (p?.id >= 11) growing.add(p.id);
-        if (p?.building >= 33 && p.building < 33 + trees.length)
-          orchard.add(p.building);
+        if (treeOf(p?.building)) orchard.add(p.building);
       }
       const choices = needs.slice(10).flatMap(([, key, n], j) => {
-        const plant = key === "produce" ? fieldCrops[n - 11] : trees[n - 12];
+        const plant = key === "produce" ? fieldCrops[n - 11] : treeWith(n);
         if (plant.level > s.level) return [];
         return bagFor(s, key)[n] ||
           (key === "produce" && s.seeds[n]) ||
@@ -220,7 +229,8 @@ export function requestType(s, id) {
     )
       return 5;
     if (id === 1 && workshop(17)) return 6;
-    if (id === 4 && (workshop(15) || workshop(trees[0].building))) return 7;
+    if (id === 4 && (workshop(15) || workshop(earlyTrees[0].building)))
+      return 7;
     if (id === 5 && workshop(12) && s.animals.some((a) => a.kind === 1))
       return 8;
   }

@@ -57,7 +57,7 @@ try {
   assert.equal(save.animals.length, 16);
   await page.reload();
   await page.click("#plant");
-  assert.equal(await page.locator("#body .goods").count(), 23);
+  assert.equal(await page.locator("#body .goods").count(), 40);
   await action("buySeed:0:1").click();
   const restored = await checkpoint(page);
   assert.equal(restored.animals.length, 16);

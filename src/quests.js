@@ -5,6 +5,7 @@ import { gameNow } from "./clock.js";
 import { upgrades } from "./farm.js";
 import { buildings } from "./land.js";
 import { treeFor } from "./orchard.js";
+import { treeOf } from "./plantlist.js";
 import { yards } from "./pastures.js";
 import { calendar, unlocks } from "./seasons.js";
 import { recipes, workerType, products } from "./catalog.js";
@@ -20,7 +21,7 @@ const goal = (key, target, title, hint, icon, label, action) => ({
 });
 function build(id, hint, n = 1) {
   const tab =
-    id === 17 || id === 18 || id >= 69
+    id === 17 || id === 18 || (id >= 69 && !treeOf(id))
       ? "guideBuild:" + id
       : [3, 11, 12, 13, 14, 16, 19].includes(id)
         ? "workshops"

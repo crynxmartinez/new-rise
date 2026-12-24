@@ -175,7 +175,7 @@ try {
   await click("plant");
   assert.equal(await page.locator('[data-do="sow:0"]').count(), 0);
   assert.ok(await page.locator('[data-do="buySeed:0:1"]').isVisible());
-  assert.equal(await page.locator("#body .goods").count(), 23);
+  assert.equal(await page.locator("#body .goods").count(), 40);
   const empty = await readSave();
   if (empty.coins >= 4) {
     await action("buySeed:0:1");

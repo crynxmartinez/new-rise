@@ -113,7 +113,7 @@ try {
   await page.mouse.up();
   await page.keyboard.up("Alt");
   await page.keyboard.up("Control");
-  assert.deepEqual((await read()).produce.slice(11), Array(12).fill(1));
+  assert.deepEqual((await read()).produce.slice(11, 23), Array(12).fill(1));
   await page.keyboard.press("Escape");
   await click("plant");
   await cmd("seeds");

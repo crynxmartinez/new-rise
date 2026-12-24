@@ -18,11 +18,15 @@ import { seasons } from "./seasons.js";
 import { gameNow } from "./clock.js";
 import { products, recipes, codeStock } from "./catalog.js";
 import { species } from "./livestock.js";
+import { makersOf } from "./chain.js";
 
 function unitCost(id) {
   const crop = crops[id];
   if (crop) return (crop.cost || 0) / (crop.regrow ? 3 : 1);
-  const recipe = Object.values(recipes).find((r) => r[0] === codeStock(+id));
+  const stock = codeStock(+id);
+  const recipe =
+    Object.values(recipes).find((r) => r[0] === stock) ??
+    makersOf(stock)?.[0]?.recipe;
   if (!recipe) return 0;
   return (
     recipe[3].reduce(

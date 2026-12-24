@@ -54,7 +54,7 @@ test("v5 migration preserves data and adds stock, seed slots and an empty workfo
   delete s.valley;
   const up = migrateSave(s);
   assert.ok(valid(up));
-  assert.equal(up.seeds.length, 23);
+  assert.equal(up.seeds.length, 40);
   assert.equal(up.seeds[0], 12);
   assert.deepEqual(up.valley.workers, {});
   assert.equal(s.seeds.length, 6);

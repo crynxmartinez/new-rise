@@ -1,5 +1,6 @@
 import { credit } from "./reserves.js";
 import { trees } from "./orchard.js";
+import { treeWith } from "./plantlist.js";
 import {
   neighbors,
   needs,
@@ -276,7 +277,7 @@ export function community(
         "</p>" +
         (key === "produce" && i !== 5
           ? b("Seed shop", "seeds")
-          : key === "stock" && (i === 5 || (i >= 13 && i < 18))
+          : key === "stock" && treeWith(i)
             ? b("Fruit trees", "saplings")
             : "") +
         "</details>";

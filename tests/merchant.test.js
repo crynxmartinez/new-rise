@@ -90,8 +90,8 @@ test("v3 upgrade preserves mailbox, crops, inventory, buildings, and standing or
   assert.deepEqual(old, before);
   assert.deepEqual(upgraded.orders, old.orders);
   assert.deepEqual(upgraded.plots, old.plots);
-  assert.deepEqual(upgraded.seeds, [...old.seeds, ...Array(18).fill(0)]);
-  assert.deepEqual(upgraded.produce, [...old.produce, ...Array(18).fill(0)]);
+  assert.deepEqual(upgraded.seeds, [...old.seeds, ...Array(35).fill(0)]);
+  assert.deepEqual(upgraded.produce, [...old.produce, ...Array(35).fill(0)]);
   assert.deepEqual(upgraded.items, [...old.items, 0]);
   assert.equal(upgraded.mailbox, old.mailbox);
 });

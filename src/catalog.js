@@ -1,5 +1,7 @@
 import { gameNow } from "./clock.js";
-import { trees } from "./orchard.js";
+import { stockCode } from "./orchard.js";
+export { stockCode } from "./orchard.js";
+import * as plant from "./plantlist.js";
 import { CONVEYOR } from "./sites.js";
 export const extra = [
   ["Feed station", 1, 2, 0, "Stock wheat or feed for nearby animals."],
@@ -81,7 +83,7 @@ export const products = [
   ["Golden egg", 36],
   ["Cream milk", 75],
   ["Fine wool", 94],
-  ...trees.slice(1).map((t) => [t.fruit, t.price]),
+  ...plant.earlyTrees.slice(1).map((t) => [t.fruit, t.price]),
   // Slots are permanent. Add new goods at the end.
   ["Stone blocks", 34],
   ["Beams", 78],
@@ -97,6 +99,16 @@ export const products = [
   ["Candles", 56],
   ["Biofuel", 48],
   ["Beeswax", 18],
+  ...plant.newTrees.map((t) => [t.fruit, t.price]),
+  ["Olive oil", 128],
+  ["Garden salad", 360],
+  ["Vegetable soup", 310],
+  ["Fruit tart", 262],
+  ["Roasted coffee", 335],
+  ["Scented candles", 138],
+  ["Pickles", 108],
+  ["Smoothie", 245],
+  ["Dried fruit", 118],
 ].map(([name, price]) => ({ name, price }));
 // Each ingredient points at its inventory bag, slot and amount.
 export const recipes = {
@@ -176,7 +188,48 @@ export const recipes = {
   ],
 };
 // A machine keeps its recipe until all queued batches finish or are refunded.
+const crop = (id, n = 1) => ["produce", id, n];
+const item = (id, n = 1) => ["stock", id, n];
+const {
+  OLIVE_OIL,
+  SALAD,
+  SOUP,
+  TART,
+  ROAST,
+  SCENTED,
+  PICKLES,
+  SMOOTHIE,
+  DRIED,
+} = plant;
+const FLOUR = 0,
+  JAM = 4,
+  JUICE = 26,
+  BEESWAX = 31;
+const [PLUM, APRICOT, FIG, BANANA, OLIVE, MANGO, AVOCADO, ALMOND, COCONUT] =
+  plant.newTrees.map((t) => t.product);
+const POMEGRANATE = plant.newTrees[plant.newTrees.length - 1].product;
 export const alternatives = {
+  11: [
+    [
+      "Raspberry tart",
+      5,
+      [TART, 50, 1, [item(FLOUR), crop(plant.RASPBERRY), item(PLUM)]],
+    ],
+    ["Almond tart", 8, [TART, 50, 1, [item(FLOUR), item(ALMOND)]]],
+  ],
+  76: [
+    ["Roasted coffee", 8, [ROAST, 45, 1, [crop(plant.COFFEE, 2)]]],
+    ["Dried figs", 5, [DRIED, 40, 1, [item(FIG)]]],
+    ["Dried apricots", 5, [DRIED, 40, 1, [item(APRICOT)]]],
+  ],
+  77: [
+    ["Rose candles", 6, [SCENTED, 35, 1, [item(BEESWAX), crop(plant.ROSE)]]],
+    [
+      "Tulip candles",
+      6,
+      [SCENTED, 35, 1, [item(BEESWAX), crop(plant.TULIP, 3)]],
+    ],
+  ],
   13: [
     ["Potato feed", 3, [3, 22, 3, [["produce", 11, 3]]]],
     ["Biofuel", 7, [30, 25, 2, [["produce", 6, 3]]]],
@@ -202,6 +255,22 @@ export const alternatives = {
     ["Lemonade", 4, [26, 35, 1, [["stock", 13, 2]]]],
     ["Pear juice", 5, [26, 35, 1, [["stock", 16, 1]]]],
     ["Orange juice", 6, [26, 35, 1, [["stock", 17, 1]]]],
+    ["Watermelon juice", 4, [JUICE, 30, 1, [crop(plant.WATERMELON)]]],
+    ["Grape juice", 6, [JUICE, 45, 2, [crop(plant.GRAPES), item(5)]]],
+    ["Pomegranate juice", 9, [JUICE, 45, 2, [item(POMEGRANATE)]]],
+    ["Olive oil", 6, [OLIVE_OIL, 40, 1, [item(OLIVE)]]],
+    [
+      "Mango smoothie",
+      7,
+      [SMOOTHIE, 45, 1, [item(MANGO), crop(plant.RASPBERRY)]],
+    ],
+    ["Pineapple smoothie", 7, [SMOOTHIE, 45, 1, [crop(plant.PINEAPPLE)]]],
+    ["Coconut smoothie", 8, [SMOOTHIE, 45, 1, [item(COCONUT), item(BANANA)]]],
+    [
+      "Dragon smoothie",
+      9,
+      [SMOOTHIE, 45, 1, [crop(plant.DRAGON_FRUIT), item(BANANA)]],
+    ],
   ],
   78: [
     [
@@ -216,6 +285,42 @@ export const alternatives = {
           ["stock", 1, 1],
           ["stock", 26, 1],
         ],
+      ],
+    ],
+    [
+      "Garden salad",
+      7,
+      [
+        SALAD,
+        50,
+        1,
+        [crop(plant.SPINACH, 3), crop(plant.BEETROOT, 2), item(OLIVE_OIL)],
+      ],
+    ],
+    ["Avocado salad", 7, [SALAD, 50, 1, [item(AVOCADO, 2), crop(14, 2)]]],
+    [
+      "Fruit salad",
+      7,
+      [SALAD, 50, 1, [crop(plant.CANTALOUPE), crop(plant.GRAPES), crop(2, 2)]],
+    ],
+    [
+      "Vegetable soup",
+      7,
+      [
+        SOUP,
+        55,
+        1,
+        [crop(plant.BROCCOLI, 2), crop(plant.CAULIFLOWER), crop(11, 2)],
+      ],
+    ],
+    [
+      "Bean soup",
+      7,
+      [
+        SOUP,
+        55,
+        1,
+        [crop(plant.BEANS, 4), crop(plant.ZUCCHINI, 2), crop(12, 2)],
       ],
     ],
   ],
@@ -262,6 +367,14 @@ export const alternatives = {
         ],
       ],
     ],
+    ["Plum jam", 4, [JAM, 45, 1, [item(PLUM)]]],
+    ["Raspberry jam", 5, [JAM, 40, 1, [crop(plant.RASPBERRY)]]],
+    [
+      "Pickles",
+      4,
+      [PICKLES, 40, 1, [crop(plant.CABBAGE), crop(plant.RADISH, 3)]],
+    ],
+    ["Cucumber pickles", 4, [PICKLES, 40, 1, [crop(13, 4)]]],
   ],
   16: [["Cotton cloth", 6, [6, 60, 2, [["produce", 21, 1]]]]],
 };
@@ -283,9 +396,6 @@ export const recipeChoices = (id) =>
         })),
       ]
     : [];
-// Market records mark stock from 40 and animal goods from 60. Later stock
-// moves past the animal goods so both stay unique.
-export const stockCode = (n) => (n < 20 ? 40 : 80) + n;
 export const codeStock = (code) =>
   code >= 100 ? code - 80 : code >= 40 && code < 60 ? code - 40 : -1;
 export function selectRecipe(s, i, n) {
@@ -364,9 +474,7 @@ export const capacityOf = (w, s, now = gameNow()) =>
   levelOf(w) -
   1;
 export const buildTime = (id) =>
-  id === undefined ||
-  (id >= 33 && id < 33 + trees.length) ||
-  [0, 1, 9, 21, 22].includes(id)
+  id === undefined || plant.treeOf(id) || [0, 1, 9, 21, 22].includes(id)
     ? 0
     : id === CONVEYOR
       ? 0

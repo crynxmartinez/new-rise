@@ -1,46 +1,14 @@
-export function oval(g, x, y, w, h, c, angle = 0) {
-  g.beginPath();
-  g.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
-  g.fillStyle = c;
-  g.fill();
-}
+import { oval, stem, leaf, blossom, bead } from "./plantshapes.js";
+import { gardenPlant } from "./gardenart.js";
+import { laterFruit, palm, foliage } from "./fruitart.js";
+import { RADISH } from "./plantlist.js";
+export { oval } from "./plantshapes.js";
 
-function stem(g, x, y, u, v, w, color) {
-  g.beginPath();
-  g.moveTo(x, y);
-  g.lineTo(u, v);
-  g.lineWidth = w;
-  g.strokeStyle = color;
-  g.stroke();
-}
-function leaf(g, x, y, size, a, light = false) {
-  oval(g, x, y, size * 0.46, size, light ? "#8bc63a" : "#3a833e", a);
-  oval(
-    g,
-    x - 0.6,
-    y - 0.6,
-    size * 0.17,
-    size * 0.89,
-    light ? "#cee854" : "#7fbc3c",
-    a,
-  );
-}
-function blossom(g, x, y, r, color) {
-  for (let k = 0; k < 5; k++) {
-    const a = k * Math.PI * 0.4;
-    oval(g, x + r * Math.sin(a), y + r * Math.cos(a), r * 0.76, r, color, -a);
-  }
-  oval(g, x, y, r * 0.65, r * 0.65, "#ffb128");
-}
-function bead(g, x, y, r, color) {
-  oval(g, x, y + 0.75, r + 0.35, r, "#62233880");
-  oval(g, x, y, r, r, color);
-  oval(g, x - r * 0.32, y - r * 0.4, r * 0.35, r * 0.2, "#fff8c9be", -0.6);
-}
 // Four plants per tile. The canopy stays in place between pickings.
 export function fieldPlant(g, id, t, progress = 1) {
   const wave = Math.sin(t * 2);
   const f = Math.min(1, Math.max(0, (progress - 0.58) / 0.42));
+  if (id >= RADISH) return gardenPlant(g, id, wave, f);
   for (const d of [-1, 1])
     leaf(g, d * 5, -6, 8, d * (0.9 + wave * 0.08), d < 0);
   if (id === 17 || id === 20 || id === 22) {
@@ -161,6 +129,7 @@ export function fieldPlant(g, id, t, progress = 1) {
   }
 }
 export function fruitIcon(g, tree) {
+  if (laterFruit(g, tree.product)) return;
   g.save();
   if (tree.product === 15) {
     for (const d of [-1, 1]) {
@@ -192,34 +161,26 @@ export function fruitTree(g, tree, f, picked, t) {
   oval(g, -2, -1, 8, 3.2, "#bd773c");
   g.scale(size, size);
   g.lineCap = "round";
+  if (palm(g, tree, f, wind, fruitIcon)) return g.restore();
   stem(g, 0, -2, -2, -39, 8, "#693f29");
   stem(g, -2, -3, -4, -38, 3, "#b56c32");
   for (const d of [-1, 1]) stem(g, -1, -18, d * 17, -35, 4, "#7c4529");
   g.translate(wind * 1.35, 0);
   const bloom = f >= 0.5 && f < 0.72;
-  const pink = tree.product === 14 || tree.product === 15;
-  const citrus = tree.product === 13 || tree.product === 17;
+  const { shade, mid, light, petal, blush } = foliage(tree.product);
   for (const [x, y, r] of [
     [-14, -39, 15],
     [13, -39, 16],
     [0, -54, 17],
     [0, -34, 14],
   ]) {
-    oval(g, x, y, r, r * 0.91, citrus ? "#255a38" : "#33642f");
-    oval(g, x - 1, y - 4, r * 0.95, r * 0.78, citrus ? "#398550" : "#599b31");
-    oval(
-      g,
-      x - 3,
-      y - 8,
-      r * 0.76,
-      r * 0.55,
-      bloom && pink ? "#f49ba2" : citrus ? "#75af39" : "#8dc338",
-    );
+    oval(g, x, y, r, r * 0.91, shade);
+    oval(g, x - 1, y - 4, r * 0.95, r * 0.78, mid);
+    oval(g, x - 3, y - 8, r * 0.76, r * 0.55, bloom && blush ? blush : light);
     for (let j = -1; j <= 1; j++) {
       const a = x + j * 8,
         b = y - 7 + j * j * 3;
-      if (bloom)
-        blossom(g, a, b, 2.2 + 0.35 * wind, pink ? "#ffe2e0" : "#fffde3");
+      if (bloom) blossom(g, a, b, 2.2 + 0.35 * wind, petal);
       else leaf(g, a, b, 4, 0.9 * j + wind * 0.14, j <= 0);
     }
   }

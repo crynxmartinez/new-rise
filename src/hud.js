@@ -27,6 +27,7 @@ import { COTTAGE, paths } from "./catalog.js";
 import { plantTree, removeTree } from "./farm.js";
 import { trees, treeFor, treeStage, inSeason } from "./orchard.js";
 import { fruitTree, fruitIcon } from "./cropart.js";
+import { treeWith, cropGroups, cropGroup } from "./plantlist.js";
 import { community } from "./community.js";
 import { garden } from "./village.js";
 import { refreshField } from "./management.js";
@@ -115,6 +116,7 @@ function stockLabel(id, value) {
   if (value >= 10000) el.dataset.short = compactNumber.format(value);
   else delete el.dataset.short;
 }
+const MAX_ICONS = 512;
 const barnLevels = new WeakMap();
 function icon(canvas, level) {
   if (canvas.dataset.icon === "barn" && canvas.parentElement?.id === "home") {
@@ -132,10 +134,10 @@ function icon(canvas, level) {
     fruitTree(g, buildings[+kind.slice(7)], 1, false, 0);
   } else if (
     kind.startsWith("stock") &&
-    +kind.slice(5) >= 13 &&
-    +kind.slice(5) < 18
+    +kind.slice(5) !== 5 &&
+    treeWith(+kind.slice(5))
   )
-    fruitIcon(g, trees[+kind.slice(5) - 12]);
+    fruitIcon(g, treeWith(+kind.slice(5)));
   else if (kind.startsWith("stock")) productIcon(g, +kind.slice(5));
   else if (kind.startsWith("friend")) {
     g.translate(0, 21);
@@ -339,6 +341,19 @@ const button = (label, act, disabled = false, primary = false) =>
   actionMark(act) +
   label +
   "</button>";
+// Forty kinds of seeds are easier to scan under a few headings.
+const byGroup = (cards) =>
+  cropGroups
+    .map((name, group) => {
+      const own = cards
+        .map((card, id) => ({ card, id }))
+        .filter(({ id }) => cropGroup(id) === group)
+        .sort((a, b) => crops[a.id].level - crops[b.id].level)
+        .map(({ card }) => card)
+        .join("");
+      return own && `<h2 class="crop-group">${name}</h2>${grid(own)}`;
+    })
+    .join("");
 const cropInfo = (c) =>
   (c.regrow ? " · 3 picks, " + c.regrow + "s regrowth" : "") +
   (c.bonus !== undefined ? " · " + seasons[c.bonus] + " +15%" : "");
@@ -583,6 +598,8 @@ export function hud(state, commit) {
     commit,
   });
   // Reuse artwork in long lists and repeated search results without retaining detached DOM.
+  // The limit must stay above the number of pictures on the longest page. Below
+  // it every picture is redrawn each time that page refreshes.
   const art = new Map();
   function drawIcons(root) {
     for (const canvas of root.querySelectorAll("canvas[data-icon]")) {
@@ -593,7 +610,7 @@ export function hud(state, commit) {
         tile = document.createElement("canvas");
         tile.dataset.icon = kind;
         icon(tile, s.level);
-        if (art.size >= 96) art.delete(art.keys().next().value);
+        if (art.size >= MAX_ICONS) art.delete(art.keys().next().value);
         art.set(key, tile);
       }
       canvas.width = canvas.height = tile.width;
@@ -936,7 +953,8 @@ export function hud(state, commit) {
       .classList.add("chosen");
   }
   const trail = navigation(dialog, state, open);
-  function open(view, initialTab) {
+  let drawn = "";
+  function open(view, initialTab, automatic = false) {
     trail.refresh(current, view);
     if (state.management) state.closeManager();
     clearTimeout(millTimer);
@@ -1630,7 +1648,7 @@ export function hud(state, commit) {
                   "s between crops · " +
                   t.first +
                   "s first harvest · " +
-                  price(s, t.price, 40 + t.product) +
+                  price(s, t.price, stockCode(t.product)) +
                   " gold per fruit<br>" +
                   seasons[t.bonus] +
                   " +15%",
@@ -1663,43 +1681,39 @@ export function hud(state, commit) {
         " varieties · " +
         s.coins.toLocaleString() +
         " gold</div><p>Plant on plowed soil. Use Water after planting and after each picking. Dry seeds wait until watered.</p>" +
-        grid(
-          crops
-            .map((c, i) => {
-              const have = s.seeds[i],
-                locked = s.level < c.level;
-              const source = seedSource(c, season);
-              const canBuy = !locked && !source;
-              const details =
-                c.seconds +
-                "s to grow · " +
-                price(s, c.price, i) +
-                " gold at sale" +
-                cropInfo(c) +
-                (source ? "<br>" + source : "");
-              let actions = have
-                ? button("Plant", "sow:" + i, false, true)
-                : "";
-              if (locked) actions = button("View upgrade", "upgrade");
-              else if (canBuy)
-                actions +=
-                  button(
-                    "Buy · " + c.cost + "g",
-                    "buySeed:" + i + ":1",
-                    s.coins < c.cost,
-                    !have,
-                  ) + button("Qty…", "seedQuantity:" + i, s.coins < c.cost);
-              else if (c.exclusive) actions += button("Merchant", "merchant");
-              return card(
-                "seeds" + i,
-                c.name,
-                have,
-                details,
-                actions,
-                locked ? c.level : false,
-              );
-            })
-            .join(""),
+        byGroup(
+          crops.map((c, i) => {
+            const have = s.seeds[i],
+              locked = s.level < c.level;
+            const source = seedSource(c, season);
+            const canBuy = !locked && !source;
+            const details =
+              c.seconds +
+              "s to grow · " +
+              price(s, c.price, i) +
+              " gold at sale" +
+              cropInfo(c) +
+              (source ? "<br>" + source : "");
+            let actions = have ? button("Plant", "sow:" + i, false, true) : "";
+            if (locked) actions = button("View upgrade", "upgrade");
+            else if (canBuy)
+              actions +=
+                button(
+                  "Buy · " + c.cost + "g",
+                  "buySeed:" + i + ":1",
+                  s.coins < c.cost,
+                  !have,
+                ) + button("Qty…", "seedQuantity:" + i, s.coins < c.cost);
+            else if (c.exclusive) actions += button("Merchant", "merchant");
+            return card(
+              "seeds" + i,
+              c.name,
+              have,
+              details,
+              actions,
+              locked ? c.level : false,
+            );
+          }),
         );
       foot = button("Seed orders", "minimum") + button("Buy seeds", "seeds");
     } else if (view === "place") {
@@ -1739,73 +1753,69 @@ export function hud(state, commit) {
       const goldSpace = selling ? room(s, 2) : 0;
       const list =
         view === "materials" ? supplies : view === "items" ? decor : crops;
-      html = grid(
-        list
-          .map((c, i) => {
-            const have = s[selling ? "produce" : view][i],
-              unitPrice = selling ? price(s, c.price, i) : c.cost;
-            if ((selling && !have) || (view === "items" && c.exclusive))
-              return "";
-            if (view === "seeds") {
-              const source = seedSource(c, calendar(s).season);
-              if (source)
-                return card(
-                  "seeds" + i,
-                  c.name,
-                  have,
-                  source,
-                  c.exclusive
-                    ? button("Merchant", "merchant")
-                    : have
-                      ? button("Plant", "sow:" + i)
-                      : "",
-                );
-            }
-            const action = "trade:" + i + ":";
-            const locked = c.level > s.level;
-            if (selling && !locked)
-              return saleCard(
-                view + i,
-                c.name,
-                have,
-                unitPrice,
-                "trade:" + i,
-                goldSpace,
-                inSeason(i, calendar(s).season),
-              );
-            const details =
-              unitPrice +
-              " gold" +
-              (view === "seeds"
-                ? " · " + c.seconds + "s to grow" + cropInfo(c)
-                : " each");
-            const actions = locked
-              ? button("View upgrade", "upgrade")
-              : button(
-                  "Buy 1",
-                  action + 1,
-                  s.coins < unitPrice || (view === "materials" && !room(s, i)),
-                  true,
-                ) +
-                (view === "seeds"
-                  ? button("Qty…", "seedQuantity:" + i, s.coins < unitPrice)
-                  : button(
-                      "×5",
-                      action + 5,
-                      s.coins < unitPrice * 5 ||
-                        (view === "materials" && room(s, i) < 5),
-                    ));
+      const cards = list.map((c, i) => {
+        const have = s[selling ? "produce" : view][i],
+          unitPrice = selling ? price(s, c.price, i) : c.cost;
+        if ((selling && !have) || (view === "items" && c.exclusive)) return "";
+        if (view === "seeds") {
+          const source = seedSource(c, calendar(s).season);
+          if (source)
             return card(
-              view + i,
+              "seeds" + i,
               c.name,
               have,
-              details,
-              actions,
-              locked ? c.level : false,
+              source,
+              c.exclusive
+                ? button("Merchant", "merchant")
+                : have
+                  ? button("Plant", "sow:" + i)
+                  : "",
             );
-          })
-          .join(""),
-      );
+        }
+        const action = "trade:" + i + ":";
+        const locked = c.level > s.level;
+        if (selling && !locked)
+          return saleCard(
+            view + i,
+            c.name,
+            have,
+            unitPrice,
+            "trade:" + i,
+            goldSpace,
+            inSeason(i, calendar(s).season),
+          );
+        const details =
+          unitPrice +
+          " gold" +
+          (view === "seeds"
+            ? " · " + c.seconds + "s to grow" + cropInfo(c)
+            : " each");
+        const actions = locked
+          ? button("View upgrade", "upgrade")
+          : button(
+              "Buy 1",
+              action + 1,
+              s.coins < unitPrice || (view === "materials" && !room(s, i)),
+              true,
+            ) +
+            (view === "seeds"
+              ? button("Qty…", "seedQuantity:" + i, s.coins < unitPrice)
+              : button(
+                  "×5",
+                  action + 5,
+                  s.coins < unitPrice * 5 ||
+                    (view === "materials" && room(s, i) < 5),
+                ));
+        return card(
+          view + i,
+          c.name,
+          have,
+          details,
+          actions,
+          locked ? c.level : false,
+        );
+      });
+      html = view === "seeds" ? byGroup(cards) : grid(cards.join(""));
       if (selling && total(s.goods)) {
         html +=
           "<h2>Animal goods</h2>" +
@@ -1980,6 +1990,12 @@ export function hud(state, commit) {
         fruitTree: "sapling" + s.plots[state.selected]?.building,
         place: "place",
       }[view] || "sell";
+    // The farm refreshes open pages many times a minute. Leave one alone when
+    // nothing on it changed, so buttons stay put while they are being pressed.
+    const markup = JSON.stringify([s.level, title, tabs, html, foot]);
+    const unchanged = !changed && markup === drawn;
+    drawn = markup;
+    if (automatic && unchanged) return updateShop();
     $("title").textContent = title;
     $("tabs").innerHTML = tabs
       .map(
@@ -2498,7 +2514,7 @@ export function hud(state, commit) {
           "villageBuild",
         ].includes(current))
     ) {
-      open(current);
+      open(current, undefined, true);
     }
     for (const el of dialog.querySelectorAll("[data-end]"))
       el.textContent = remainingTime(+el.dataset.end, now);

@@ -5,6 +5,9 @@ import { neighbors } from "./village.js";
 import { model, oval, polygon, ornament } from "./models.js";
 import { offset } from "./world.js";
 import { boundsOf } from "./footprints.js";
+import { fruitIcon } from "./cropart.js";
+import { pantryIcon } from "./pantryart.js";
+import { treeWith } from "./plantlist.js";
 import {
   shirts,
   planks,
@@ -51,6 +54,7 @@ function wheel(g, x, y, t, wind = false) {
   g.restore();
 }
 export function productIcon(g, id) {
+  if (id > 31) return pantryIcon(g, id) || fruitIcon(g, treeWith(id));
   if (id >= 18 && materialIcon(g, id)) return;
   const dye = [
     "#eee1ba",

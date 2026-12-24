@@ -77,7 +77,7 @@ try {
   assert.ok(Object.values(game.valley.priorities).length > 1);
   assert.ok(Object.values(game.valley.priorities).every((n) => n === 3));
   await p.reload();
-  await p.locator("#manager").waitFor();
+  await p.waitForSelector("main:not([hidden]):not([inert])");
   await p.keyboard.press("m");
   await p.locator("#management").waitFor();
   assert.deepEqual((await save()).valley.priorities, game.valley.priorities);

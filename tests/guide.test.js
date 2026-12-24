@@ -40,7 +40,11 @@ test("catalog shortcuts find named seeds, fruit trees and animals, without echoi
     list.forEach((item, id) =>
       assert.ok(
         search(item.name).includes(
-          'data-do="guideItem:' + key + ":" + (start + id) + '"',
+          'data-do="guideItem:' +
+            key +
+            ":" +
+            (item.building ?? start + id) +
+            '"',
         ),
         item.name,
       ),

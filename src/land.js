@@ -2,7 +2,7 @@ import { power, refreshGrid, piped, appliance } from "./grid.js";
 import { radius } from "./utilitytech.js";
 export { radius };
 import { sites, INDUSTRIAL } from "./sites.js";
-import { trees } from "./orchard.js";
+import { earlyTrees, newTrees } from "./plantlist.js";
 import { gameNow } from "./clock.js";
 import { extra, ready } from "./catalog.js";
 import { wild, waterAt } from "./seasons.js";
@@ -47,7 +47,7 @@ export const buildings = [
     description: "Houses cows, sheep and goats. Each upgrade adds 2 spaces.",
   },
   ...extra,
-  ...trees,
+  ...earlyTrees,
   {
     name: "Seed Depot",
     level: 4,
@@ -80,7 +80,8 @@ export const buildings = [
     description,
   })),
 ];
-buildings.push(...sites);
+// Building numbers are saved with the farm. Add new ones at the end.
+buildings.push(...sites, ...newTrees);
 export const MILL_TIME = 30000;
 export const MILL_GOLD = 90;
 export const obstacles = [
