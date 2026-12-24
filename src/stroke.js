@@ -45,7 +45,8 @@ export function* crossedTiles(start, end) {
   }
 }
 
-export function startStroke(game, tool, seed, start) {
+// nearby(point) lists extra tiles a fingertip covers. A mouse stays exact.
+export function startStroke(game, tool, seed, start, nearby) {
   if (!["plow", "unplow", "plant", "harvest", "water"].includes(tool))
     return null;
   const visited = new Set();
@@ -60,7 +61,13 @@ export function startStroke(game, tool, seed, start) {
       return tool === "plant" && !game.seeds[seed];
     },
     extend(point) {
-      for (const tile of crossedTiles(previous, point)) {
+      const exact = [...crossedTiles(previous, point)];
+      const tiles = nearby
+        ? exact.flatMap((i) =>
+            nearby({ u: (i % SIZE) + 0.5, v: Math.floor(i / SIZE) + 0.5 }),
+          )
+        : exact;
+      for (const tile of tiles) {
         if (this.empty) {
           if (!this.count && tool === "plow")
             this.error = "Not enough gold to plow";

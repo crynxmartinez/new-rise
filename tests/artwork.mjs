@@ -317,14 +317,15 @@ try {
   await page.tap('[data-manage="close"]');
   await page.tap("#harvest");
   await page.tap("#fieldBox");
-  assert.match(await page.innerText("#mode"), /Drag a box/);
+  assert.equal(await page.innerText("#fieldBox"), "Use brush");
+  assert.equal(await page.isVisible("#toolNote"), false);
   await page.tap("#mode");
   await page.tap("#construct");
   await page.tap('[data-do="facilities"]');
   await page.tap('[data-do="design:27"]');
-  const sizeBefore = await page.innerText("#mode");
+  const sizeBefore = await page.innerText("#toolNote");
   await page.tap("#rotateSite");
-  assert.notEqual(await page.innerText("#mode"), sizeBefore);
+  assert.notEqual(await page.innerText("#toolNote"), sizeBefore);
   await page.tap("#mode");
   await page.tap("#plow");
   const transform = () =>

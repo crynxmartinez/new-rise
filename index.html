@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./src/manager.css" />
     <link rel="stylesheet" href="./src/guide.css" />
     <link rel="stylesheet" href="./src/phone.css" />
+    <link rel="stylesheet" href="./src/touchbar.css" />
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -173,6 +174,12 @@
         </div>
         <div id="toolPanel">
           <div id="soilTools" hidden>
+            <button
+              id="pickSeed"
+              class="plate"
+              title="Change seed"
+              hidden
+            ></button>
             <button id="rotateSite" class="plate" hidden>Rotate</button>
             <button id="findLot" class="plate" hidden>Find space</button>
             <button id="fieldBox" class="plate">Select box</button>
@@ -180,6 +187,16 @@
           </div>
           <div id="demolitionTools" class="plate" hidden></div>
           <button id="mode" class="plate" title="Cancel tool" hidden></button>
+          <button
+            id="panMap"
+            class="plate"
+            aria-pressed="false"
+            title="Move the map with one finger"
+            hidden
+          >
+            Move map
+          </button>
+          <button id="placeHere" class="plate" hidden></button>
         </div>
       </nav>
       <div id="phoneTop" hidden>
@@ -210,6 +227,7 @@
           <div id="farmLinks"></div>
         </div>
       </section>
+      <div id="toolNote" role="status" hidden></div>
       <div id="tip" hidden></div>
       <div id="status" role="status" hidden></div>
       <dialog class="plate" aria-labelledby="title">

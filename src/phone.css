@@ -249,46 +249,6 @@
     background: linear-gradient(#a76a2d, #805023);
     border-color: var(--gold);
   }
-  main nav #toolPanel:not(:has(#mode[hidden])) {
-    display: flex;
-    flex-direction: column-reverse;
-    gap: 5px;
-    align-items: center;
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%);
-    width: 100%;
-    pointer-events: none;
-  }
-  main nav #toolPanel #mode,
-  main nav #toolPanel #soilTools,
-  main nav #toolPanel #demolitionTools {
-    position: static;
-    transform: none;
-    pointer-events: auto;
-    max-width: 100%;
-    margin: 0;
-  }
-  main nav #toolPanel #mode {
-    font: 600 12px system-ui;
-    min-height: 40px;
-    padding: 6px 13px;
-    border-radius: 13px;
-  }
-  main #toolPanel #soilTools {
-    display: flex;
-    gap: 6px;
-  }
-  main #toolPanel #soilTools button {
-    min-height: 40px;
-    font: 700 12px system-ui;
-    padding: 6px 12px;
-  }
-  main #toolPanel #demolitionTools {
-    width: 100%;
-  }
-  main:has(#mode:not([hidden])) :is(#zoom, #phoneQuick),
   main:has(#draftTools:not([hidden])) :is(#zoom, #phoneQuick) {
     display: none;
   }

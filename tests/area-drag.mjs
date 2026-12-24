@@ -211,7 +211,7 @@ try {
       type: "touchMove",
       touchPoints: [position(b)],
     });
-    await phone.locator("#mode").filter({ hasText: "6 × 4" }).waitFor();
+    await phone.locator("#toolNote").filter({ hasText: "6 × 4" }).waitFor();
     await phone.screenshot({ path: join(output, "miner-touch-after.png") });
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchEnd",

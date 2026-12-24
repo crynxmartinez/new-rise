@@ -1,0 +1,189 @@
+/* Touch controls for a selected tool. The desktop keeps its own tool panel. */
+#toolNote,
+#panMap,
+#pickSeed,
+#placeHere {
+  display: none;
+}
+@media (max-width: 770px), (max-height: 540px) and (max-width: 1100px) {
+  /* A single row beside the belt. Only the buttons themselves take touches. */
+  main.tooling nav #toolPanel#toolPanel {
+    position: absolute;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    width: calc(100vw - 2 * var(--phone-edge));
+    height: 44px;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  main.tooling nav #toolPanel button {
+    pointer-events: auto;
+  }
+  main.tooling nav #toolPanel #soilTools {
+    position: static;
+    transform: none;
+    display: flex;
+    gap: 6px;
+    height: 100%;
+    margin: 0;
+  }
+  main.tooling nav #toolPanel > button,
+  main.tooling nav #toolPanel #soilTools > button {
+    position: static;
+    transform: none;
+    display: flex;
+    width: auto;
+    max-width: 104px;
+    min-width: 44px;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0 9px;
+    font: 700 12px/1.1 system-ui;
+    color: var(--ivory);
+    white-space: normal;
+    text-align: center;
+    background: var(--glass);
+    border: var(--line);
+    border-radius: 13px;
+    box-shadow: var(--rim);
+  }
+  main.tooling nav #toolPanel button[hidden],
+  main.tooling nav #toolPanel #soilTools[hidden],
+  main.tooling nav #toolPanel #demolitionTools[hidden] {
+    display: none;
+  }
+  main.tooling nav #toolPanel #panMap {
+    margin-left: auto;
+  }
+  main.tooling nav #toolPanel button[aria-pressed="true"] {
+    color: #fff4cf;
+    background: linear-gradient(#a76a2d, #805023);
+  }
+  main.tooling nav #toolPanel #mode {
+    order: 1;
+    position: static;
+    transform: none;
+    color: #452f14;
+    background: linear-gradient(#ffe59b, #e8ab4c);
+  }
+  #mode::after {
+    content: none;
+  }
+  main.tooling nav #toolPanel #placeHere,
+  main.tooling nav #toolPanel #demolitionTools {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%);
+  }
+  main.tooling nav #toolPanel #placeHere {
+    height: 46px;
+    max-width: none;
+    padding: 0 22px;
+    font-size: 15px;
+    white-space: nowrap;
+    background: linear-gradient(#4f9a5f, #246a48);
+  }
+  main.tooling nav #toolPanel #demolitionTools {
+    pointer-events: auto;
+    flex: none;
+    width: min(100%, 340px);
+    padding: 4px;
+  }
+  main.tooling nav #toolPanel #demolitionTools button {
+    min-height: 36px;
+    padding: 4px 2px;
+    font-size: 12px;
+  }
+  main.tooling :is(#zoom, #phoneQuick) {
+    display: none;
+  }
+  #toolNote:not([hidden]) {
+    display: block;
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--north) + 60px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 90vw;
+    padding: 5px 12px;
+    font: 600 12px system-ui;
+    text-align: center;
+    color: var(--ivory);
+    background: #102e30e0;
+    border-radius: 12px;
+    pointer-events: none;
+  }
+  main #status {
+    padding: 5px 12px;
+    font: 600 12px system-ui;
+    border-radius: 12px;
+    box-shadow: none;
+    border: 0;
+    background: #102e30e0;
+  }
+  main.tooling #status {
+    top: calc(var(--north) + 60px);
+  }
+  main.tooling #toolNote:not([hidden]) ~ #status {
+    top: calc(var(--north) + 92px);
+  }
+}
+/* Upright phones: put weather, quests and orders away while working. */
+@media (max-width: 539px) {
+  main.tooling #phoneTop {
+    grid-template-rows: 52px;
+  }
+  main.tooling #phoneTop :is(#journal, #quests, #mail) {
+    display: none;
+  }
+}
+/* Sideways phones: use the free corners on both sides of the belt. */
+@media (max-height: 540px) and (max-width: 1100px) and (min-width: 540px) {
+  main.tooling nav #toolPanel#toolPanel {
+    bottom: 0;
+    height: 100%;
+    gap: 4px;
+  }
+  main.tooling nav #toolPanel > button,
+  main.tooling nav #toolPanel #soilTools > button {
+    width: 52px;
+    padding: 0 3px;
+    font-size: 11px;
+  }
+  main.tooling nav #toolPanel #soilTools {
+    gap: 4px;
+  }
+  main.tooling nav #toolPanel #placeHere {
+    width: auto;
+    height: 40px;
+    font-size: 14px;
+  }
+  #toolNote:not([hidden]),
+  main.tooling #status {
+    top: calc(var(--north) + 50px);
+  }
+  main.tooling #toolNote:not([hidden]) ~ #status {
+    top: calc(var(--north) + 80px);
+  }
+}
+/* Six-letter labels must fit the narrow corner buttons. */
+@media (max-height: 540px) and (max-width: 1100px) and (min-width: 540px) {
+  main #phoneQuick#phoneQuick > button {
+    font: 700 10px system-ui;
+  }
+  main dialog.plate[data-view][open] #body p {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 540px) {
+  .music-volume {
+    grid-template-columns: minmax(4.5rem, 1fr) auto;
+  }
+}

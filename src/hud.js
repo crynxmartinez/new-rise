@@ -571,6 +571,7 @@ function blueprint(s, b, i) {
   );
 }
 import { instantBarn } from "./testing.js";
+import { touchBar, touchWords } from "./touchbar.js";
 import { worksDesk } from "./worksdesk.js";
 import { importOffers } from "./imports.js";
 import { finishBarnUpgrade } from "./valley.js";
@@ -645,9 +646,11 @@ export function hud(state, commit) {
     refresh();
     if (current === "plant") open("plant");
   });
+  const onPhone = () => !$("phoneTop").hidden;
+  const strip = touchBar(state, { tool, open, refresh });
   function say(message) {
     clearTimeout(timer);
-    $("status").textContent = message;
+    $("status").textContent = onPhone() ? touchWords(message) : message;
     $("status").hidden = false;
     timer = setTimeout(() => ($("status").hidden = true), 2200);
   }
@@ -744,7 +747,7 @@ export function hud(state, commit) {
       : "Orders";
     $("mail").classList.toggle("ready", !!state.ready);
     const mode = $("mode");
-    const phone = !$("phoneTop").hidden;
+    const phone = onPhone();
     const touchHarvest = phone && state.tool === "harvest";
     desk.refreshTools();
     mode.hidden = !state.tool || !!state.management;
@@ -837,17 +840,8 @@ export function hud(state, commit) {
             : decor[state.item]?.name + " × " + s.items[state.item],
       }[state.tool] ||
       "";
-    if (phone && !mode.hidden) {
-      if (touchHarvest)
-        mode.textContent = state.harvestBox
-          ? "Harvest · Drag a box"
-          : "Harvest · Tap or drag over ripe crops";
-      else
-        mode.textContent = mode.textContent
-          .replace("Click", "Tap")
-          .replace(" · Shift to pan", " · Pan with two fingers")
-          .replace(/ · (Ctrl|Esc|R to ).*$/, "");
-    }
+    if (phone) strip.sync(mode.textContent);
+    else strip.off();
     for (const b of document.querySelectorAll("nav button:not(#mode)"))
       b.setAttribute(
         "aria-pressed",
@@ -867,6 +861,8 @@ export function hud(state, commit) {
     }
     if (name !== "edit") state.moving = null;
     delete state.suggested;
+    delete state.touchSite;
+    state.panning = false;
     state.harvestBox = false;
     state.tool = name;
     dialog.close();
@@ -2014,7 +2010,7 @@ export function hud(state, commit) {
       "plans",
       !!buildingGroups[view] || view === "directory",
     );
-    $("body").innerHTML = html;
+    $("body").innerHTML = onPhone() ? touchWords(html) : html;
     if (highlighted)
       $("body")
         .querySelector('.goods canvas[data-icon="' + highlighted + '"]')
@@ -2547,10 +2543,16 @@ export function hud(state, commit) {
           .join(" · ") + " stored in barn",
       );
   }
+  // Live measurements while a box is being dragged.
+  function toolText(text) {
+    if (onPhone()) strip.sync(text);
+    else $("mode").textContent = text;
+  }
   return {
     refresh,
     say,
     tool,
+    toolText,
     open,
     ...desk,
     tickAnimals,

@@ -556,9 +556,9 @@ const hints = {
   pipe: "Drag from a well, tank or powered pump. Small pipes reach 8 tiles.",
   main: "Drag a new main for 2 gold per tile or upgrade a pipe for 1. Mains preserve pressure.",
   switch:
-    "Click a cable to fit a switch for 3 gold. Click it again to toggle for free.",
+    "Select a cable to fit a switch for 3 gold. Select it again to toggle for free.",
   valve:
-    "Click a pipe to fit a valve for 3 gold. Click it again to toggle for free.",
+    "Select a pipe to fit a valve for 3 gold. Select it again to toggle for free.",
   cutCable: "Drag over cables to remove them. Pipes stay in place.",
   cutPipe: "Drag over pipes to remove them. Cables stay in place.",
 };
@@ -987,8 +987,8 @@ export function gridPage(s, m) {
           ? "Select another dot or line to inspect it."
           : m.layerFilter
             ? (m.layerFilter === "c" ? "Power" : "Water") +
-              " only · Click a dot or line for details."
-            : "Select a network above or click a dot on the map.") +
+              " only · Select a dot or line for details."
+            : "Select a network above or a dot on the map.") +
       "</p>";
   }
   html += "</div>";

@@ -273,7 +273,7 @@ export function farmManager(state, ui, commit) {
       "</div>";
     if (m.drawing)
       return (
-        add + "<p>Drag between two corners on the farm. Hold Shift to pan.</p>"
+        add + "<p>Drag between two corners on the farm. Pan with Shift or two fingers.</p>"
       );
     if (!z)
       return add + "<p>Draw your first zone to check its requirements.</p>";
@@ -371,7 +371,7 @@ export function farmManager(state, ui, commit) {
     if (m.tab === "rules") body.innerHTML = policyRows(s);
     if (m.tab === "paint")
       body.innerHTML =
-        "<p>Choose a priority and drag a box inside a work zone. Hold Shift to pan.</p>" +
+        "<p>Choose a priority and drag a box inside a work zone. Pan with Shift or two fingers.</p>" +
         [4, 3, 2, 1, 0]
           .map(
             (n) =>

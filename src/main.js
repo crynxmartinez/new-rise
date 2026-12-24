@@ -55,6 +55,7 @@ import {
 } from "./merchant.js";
 import { resource, buildings, obstacles } from "./land.js";
 import { startStroke, harvestBox } from "./stroke.js";
+import { aim, ownTouches, touchStroke } from "./touchaim.js";
 import {
   tiles,
   moveCamera,
@@ -380,6 +381,7 @@ async function bootGame() {
   resize();
   window.addEventListener("resize", resize);
   legacyTouch(canvas);
+  ownTouches(canvas);
   touchCamera(canvas, finishDrag, (from, to, scale) => {
     delete state.follow;
     const { w, h, camera } = state;
@@ -641,6 +643,13 @@ async function bootGame() {
       );
     state.locate(spot.i);
     state.suggested = spot.i;
+    if (!$("phoneTop").hidden) {
+      // Only show the spot. Finding it twice must never build by itself.
+      state.touchSite = spot.i;
+      delete state.suggested;
+      ui.refresh();
+      return;
+    }
     ui.say(
       (spot.clear ? "Open site" : "Clear obstacles first") +
         " · " +
@@ -649,6 +658,33 @@ async function bootGame() {
         (1 + Math.floor(spot.i / 100)) +
         " · Click the marked tile",
     );
+  };
+  const FIELD_TOOLS = ["harvest", "water", "plant", "unplow"];
+  // Without a mouse there is no hover, so the first tap shows where a building
+  // will stand and a second tap on the same tile (or Build here) places it.
+  function previewsTouch() {
+    // Build here only exists in the phone layout.
+    if ($("phoneTop").hidden) return false;
+    if (state.tool === "construct")
+      return state.design !== FENCE && !paths.includes(state.design);
+    return (
+      state.tool === "mailmove" ||
+      (state.tool === "edit" && state.moving != null)
+    );
+  }
+  function previewTouch(i) {
+    if (i < 0) return;
+    if (state.touchSite === i) return state.placeTouch();
+    state.touchSite = i;
+    delete state.suggested;
+    ui.refresh();
+  }
+  state.placeTouch = () => {
+    const i = state.touchSite;
+    if (i === undefined) return;
+    if (state.planOnly || state.tool === "edit") delete state.touchSite;
+    act(i);
+    ui.refresh();
   };
   function planning() {
     return (
@@ -950,29 +986,35 @@ async function bootGame() {
     if (window.PointerEvent) canvas.setPointerCapture?.(e.pointerId);
     const x = e.clientX,
       y = e.clientY;
+    const touch = e.pointerType !== "mouse";
+    if (touch) pointer = null;
+    const panOnly = e.shiftKey || (touch && !!state.panning);
     const customBox =
-      !e.shiftKey &&
+      !panOnly &&
       (["moveArea", "copyArea", "resizeZone", "boxPlant", "boxPlow"].includes(
         state.tool,
       ) ||
         (e.altKey && ["plant", "plow"].includes(state.tool)));
     const harvestArea =
-      state.tool === "harvest" && (e.altKey || state.harvestBox) && !e.shiftKey;
+      state.tool === "harvest" && (e.altKey || state.harvestBox) && !panOnly;
+    const start = pointOnGrid(x, y);
     const stroke =
-      e.shiftKey || harvestArea || customBox
+      panOnly || harvestArea || customBox
         ? null
-        : startStroke(game, state.tool, state.seed, pointOnGrid(x, y));
+        : touch
+          ? touchStroke(game, state.tool, state.seed, start, gameNow())
+          : startStroke(game, state.tool, state.seed, start);
     const movingMail =
-      !e.shiftKey &&
+      !panOnly &&
       !state.tool &&
       game.mailbox >= 0 &&
       pick(x, y) === game.mailbox;
     const fenceStart =
-      !e.shiftKey && planning() && state.design === FENCE ? pick(x, y) : null;
+      !panOnly && planning() && state.design === FENCE ? pick(x, y) : null;
     const marking =
       customBox ||
       harvestArea ||
-      (!e.shiftKey &&
+      (!panOnly &&
         ["zone", "priority", "work", "protect", "regrow", "demolish"].includes(
           state.tool,
         ));
@@ -980,9 +1022,9 @@ async function bootGame() {
       state.management?.tab === "power" &&
       state.management.lineTool &&
       state.management.lineTool !== "inspect" &&
-      !e.shiftKey;
+      !panOnly;
     const road =
-      !e.shiftKey &&
+      !panOnly &&
       !state.planOnly &&
       state.tool === "construct" &&
       paths.includes(state.design);
@@ -1002,6 +1044,7 @@ async function bootGame() {
       y,
       cam: { ...state.camera },
       moved: false,
+      touch,
       stroke,
       work: marking
         ? {
@@ -1012,11 +1055,13 @@ async function bootGame() {
         : null,
       movingMail,
       fenceStart,
-      panOnly: e.shiftKey,
+      panOnly,
       buildingOnly: e.altKey && !state.tool,
-      animal: e.shiftKey ? null : pick(x, y),
+      animal: panOnly ? null : pick(x, y),
     };
   });
+  // A fingertip rolls a little during an ordinary tap.
+  const TOUCH_SLOP = 9;
   function moveDrag(e) {
     if (drag.line !== null) {
       manager.line(drag.line, pick(e.clientX, e.clientY));
@@ -1024,7 +1069,8 @@ async function bootGame() {
     }
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) <= 5) return;
+    if (!drag.moved && Math.hypot(dx, dy) <= (drag.touch ? TOUCH_SLOP : 5))
+      return;
     drag.moved = true;
     if (drag.road) {
       const point = pointOnGrid(e.clientX, e.clientY);
@@ -1055,7 +1101,7 @@ async function bootGame() {
           end < 0 || drag.work.start < 0
             ? "Choose two corners inside the map"
             : boxLabel(game, state.selection);
-        $("mode").textContent = state.boxText;
+        ui.toolText(state.boxText);
       }
       return;
     }
@@ -1308,7 +1354,8 @@ async function bootGame() {
       commit();
       return ui.say("Mailbox moved");
     }
-    const tap = !drag.moved && !drag.panOnly;
+    const tap = !drag.moved && !drag.panOnly,
+      touch = drag.touch;
     const capturedAnimal = drag.animal;
     const buildingOnly = drag.buildingOnly;
     finishDrag();
@@ -1329,8 +1376,14 @@ async function bootGame() {
       );
       return ui.visitAnimal(id, onProductBadge(state.herd[id], point));
     }
-    if (tap)
-      act(capturedAnimal === -3 ? capturedAnimal : pick(e.clientX, e.clientY));
+    if (!tap) return;
+    if (touch && FIELD_TOOLS.includes(state.tool))
+      return act(
+        aim(game, state.tool, pointOnGrid(e.clientX, e.clientY), gameNow()),
+      );
+    if (touch && previewsTouch())
+      return previewTouch(pick(e.clientX, e.clientY));
+    act(capturedAnimal === -3 ? capturedAnimal : pick(e.clientX, e.clientY));
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
     canvas.addEventListener(type, (e) => {
@@ -1908,6 +1961,8 @@ async function bootGame() {
       pointer && !drag && !document.querySelector("dialog").open
         ? pick(pointer.x, pointer.y)
         : -1;
+    if (state.touchSite !== undefined && !pointer)
+      state.hover = state.touchSite;
     if (state.mailDrop != null) state.hover = state.mailDrop;
     const end = state.fenceEnd ?? state.hover;
     state.plan =
@@ -1921,7 +1976,10 @@ async function bootGame() {
           )
         : null;
     tip.hidden =
-      state.hover === -1 || state.mailDrop != null || replayAt !== null;
+      !pointer ||
+      state.hover === -1 ||
+      state.mailDrop != null ||
+      replayAt !== null;
     if (state.plan && pointer) tip.hidden = false;
     const previewLine = drag?.line != null ? manager.linePreview() : null;
     const reach = pointer && previewLine;
