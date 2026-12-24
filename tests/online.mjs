@@ -13,7 +13,11 @@ try {
   if (!url) {
     server = createServer(async (req, res) => {
       const path = req.url === "/" ? "/index.html" : req.url;
-      if (!/^\/(index\.html|src\/[a-z]+\.(css|js))$/.test(path))
+      if (
+        !/^\/(index\.html|src\/(?:chunks\/)?[a-zA-Z0-9-]+\.(css|js))$/.test(
+          path,
+        )
+      )
         return res.writeHead(404).end();
       const type = path.endsWith(".js") ? "javascript" : path.split(".").pop();
       res.setHeader("Content-Type", "text/" + type);
@@ -23,7 +27,9 @@ try {
     url = "http://127.0.0.1:" + server.address().port + "/";
   }
   browser = await chromium.launch({
-    executablePath: process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
+    executablePath:
+      process.env.BROWSER_EXECUTABLE ||
+      process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
     headless: true,
     timeout: 60000,
   });
@@ -57,7 +63,7 @@ try {
   const changed = await coins();
   assert.notEqual(original, changed);
   await page.evaluate(async () => {
-    const { saveFarm } = await import("/src/main.js");
+    const { saveFarm } = await import("/src/game.js");
     for (let i = 0; i < 24; i++)
       if (!(await saveFarm())) throw Error("Failed checkpoint");
   });
@@ -96,17 +102,10 @@ try {
     if (!localStorage.getItem(key))
       localStorage.setItem(key, JSON.stringify(save));
   }, farm);
+  await barn.clock.install();
   await barn.goto(url);
   // Move only this page's farm clock. The normal simulation finishes the work.
-  const wait = (hours) =>
-    barn.evaluate(
-      async (ms) => {
-        const clock = await import("/src/clock.js");
-        clock.freezeClock(clock.gameNow() + ms);
-        clock.resumeClock();
-      },
-      hours * 3600000 + 1000,
-    );
+  const wait = (hours) => barn.clock.fastForward(hours * 3600000 + 1000);
   const checkLevel = async (level) => {
     await barn
       .locator("#level")
@@ -138,7 +137,7 @@ try {
   }
   assert.equal(await build.count(), 0);
   assert.ok(
-    await barn.evaluate(async () => (await import("/src/main.js")).saveFarm()),
+    await barn.evaluate(async () => (await import("/src/game.js")).saveFarm()),
   );
   await barn.reload();
   await checkLevel(9);
@@ -147,7 +146,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Opera GX passed hosted purchase, 24 saves, reload, export and import",
+    "Browser passed hosted purchase, 24 saves, reload, export and import",
     original,
     changed,
     await coins(),

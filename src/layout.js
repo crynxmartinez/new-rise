@@ -1,3 +1,4 @@
+const clonePlot = (plot) => JSON.parse(JSON.stringify(plot));
 import { credit, expedition } from "./reserves.js";
 import {
   SIZE,
@@ -32,7 +33,7 @@ const inventory = (s) => [
   ...s.valley.stock,
 ];
 const snapshot = (s, i) => [
-  s.plots[i] && structuredClone(s.plots[i]),
+  s.plots[i] && clonePlot(s.plots[i]),
   s.restored?.[i],
   s.regrowth[i],
 ];
@@ -169,7 +170,7 @@ export function historyEdit(state, redo = false) {
   for (const row of e.rows) {
     const i = row[0],
       [p, restored, regrowth] = row[dst];
-    replace(s, i, structuredClone(p));
+    replace(s, i, clonePlot(p));
     if (restored) (s.restored ??= {})[i] = true;
     else if (s.restored) delete s.restored[i];
     if (regrowth === undefined) delete s.regrowth[i];

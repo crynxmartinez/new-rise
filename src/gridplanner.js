@@ -35,7 +35,7 @@ export function planConnection(s, g, layer, target, zone = 0) {
     };
     try {
       if (!planner) {
-        planner = new Worker(new URL("./gridworker.js", import.meta.url), {
+        planner = new Worker(new URL("./src/gridworker.js", document.baseURI), {
           type: "module",
         });
         planner.onmessage = ({ data }) => {

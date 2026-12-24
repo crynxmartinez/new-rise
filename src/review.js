@@ -117,7 +117,9 @@ export function siteReview(
 ) {
   const s = state.game;
   const body = dialog.querySelector("#body");
-  const observe = new ResizeObserver(layout);
+  const observe =
+    typeof ResizeObserver === "function" ? new ResizeObserver(layout) : null;
+  if (!observe) window.addEventListener("resize", layout);
   function layout() {
     const r = state.review;
     if (!r || !dialog.open) return;
@@ -149,7 +151,7 @@ export function siteReview(
     body.style.setProperty("--map-width", (frame?.width ?? 272) * z + "px");
   }
   function clear() {
-    observe.disconnect();
+    observe?.disconnect();
     delete state.review;
   }
   function page() {
@@ -303,7 +305,7 @@ export function siteReview(
     layout();
   }
   function start() {
-    observe.observe(body);
+    observe?.observe(body);
     sync();
     layout();
   }

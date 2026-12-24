@@ -51,7 +51,7 @@ export function prepareRoutes(s, now, entrance) {
     mapper = null;
   }
   try {
-    mapper ??= new Worker(new URL("./routeworker.js", import.meta.url), {
+    mapper ??= new Worker(new URL("./src/routeworker.js", document.baseURI), {
       type: "module",
     });
     mapper.onerror = fallback;

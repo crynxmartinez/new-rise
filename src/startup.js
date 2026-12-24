@@ -1,3 +1,4 @@
+import { randomId } from "./randomid.js";
 // A browser lock is scoped to one save and automatically released on a crash.
 // A duplicate stays idle until the player explicitly switches to it.
 export async function claimFarm(key) {
@@ -31,7 +32,7 @@ export async function claimFarm(key) {
     retry.onclick = () => {
       if (!channel) return location.reload();
       retry.disabled = true;
-      const token = crypto.randomUUID();
+      const token = randomId();
       message.textContent = "Waiting for the other tab to save…";
       const timeout = setTimeout(() => location.reload(), 8000);
       channel.onmessage = ({ data }) => {

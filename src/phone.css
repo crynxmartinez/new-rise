@@ -4,7 +4,11 @@
 }
 @media (max-width: 770px), (max-height: 540px) and (max-width: 1100px) {
   main {
-    --phone-edge: max(8px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --phone-edge: max(
+      8px,
+      env(safe-area-inset-left),
+      env(safe-area-inset-right)
+    );
     --north: max(8px, env(safe-area-inset-top));
     --south: max(8px, env(safe-area-inset-bottom));
     --belt: 68px;
@@ -24,7 +28,9 @@
   }
   main #phoneTop {
     position: absolute;
-    inset: var(--north) var(--phone-edge) auto;
+    top: var(--north);
+    left: var(--phone-edge);
+    right: var(--phone-edge);
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     align-items: center;
@@ -42,7 +48,8 @@
     box-shadow: var(--rim);
     border-radius: 15px;
   }
-  #phoneTop > :is(button, div),
+  #phoneTop > button,
+  #phoneTop > div,
   main #phoneQuick > button {
     position: static;
     margin: 0;
@@ -300,11 +307,32 @@
     width: min(440px, 100vw - 2 * var(--phone-edge));
     max-height: 48dvh;
   }
-  #farmDrawer:is(:popover-open, [data-fallback]:not([hidden])) {
+  #farmDrawer[data-fallback]:not([hidden]) {
     display: block;
     z-index: 12;
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: var(--north) var(--phone-edge) var(--south);
+    border: 0;
+    background: #081e2080;
+    color: var(--ivory);
+  }
+  #farmDrawer:popover-open {
+    display: block;
+    z-index: 12;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
     width: 100%;
     height: 100%;
     max-width: none;
@@ -758,5 +786,25 @@
     min-height: 38px;
     font-size: 12px;
     padding: 6px 9px;
+  }
+}
+
+@supports not (height: 100dvh) {
+  @media (max-width: 770px), (max-height: 540px) and (max-width: 1100px) {
+    main {
+      --phone-edge: 8px;
+      --north: 8px;
+      --south: 8px;
+    }
+    main #phoneTop {
+      gap: 6px;
+    }
+    main nav.plate {
+      width: calc(100vw - 16px);
+      max-width: 510px;
+    }
+    #farmDrawer {
+      max-height: 48vh;
+    }
   }
 }

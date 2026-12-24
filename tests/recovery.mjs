@@ -9,7 +9,7 @@ import { partsOf } from "../src/snapshots.js";
 
 const server = createServer(async (req, res) => {
   const path = req.url === "/" ? "/index.html" : req.url;
-  if (!/^\/(index\.html|src\/[a-z]+\.(css|js))$/.test(path))
+  if (!/^\/(index\.html|src\/(?:chunks\/)?[a-zA-Z0-9-]+\.(css|js))$/.test(path))
     return res.writeHead(404).end();
   const type = path.endsWith(".js") ? "javascript" : path.split(".").pop();
   res.setHeader("Content-Type", "text/" + type);
@@ -18,7 +18,9 @@ const server = createServer(async (req, res) => {
 await once(server, "listening");
 const url = "http://127.0.0.1:" + server.address().port + "/";
 const browser = await chromium.launch({
-  executablePath: process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
+  executablePath:
+    process.env.BROWSER_EXECUTABLE ||
+    process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
   headless: true,
   timeout: 60000,
 });
@@ -69,7 +71,7 @@ try {
 
   // Lose the saved farm the way a browser clears site data.
   const lose = async () => {
-    await page.goto(url + "src/world.js");
+    await page.goto(url + "src/game.css");
     await page.evaluate(async () => {
       for (const { name } of await indexedDB.databases())
         await new Promise((resolve, reject) => {

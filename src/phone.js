@@ -70,10 +70,12 @@ export function phoneControls(refresh) {
       homes.clear();
     }
   }
-  layout.addEventListener("change", () => {
+  const layoutChanged = () => {
     arrange();
     refresh();
-  });
+  };
+  if (layout.addEventListener) layout.addEventListener("change", layoutChanged);
+  else layout.addListener(layoutChanged);
   arrange();
 }
 
@@ -96,7 +98,7 @@ export function touchCamera(canvas, finish, move) {
       if (e.pointerType !== "touch") return;
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (fingers.size < 2 && !pinch) return;
-      canvas.setPointerCapture(e.pointerId);
+      if (window.PointerEvent) canvas.setPointerCapture?.(e.pointerId);
       if (!pinch) finish();
       pinch = true;
       e.stopImmediatePropagation();

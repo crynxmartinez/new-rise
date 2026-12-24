@@ -1,8 +1,7 @@
+import { randomId } from "./randomid.js";
 import { browserMode, browserStore } from "./browserstore.js";
 import { fresh, migrateSave, valid } from "./farm.js";
 import { gameNow } from "./clock.js";
-import { buildingFarm, tourFarm, supplyFarm, utilityFarm } from "./tour.js";
-import { worksFarm } from "./worksfarm.js";
 import { partsOf, changesSince, unpack } from "./snapshots.js";
 
 export const SAVE_INTERVAL = 15000;
@@ -48,24 +47,28 @@ function readLegacy(raw) {
     "The existing browser save could not be read. It has been left untouched.",
   );
 }
-function importLegacy(key, preview) {
+async function importLegacy(key, preview) {
   let raw = localStorage.getItem(key);
   if (!preview)
     for (let v = 5; !raw && v > 0; v--)
       raw = localStorage.getItem("new-rise.homestead." + v);
-  const game = raw
-    ? readLegacy(raw)
-    : preview
-      ? key === "new-rise.buildings.1"
-        ? buildingFarm()
+  let game;
+  if (raw) game = readLegacy(raw);
+  else if (!preview) game = fresh();
+  else if (key === "new-rise.works.1")
+    game = (await import("./worksfarm.js")).worksFarm();
+  else {
+    const demo = await import("./tour.js");
+    game = (
+      key === "new-rise.buildings.1"
+        ? demo.buildingFarm
         : key === "new-rise.utilities.1"
-          ? utilityFarm()
+          ? demo.utilityFarm
           : key === "new-rise.supply.1"
-            ? supplyFarm()
-            : key === "new-rise.works.1"
-              ? worksFarm()
-              : tourFarm()
-      : fresh();
+            ? demo.supplyFarm
+            : demo.tourFarm
+    )();
+  }
   const clock = game.valley.workerTime ?? gameNow();
   delete game.valley.workerTime;
   return { game, herd: [], clock };
@@ -75,11 +78,11 @@ function importLegacy(key, preview) {
 // farm stays in storage, and a late save from this session stays with it.
 export async function replaceFarm(key, parts) {
   const owner = ownerKey(key),
-    nextId = crypto.randomUUID();
+    nextId = randomId();
   const request = browserMode ? await browserStore(nextId) : localRequest;
   await request(nextId, {
     base: null,
-    token: crypto.randomUUID(),
+    token: randomId(),
     changes: Object.entries(parts),
   });
   // The local journal is shared by owner, so it must not follow the new farm.
@@ -89,9 +92,9 @@ export async function replaceFarm(key, parts) {
   if (previous) localStorage.setItem(owner + ".previousId", previous);
   localStorage.setItem(owner, nextId);
 }
-export function startOver(key, preview) {
+export async function startOver(key, preview) {
   const { game, clock } = preview
-    ? importLegacy(key, true)
+    ? await importLegacy(key, true)
     : { game: fresh(), clock: gameNow() };
   return replaceFarm(key, partsOf(game, [], clock));
 }
@@ -138,7 +141,7 @@ async function replayJournal(request, id, owner, journal, current) {
 
 export async function openFarm(key, preview) {
   const owner = ownerKey(key);
-  const id = localStorage.getItem(owner) ?? crypto.randomUUID();
+  const id = localStorage.getItem(owner) ?? randomId();
   const journal = journalKey(owner, id);
   const request = browserMode ? await browserStore(id) : localRequest;
   localStorage.setItem(owner, id);
@@ -175,7 +178,7 @@ export async function openFarm(key, preview) {
       throw lost(
         "No valid database checkpoint found. Saves have not been changed.",
       );
-  } else restored = importLegacy(key, preview);
+  } else restored = await importLegacy(key, preview);
   const { game, herd } = restored;
   let baseline = current?.parts ?? {},
     head = current?.token ?? null;
@@ -197,7 +200,7 @@ export async function openFarm(key, preview) {
     }
     const packet = {
       base: first?.token ?? head,
-      token: crypto.randomUUID(),
+      token: randomId(),
       changes,
     };
     Object.defineProperty(packet, "snapshot", { value: next });

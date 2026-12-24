@@ -8,7 +8,9 @@ export const musicVolume = (value) =>
 export function innMusic(
   onUnavailable,
   load = async (context) => {
-    const response = await fetch(new URL("./lanterns.flac", import.meta.url));
+    const response = await fetch(
+      new URL("./src/lanterns.flac", document.baseURI),
+    );
     if (!response.ok) throw new Error("Theme request failed");
     return context.decodeAudioData(await response.arrayBuffer());
   },

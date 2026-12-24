@@ -31,7 +31,7 @@ export function backgroundTimer(tick) {
     if (!stopped && !fallback) fallback = setInterval(tick, 500);
   }
   try {
-    worker = new Worker(new URL("./pulse.js", import.meta.url));
+    worker = new Worker(new URL("./src/pulse.js", document.baseURI));
     worker.onerror = useTimer;
     worker.onmessage = () => {
       if (!worker || stopped) return;
