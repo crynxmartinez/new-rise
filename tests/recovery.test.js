@@ -167,14 +167,11 @@ test("one failed frame is reported and drawing continues, repeated failures stop
   assert.deepEqual(stopped, ["bad frame"]);
 });
 
-test("instant barn upgrades need an explicit local testing link", () => {
+test("barn upgrades are instant online and timed locally unless requested", () => {
   const at = (hostname, search = "") => ({ hostname, search });
   assert.equal(instantBarnAllowed(undefined), false);
-  assert.equal(instantBarnAllowed(at("new-rise.vercel.app")), false);
-  assert.equal(
-    instantBarnAllowed(at("new-rise.vercel.app", "?instantBarn")),
-    false,
-  );
+  assert.equal(instantBarnAllowed(at("")), false);
+  assert.equal(instantBarnAllowed(at("new-rise.vercel.app")), true);
   assert.equal(instantBarnAllowed(at("127.0.0.1")), false);
   assert.equal(instantBarnAllowed(at("localhost", "?instantBarn")), true);
 });

@@ -1,10 +1,11 @@
-// Instant barn construction is a testing aid. It needs a local address and an
-// explicit ?instantBarn, so hosted farms always use the real timer.
+// Testing release: hosted farms finish barn upgrades at once. Local farms keep
+// the real timer unless the address has ?instantBarn. Before the full release,
+// set hostedInstant to false to bring the timer back online.
+const hostedInstant = true;
 export function instantBarnAllowed(place) {
-  return (
-    !!place &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(place.hostname) &&
-    new URLSearchParams(place.search).has("instantBarn")
-  );
+  if (!place || !place.hostname) return false;
+  if (["localhost", "127.0.0.1", "[::1]"].includes(place.hostname))
+    return new URLSearchParams(place.search).has("instantBarn");
+  return hostedInstant;
 }
 export const instantBarn = instantBarnAllowed(globalThis.location);
