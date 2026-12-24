@@ -2338,6 +2338,18 @@ export function hud(state, commit) {
       }
     } else open(cmd);
   };
+  function updateMusic(event) {
+    if (event.target.id !== "musicVolume") return;
+    const value = event.target.valueAsNumber;
+    if (!Number.isInteger(value) || value < 0 || value > 100) return;
+    s.valley.musicVolume = value;
+    $("musicLevel").value = value + "%";
+    event.target.setAttribute("aria-valuetext", value + "%");
+    state.adjustMusic();
+    if (event.type === "change") commit();
+  }
+  dialog.addEventListener("input", updateMusic);
+  dialog.addEventListener("change", updateMusic);
   $("close").onclick = () => dialog.close();
   for (const id of ["home", "storage", "barn"])
     $(id).onclick = () => open("barn");

@@ -7,6 +7,7 @@ import { person } from "./villageart.js";
 import { drawEffect } from "./effects.js";
 import { festivalDay } from "./festival.js";
 import { lanternLights } from "./festivalart.js";
+import { innMusic } from "./innmusic.js";
 // The side shed covers one barn window and brings its own.
 const barnWindows = (level) => [
   offset(0, 1.3, level >= 9 ? 1.7 : 1.8),
@@ -372,17 +373,28 @@ export function soundEngine(onUnavailable) {
   const lastSound = new Map();
   let voices = 0;
   let ctx,
-    beat = 0,
-    next = 0,
-    enabled = false;
-  function unavailable(error) {
-    if (!enabled) return;
-    enabled = false;
+    effects,
+    enabled = false,
+    visible = true,
+    resuming,
+    reported = false;
+  const unavailable = (error) => {
+    if (!enabled || reported) return;
+    reported = true;
     console.warn("Farm audio paused", error);
     onUnavailable?.();
+  };
+  const theme = innMusic(unavailable);
+  function updateEffects() {
+    effects?.gain.setTargetAtTime(
+      enabled && visible ? 1 : 0,
+      ctx.currentTime,
+      0.012,
+    );
   }
   function tone(f, delay = 0.01, length = 0.24, gain = 0.04, type = "sine") {
-    if (!ctx || !enabled || voices >= 32 || ctx.state === "closed") return;
+    if (!ctx || !enabled || !visible || voices >= 32 || ctx.state !== "running")
+      return;
     try {
       const osc = ctx.createOscillator(),
         vol = ctx.createGain(),
@@ -392,7 +404,7 @@ export function soundEngine(onUnavailable) {
       vol.gain.setValueAtTime(0.0001, start);
       vol.gain.exponentialRampToValueAtTime(gain, start + 0.03);
       vol.gain.exponentialRampToValueAtTime(0.0001, start + length);
-      osc.connect(vol).connect(ctx.destination);
+      osc.connect(vol).connect(effects);
       osc.start(start);
       osc.stop(start + length + 0.01);
       voices++;
@@ -406,26 +418,48 @@ export function soundEngine(onUnavailable) {
     }
   }
   return {
-    enable(on) {
-      enabled = on;
-      if (!on) {
-        ctx
-          ?.suspend()
-          .catch((error) =>
-            console.warn("Could not suspend farm audio", error),
-          );
-        return;
-      }
+    configure(settings) {
+      enabled = settings.sound === true;
+      theme.configure(settings);
+      updateEffects();
+    },
+    foreground(on) {
+      visible = on;
+      theme.foreground(on);
+      updateEffects();
+    },
+    unlock() {
+      if (!enabled || !visible) return;
       try {
-        ctx ??= new AudioContext();
-        ctx.resume().catch(unavailable);
-        tone(523);
+        if (!ctx) {
+          const Context =
+            globalThis.AudioContext || globalThis.webkitAudioContext;
+          if (!Context) return unavailable(new Error("Web Audio unavailable"));
+          ctx = new Context();
+          effects = ctx.createGain();
+          effects.gain.value = 1;
+          effects.connect(ctx.destination);
+          theme.attach(ctx);
+        }
+        const start = () => {
+          if (ctx.state !== "running") return;
+          reported = false;
+          theme.unlocked();
+        };
+        if (ctx.state === "running") start();
+        else if (!resuming)
+          resuming = ctx
+            .resume()
+            .then(start, unavailable)
+            .finally(() => {
+              resuming = undefined;
+            });
       } catch (error) {
         unavailable(error);
       }
     },
     play(type) {
-      if (!ctx || !enabled || ctx.state !== "running") return;
+      if (!ctx || !enabled || !visible || ctx.state !== "running") return;
       // Simultaneous deliveries or rewards should sound like one event.
       if (
         ctx.currentTime - (lastSound.get(type) ?? -Infinity) <
@@ -460,21 +494,6 @@ export function soundEngine(onUnavailable) {
         tone(392);
         tone(588, 0.08);
       }
-    },
-    music() {
-      if (!enabled || !ctx || ctx.currentTime < next) return;
-      const chord = [
-        [196, 247, 294, 392],
-        [165, 196, 247, 330],
-        [131, 165, 196, 262],
-        [147, 185, 220, 294],
-      ][Math.floor(beat / 8) % 4];
-      const f = chord[[0, 2, 1, 3, 2, 1, 3, 1][beat % 8]];
-      tone(f, 0.02, 1.45, 0.027);
-      tone(f * 2, 0.04, 0.68, 0.008, "triangle");
-      if (beat % 4 === 0) tone(chord[0] / 2, 0.01, 2, 0.026);
-      beat++;
-      next = ctx.currentTime + 0.44;
     },
   };
 }

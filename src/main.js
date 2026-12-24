@@ -124,7 +124,6 @@ const g = canvas.getContext("2d", {
   willReadFrequently: boot.guarded,
 });
 const sound = soundEngine(() => {
-  game.valley.sound = false;
   ui.say(
     "Audio unavailable · Check sound permissions and enable it again in the journal",
   );
@@ -140,6 +139,7 @@ try {
 }
 if (browserMode && !tour) protectStorage();
 const { game } = storage;
+sound.configure(game.valley);
 initVillage(game, gameNow());
 watchMoney(game);
 const graphics = graphicsMonitor(game, boot.guarded);
@@ -153,7 +153,11 @@ const state = {
   sky: calendar(game),
   people: {},
   effects: [],
-  audio: (on) => sound.enable(on),
+  audio: () => {
+    sound.configure(game.valley);
+    sound.unlock();
+  },
+  adjustMusic: () => sound.configure(game.valley),
   herd: storage.herd,
   tool: "",
   demolitionFilter: "all",
@@ -270,13 +274,31 @@ function fly(kind, n) {
     pickups.delete(kind);
   };
 }
-window.addEventListener(
-  "pointerdown",
-  () => {
-    if (game.valley.sound) sound.enable(true);
-  },
-  { once: true },
-);
+function activateSound(event) {
+  if (!event.isTrusted) return;
+  if (event.type === "keydown") {
+    const onControl = event.target.closest?.("button, [role=button]");
+    const slider = event.target.id === "musicVolume";
+    if (
+      event.repeat ||
+      ((!onControl || !["Enter", " "].includes(event.key)) &&
+        (!slider ||
+          ![
+            "ArrowLeft",
+            "ArrowRight",
+            "ArrowUp",
+            "ArrowDown",
+            "Home",
+            "End",
+          ].includes(event.key)))
+    )
+      return;
+  } else if (event.type === "pointerdown" && event.pointerType !== "mouse")
+    return;
+  sound.unlock();
+}
+for (const type of ["pointerdown", "pointerup", "keydown"])
+  window.addEventListener(type, activateSound, { capture: true });
 const ui = hud(state, commit);
 phoneControls(() => {
   state.harvestBox = false;
@@ -1384,6 +1406,12 @@ onTransfer?.(async () => {
 });
 window.addEventListener("pagehide", closeFarm);
 document.addEventListener("visibilitychange", switchMode);
+document.addEventListener("visibilitychange", () =>
+  sound.foreground(!document.hidden),
+);
+window.addEventListener("pagehide", () => sound.foreground(false));
+window.addEventListener("pageshow", () => sound.foreground(!document.hidden));
+sound.foreground(!document.hidden);
 window.addEventListener("blur", switchMode);
 window.addEventListener("focus", switchMode);
 // The browser can suspend script execution independently of tab visibility.
@@ -1658,7 +1686,6 @@ function updateWorld(now, dt) {
     if (state.sky.night && !sky.night) sound.play("rooster");
     if (sky.weather === "Thunder" && state.sky.weather !== "Thunder")
       sound.play("storm");
-    sound.music();
     document.body.classList.toggle("night", sky.night);
   }
   state.sky = sky;

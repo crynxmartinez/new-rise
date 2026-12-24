@@ -413,6 +413,10 @@ function validValley(s) {
       optionalCount,
     ) ||
     typeof v.sound !== "boolean" ||
+    (v.musicVolume !== undefined &&
+      (!Number.isInteger(v.musicVolume) ||
+        v.musicVolume < 0 ||
+        v.musicVolume > 100)) ||
     (v.frameLimit !== undefined && ![60, 120].includes(v.frameLimit)) ||
     (v.lightweight !== undefined && typeof v.lightweight !== "boolean") ||
     (v.clearView !== undefined && typeof v.clearView !== "boolean")

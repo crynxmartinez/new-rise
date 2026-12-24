@@ -18,6 +18,7 @@ import { shelter } from "./pastures.js";
 import { expansionPlan } from "./expansion.js";
 import { vacant } from "./village.js";
 import { gameNow } from "./clock.js";
+import { musicVolume } from "./innmusic.js";
 import {
   zonePage,
   workControls,
@@ -223,8 +224,21 @@ export function panels(state, { button: b, row, portrait, blueprint }) {
         row(
           "building25",
           "Farm sounds",
-          "Music, morning calls and action effects",
+          "Master sound controls the music and all effects.",
           b(v.sound ? "Sound on" : "Sound off", "audio"),
+        ) +
+        row(
+          "building25",
+          "Background music",
+          "0% silences the theme without changing sound effects.",
+          '<div class="music-volume"><label for="musicVolume">Music volume</label>' +
+            '<input type="range" id="musicVolume" min="0" max="100" step="1" value="' +
+            musicVolume(v.musicVolume) +
+            '" aria-valuetext="' +
+            musicVolume(v.musicVolume) +
+            '%"><output id="musicLevel" for="musicVolume">' +
+            musicVolume(v.musicVolume) +
+            "%</output></div>",
         );
       if (state.tour)
         html +=
@@ -1159,7 +1173,7 @@ export function interact(
       break;
     case "audio":
       v.sound = !v.sound;
-      state.audio(v.sound);
+      state.audio();
       back();
       break;
     case "skip":

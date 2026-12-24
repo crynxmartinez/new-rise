@@ -14,7 +14,7 @@ const html = page.replace(
 if (html === page) throw Error("Could not select hosted storage");
 await mkdir("dist/src", { recursive: true });
 for (const name of await readdir("src")) {
-  if (/^[a-z]+\.(js|css)$/.test(name))
+  if (/^[a-z]+\.(js|css)$/.test(name) || name === "lanterns.flac")
     await copyFile("src/" + name, "dist/src/" + name);
 }
 await writeFile("dist/index.html", html);

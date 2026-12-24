@@ -10,7 +10,12 @@ const folder =
   process.env.NEW_RISE_DATA ||
   join(process.env.LOCALAPPDATA || homedir(), "New Rise");
 const db = openDatabase(folder);
-const types = { html: "text/html", css: "text/css", js: "text/javascript" };
+const types = {
+  html: "text/html; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  flac: "audio/flac",
+};
 const server = http.createServer(async (req, res) => {
   const url = req.url.split("?")[0];
   const path = url === "/" ? "/index.html" : url;
@@ -55,13 +60,17 @@ const server = http.createServer(async (req, res) => {
         .end();
     }
   }
-  if (path !== "/index.html" && !/^\/src\/[a-z]+\.(css|js)$/.test(path))
+  if (
+    path !== "/index.html" &&
+    path !== "/src/lanterns.flac" &&
+    !/^\/src\/[a-z]+\.(css|js)$/.test(path)
+  )
     return res.writeHead(404).end();
   try {
     const data = await readFile(new URL("." + path, import.meta.url));
     res
       .writeHead(200, {
-        "Content-Type": types[path.split(".").pop()] + "; charset=utf-8",
+        "Content-Type": types[path.split(".").pop()],
         "Cache-Control": "no-cache",
       })
       .end(data);

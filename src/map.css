@@ -3036,3 +3036,24 @@ main {
   font-size: 11px;
   font-weight: normal;
 }
+
+.music-volume {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) auto;
+  gap: 0.25rem 0.6rem;
+  align-items: center;
+  max-width: 15rem;
+}
+.music-volume label {
+  grid-column: 1 / -1;
+}
+.music-volume input {
+  width: 100%;
+  min-height: 28px;
+  accent-color: #ebbc73;
+}
+.music-volume output {
+  min-width: 3ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
