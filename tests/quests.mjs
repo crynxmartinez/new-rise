@@ -62,7 +62,7 @@ try {
   assert.equal(copy.produce[1], 5);
   assert.ok(copy.animals[0].nest);
   await page.reload();
-  await page.click("#quests");
+  await page.click("#animals");
   await act("nursery");
   await page.waitForSelector("[data-end]");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -81,11 +81,14 @@ try {
   await page.keyboard.press("q");
   await page.waitForSelector(".objective");
   await fit();
+  await page.click("#close");
+  await page.click("#home");
   await act("upgrade");
   await act("build");
   await fit();
-  await act("quests");
   await page.waitForSelector("[data-barn-clock]");
+  await page.click("#close");
+  await page.click("#quests");
   await fit();
   assert.equal(await page.locator(".objective").count(), 3);
   await finishBarn(page, await checkpoint(page));

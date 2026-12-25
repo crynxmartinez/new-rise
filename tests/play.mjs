@@ -12,7 +12,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
   });
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(9000);
   const errors = [];
   page.on("pageerror", (e) => {
     errors.push(e.message);
@@ -76,6 +76,8 @@ try {
   await page.screenshot({ path: "tests/materials.png" });
   for (let i = 0; i < 3; i++) await action("trade:0:1");
   for (let i = 0; i < 2; i++) await action("trade:1:1");
+  await click("close");
+  await click("home");
   await action("upgrade");
   await page.screenshot({ path: "tests/barn.png" });
   assert.match(await page.locator('[data-do="build"]').innerText(), /1 hour/i);

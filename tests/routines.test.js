@@ -183,7 +183,7 @@ test("mill to bakery to stall honors reserves and settles each sale once during 
   run(s, 480000);
   assert.equal(s.coins, cash + 2 * 177);
 });
-test("production counts promised batches and disabling it prevents additional consumption", () => {
+test("automatic production fills the queue and stops when it is turned off", () => {
   const s = farm();
   s.produce[1] = 30;
   for (const i of [field, field + 2]) {
@@ -192,12 +192,15 @@ test("production counts promised batches and disabling it prevents additional co
   }
   services(s, field, field + 2);
   updateValley(s, t);
-  assert.equal(s.produce[1], 24);
+  const queued = [field, field + 2].map((i) => s.plots[i].queue.length);
+  assert.ok(queued.every((n) => n > 1));
+  const wheat = s.produce[1];
+  assert.ok(wheat < 24);
   delete s.plots[field].auto;
   delete s.plots[field + 2].auto;
-  updateValley(s, t + 61000);
-  assert.equal(s.valley.stock[0], 2);
-  assert.equal(s.produce[1], 24);
+  updateValley(s, t + 610000);
+  assert.equal(s.valley.stock[0], queued[0] + queued[1]);
+  assert.equal(s.produce[1], wheat);
 });
 
 test("a rancher stops following an animal that leaves its pasture", () => {

@@ -5,7 +5,7 @@ const page = await readFile("index.html", "utf8");
 const html = page
   .replace('<html lang="en">', '<html lang="en" data-storage="browser">')
   .replace(
-    /(?:    <link rel="stylesheet" href="\.\/src\/[^"]+" \/>\r?\n){5}/,
+    /(?:    <link rel="stylesheet" href="\.\/src\/[^"]+" \/>\r?\n){6}/,
     '    <link rel="stylesheet" href="./src/game.css" />\n',
   )
   .replace('src="./src/main.js"', 'src="./src/game.js"');
@@ -36,7 +36,7 @@ await build({
   format: "iife",
 });
 const styles = await Promise.all(
-  ["map", "manager", "guide", "phone", "touchbar"].map((name) =>
+  ["map", "manager", "guide", "phone", "touchbar", "simple"].map((name) =>
     readFile("src/" + name + ".css", "utf8"),
   ),
 );

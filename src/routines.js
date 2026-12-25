@@ -3,6 +3,7 @@ import { powered } from "./grid.js";
 import { haulPlan } from "./freight.js";
 import { roams, tradeWork } from "./trades.js";
 import { duty, nextBreak } from "./workforce.js";
+import { limits } from "./reserves.js";
 import { rule, rankAt, offShift, hasEmergency } from "./policy.js";
 import { ranchTask, spareWheat, refillWheat } from "./breeding.js";
 import { yards } from "./pastures.js";
@@ -329,8 +330,9 @@ function choose(s, w, z, herd, now, claims, minRank) {
   if (gather) {
     const n = z.kind - 1,
       pending = claims.pending(n);
-    if (s.materials[n] + pending * obstacles[n].yield >= (w.goal ?? 10)) {
-      w.note = "Stock target met";
+    const target = w.goal ?? (z.task ? limits(s)[n] : 10);
+    if (s.materials[n] + pending * obstacles[n].yield >= target) {
+      w.note = z.task ? "Storage full" : "Stock target met";
       return;
     }
     if (claims.gold < obstacles[n].cost) {

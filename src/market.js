@@ -1,19 +1,15 @@
 import { ledgerLines } from "./ledger.js";
-import { room } from "./reserves.js";
 import {
   availableNow,
   seedQuote,
   depotLevel,
   cartQuote,
   checkout,
-  surplus,
-  sellSurplus,
   buyCatalog,
   sellCatalog,
   today,
 } from "./operations.js";
 import { crops, supplies } from "./farm.js";
-import { bagFor, held } from "./village.js";
 import { seasons } from "./seasons.js";
 import { gameNow } from "./clock.js";
 import { products, recipes, codeStock } from "./catalog.js";
@@ -52,7 +48,6 @@ export function marketPanel(
   const tabs = [
     ["shopping", "Cart"],
     ["minimum", "Restock"],
-    ["surplus", "Sell excess"],
     ["accounts", "Ledger"],
   ];
   const favorite = (key) => v.favorites?.includes(key);
@@ -144,21 +139,10 @@ export function marketPanel(
     }
     const out = dialog.querySelector("#marketTotal");
     if (!out) return;
-    if (dialog.dataset.view === "shopping") {
-      const q = cartQuote(s, cart);
-      out.textContent =
-        q.error || q.cost + " gold · " + (s.coins - q.cost) + " left";
-      dialog.querySelector('[data-do="checkout"]').disabled = !!q.error;
-    } else {
-      approved = surplus(s, v.limits || {});
-      out.textContent =
-        approved.rows.reduce((n, r) => n + r.qty, 0) +
-        " goods · +" +
-        approved.total +
-        " gold";
-      dialog.querySelector('[data-do="sellExtra"]').disabled =
-        !approved.rows.length;
-    }
+    const q = cartQuote(s, cart);
+    out.textContent =
+      q.error || q.cost + " gold · " + (s.coins - q.cost) + " left";
+    dialog.querySelector('[data-do="checkout"]').disabled = !!q.error;
   }
   dialog.addEventListener("input", (e) => {
     const { amount, key } = e.target.dataset;
@@ -169,12 +153,6 @@ export function marketPanel(
     if (e.target.value !== "" && +e.target.value !== n) e.target.value = n;
     if (amount === "cart") cart[key] = n;
     else if (amount === "minimum") return totals();
-    else if (amount === "limits") {
-      const limits = (v.limits ??= {});
-      if (e.target.value === "") delete limits[key];
-      else limits[key] = n;
-      commit();
-    }
     totals();
   });
   function page(view) {
@@ -327,33 +305,6 @@ export function marketPanel(
         foot +=
           b("Automation", "automation") +
           b("Save targets", "saveMinimum", false, true);
-    } else {
-      title = "Sell excess";
-      html +=
-        "<p>Enter how many to keep. A blank skips that item. Enter 0 to sell all available units. Visitor reservations are protected. Sales require confirmation.</p>";
-      for (const [kind, items] of Object.entries(sellCatalog))
-        items.forEach((item, id) => {
-          const key = kind + "-" + id,
-            qty = bagFor(s, kind)[id];
-          if (!qty && v.limits?.[key] === undefined) return;
-          const name = item.product || item.name;
-          html +=
-            '<div class="desk-line">' +
-            portrait(kind + id) +
-            "<div><b>" +
-            name +
-            "</b><small>" +
-            qty +
-            " stored · " +
-            held(s, kind, id) +
-            " reserved</small></div>Keep " +
-            number("limits", key, v.limits?.[key] ?? "", name + " to keep") +
-            "</div>";
-        });
-      foot =
-        b("Clear", "clearLimits") +
-        '<b id="marketTotal"></b>' +
-        b("Sell excess", "sellExtra", true, true);
     }
     const note = message;
     message = "";
@@ -389,39 +340,11 @@ export function marketPanel(
       case "clearCart":
         cart = {};
         break;
-      case "clearLimits":
-        v.limits = {};
-        break;
       case "checkout": {
         const error = checkout(s, cart);
         if (!error) cart = {};
         message =
           error || "Purchase stored in barn · " + s.coins + " gold left";
-        break;
-      }
-      case "sellExtra": {
-        if (!approved || !approved.rows.length) return true;
-        if (approved.total > room(s, 2)) {
-          message =
-            "Not enough gold storage. Sell fewer goods or build a bank.";
-          break;
-        }
-        const names = approved.rows.map(
-          (r) =>
-            r.qty +
-            " × " +
-            (sellCatalog[r.kind][r.id].product ||
-              sellCatalog[r.kind][r.id].name),
-        );
-        if (
-          !confirm(
-            "Sell " + names.join(", ") + " for " + approved.total + " gold?",
-          )
-        )
-          return true;
-        message = sellSurplus(s, v.limits || {}, approved)
-          ? "Sold for " + approved.total + " gold"
-          : "Stock or prices changed. Review the updated total.";
         break;
       }
       default:

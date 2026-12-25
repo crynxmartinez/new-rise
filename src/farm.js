@@ -247,6 +247,7 @@ function validDesk(v) {
         ))) &&
     validPolicy(v) &&
     validFestival(v.festival) &&
+    validAutoSell(v.autoSell) &&
     validAlbum(v.album) &&
     optionalCount(v.goldFloor) &&
     (v.seedRounds === undefined ||
@@ -284,6 +285,7 @@ function validDesk(v) {
 }
 import { validFestival } from "./festival.js";
 import { validAlbum } from "./collection.js";
+import { validAutoSell } from "./sellrules.js";
 import { nearWater } from "./land.js";
 import { markets, techs, POST, storageSite, BATTERY } from "./town.js";
 function validToken(key) {
@@ -460,6 +462,7 @@ function validValley(s) {
           tile(z.a) &&
           tile(z.b) &&
           count(z.crop) &&
+          (z.task === undefined || z.task === true) &&
           !!crops[z.crop],
       ))
   )

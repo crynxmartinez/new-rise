@@ -34,6 +34,8 @@ try {
   assert.equal((await save()).level, 9);
   await click("journal");
   await snap("journal");
+  await click("close");
+  await click("settings");
   await action("audio");
   assert.equal((await save()).valley.sound, true);
   await action("audio");
@@ -43,9 +45,11 @@ try {
       () => localStorage.getItem("new-rise.homestead.6") === null,
     ),
   );
-  await action("crew");
+  await click("close");
+  await click("crew");
   await action("worker:0");
   await snap("worker");
+  await page.locator("details.more summary").click();
   await action("order:Plow:0");
   await page.mouse.click(625, 600);
   await page.keyboard.press("Escape");
@@ -63,7 +67,8 @@ try {
   await action("skip:14");
   await click("close");
   await snap("valley-night");
-  await click("journal");
+  await click("settings");
+  await action("farmTools");
   await action("atlas");
   await action("locate:4660");
   await page.waitForTimeout(950);

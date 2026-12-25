@@ -145,8 +145,9 @@ export function familyPage(s, id, b, line) {
         "Rehoming is permanent. This animal will go to a neighboring farm.") +
       "</p>",
     foot:
-      b("Herd", "herdDesk") +
-      b("Nursery", "nursery") +
+      b("My animals", "animals") +
+      b("Breed", "nursery") +
+      b("Rename", "renamePet:" + id) +
       b("Rehome · " + priceFor(a) + " gold", "rehome:" + id, !!reason),
   };
 }

@@ -196,8 +196,13 @@ function switchRecipe(p, variant) {
 }
 const canStart = (s, recipe) =>
   recipe[3].every(([key, n, q]) => bag(s, key)[n] - held(s, key, n) >= q);
+// Machines that must finish their current batches before an order can use them.
+const awaited = new WeakMap();
+export const saveForOrder = (s, i) => !!awaited.get(s)?.has(i);
 // Starts whatever the orders need next. Returns true when a workshop changed.
 export function runOrders(s, now, enqueue, machines) {
+  const waiting = new Set();
+  awaited.set(s, waiting);
   if (!s.valley.orders?.length)
     return restore(s, machines ?? workshops(s), new Set());
   const sites = workshops(s);
@@ -223,7 +228,11 @@ export function runOrders(s, now, enqueue, machines) {
     }
     // An order that is out of ingredients lets go of the workshops it borrowed.
     if (canStart(s, maker.recipe))
-      for (const i of shops) wanted.add(i + ":" + maker.variant);
+      for (const i of shops) {
+        wanted.add(i + ":" + maker.variant);
+        if (left > 0 && (s.plots[i].variant || 0) !== maker.variant)
+          waiting.add(i);
+      }
   }
   return restore(s, sites, wanted) || changed;
 }
@@ -384,7 +393,6 @@ export function bottlenecks(s) {
     const p = s.plots[i];
     if (!p.auto || p.route || p.queue?.length || p.was !== undefined) continue;
     const recipe = recipeFor(p);
-    if (s.valley.stock[recipe[0]] >= p.auto.target) continue;
     add(
       trace(s, recipe[0], sites, [], {
         id: p.building,

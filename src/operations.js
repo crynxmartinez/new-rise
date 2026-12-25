@@ -5,10 +5,8 @@ import { products, recipeFor, stockCode, workerNames } from "./catalog.js";
 import { held, bagFor, farmFacilities } from "./village.js";
 import { price, calendar } from "./seasons.js";
 import { gameNow } from "./clock.js";
-import { sellProduct } from "./valley.js";
-import { sellGoods, species } from "./livestock.js";
-import { yards, accepts, FENCE, homeSpace } from "./pastures.js";
-import { dropError, moveAnimal } from "./herd.js";
+import { species } from "./livestock.js";
+import { yards, FENCE } from "./pastures.js";
 import { buildings } from "./land.js";
 export function today(s, now = gameNow()) {
   const day = calendar(s, now).day,
@@ -164,21 +162,6 @@ export function surplus(s, limits, now = gameNow()) {
   }
   return { rows, total };
 }
-export function sellSurplus(s, limits, approved, now = gameNow()) {
-  const q = surplus(s, limits, now);
-  if (
-    q.total > room(s, 2) ||
-    !q.rows.length ||
-    JSON.stringify(q) !== JSON.stringify(approved)
-  )
-    return false;
-  for (const { kind, id, qty } of q.rows) {
-    if (kind === "produce") trade(s, "sell", id, qty, now);
-    else if (kind === "stock") sellProduct(s, id, qty, now);
-    else sellGoods(s, id, qty, now);
-  }
-  return true;
-}
 export { setPriority } from "./jobs.js";
 export function report(s) {
   const v = s.valley,
@@ -207,20 +190,10 @@ export function report(s) {
       r = recipeFor(p);
     if (!p || p.until) continue;
     if (p.queue?.length || p.finish || p.listing) running++;
-    if (
-      !r ||
-      !p.auto ||
-      p.queue?.length ||
-      p.finish ||
-      v.stock[r[0]] >= p.auto.target
-    )
-      continue;
+    if (!r || !p.auto || p.queue?.length || p.finish) continue;
     const shortages = [];
     for (const [kind, id, amount] of r[3]) {
-      const lacking =
-        amount +
-        Math.max(p.auto.reserve, held(s, kind, id)) -
-        bagFor(s, kind)[id];
+      const lacking = amount + held(s, kind, id) - bagFor(s, kind)[id];
       if (lacking > 0) {
         const item = (sellCatalog[kind] || supplies)[id];
         const maker =
@@ -269,41 +242,6 @@ export function report(s) {
   };
 }
 export { penStats };
-export function moveGroup(state, ids, home) {
-  const s = state.game,
-    zone = yards(s).homes.get(home);
-  if (!ids.length || !zone) return "Choose animals and a fenced home";
-  const sites = [],
-    moving = ids.filter((id) => s.animals[id]?.home !== home);
-  if (!moving.length) return "Already living here";
-  if (moving.length > homeSpace(s, home))
-    return "Home full · Upgrade or build another before moving this group";
-  const stats = penStats(s, home);
-  if (
-    stats.count +
-      moving.filter(
-        (id) => !zone.has(s.animals[id]?.home ?? s.animals[id]?.pasture),
-      ).length >
-    stats.space
-  )
-    return "More walking space needed";
-  for (const id of moving) {
-    if (!s.animals[id] || !accepts(s.plots[home].building, s.animals[id].kind))
-      return "Choose animals of a compatible species";
-    const i = Array.from(zone).find(
-      (j) =>
-        !sites.includes(j) && !dropError(s, state.herd, id, j, state.stopRow),
-    );
-    if (i === undefined) return "Make room on empty grass first";
-    sites.push(i);
-  }
-  moving.forEach((id, n) => {
-    moveAnimal(s, state.herd, id, sites[n], state.stopRow);
-    s.animals[id].home = home;
-    state.herd[id].home = home;
-  });
-  return "";
-}
 // Find the nearest connected rails and flag missing sections between aligned ends.
 export function gaps(s, home) {
   const fences = [],

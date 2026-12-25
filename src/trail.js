@@ -31,7 +31,11 @@ const stable = new Set([
   "layouts",
   "accounts",
   "dispatch",
-  "herdDesk",
+  "settings",
+  "autoSell",
+  "hireWorker",
+  "festival",
+  "collection",
   "nursery",
   "minimum",
   "merchant",
@@ -52,7 +56,6 @@ export function navigation(dialog, state, open) {
       y: body.scrollTop,
       search: dialog.querySelector("#farmSearch")?.value,
       worker: state.worker,
-      workerTab: state.workerTab,
       zone: state.zoneId,
       selected: state.selected,
       tab: state.residenceTab,
@@ -88,7 +91,6 @@ export function navigation(dialog, state, open) {
       if (item.view === "worker") {
         if (!state.game.valley.workers[item.worker]) return open("crew");
         state.worker = item.worker;
-        state.workerTab = item.workerTab;
       }
       if (item.view === "zones") state.zoneId = item.zone;
       if (item.view === "manage") {

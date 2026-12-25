@@ -10,6 +10,7 @@ import {
   historyEdit,
   tracked,
 } from "../src/layout.js";
+import { addRule, sellNow } from "../src/autosell.js";
 import {
   today,
   watchMoney,
@@ -18,9 +19,7 @@ import {
   cartQuote,
   checkout,
   surplus,
-  sellSurplus,
   penStats,
-  moveGroup,
   gaps,
   setPriority,
 } from "../src/operations.js";
@@ -146,10 +145,9 @@ test("cart atomicity, reserve, daily book and sale revalidation", () => {
   assert.equal(s.coins, 1958);
   s.produce[1] = 55;
   const limits = { "produce-1": 50 };
-  const q = surplus(s, limits);
-  s.produce[1]--;
-  assert.equal(sellSurplus(s, limits, q), false);
-  assert.equal(sellSurplus(s, limits, surplus(s, limits)), true);
+  assert.equal(surplus(s, limits).rows[0].qty, 5);
+  addRule(s, "produce-1", 50);
+  assert.equal(sellNow(s, now).count, 5);
   assert.equal(s.produce[1], 50);
   assert.equal(today(s).income, today(s).sold[1].revenue);
   assert.equal(unpack(partsOf(s, [], now)).game.valley.minimum[0], 30);
@@ -213,24 +211,18 @@ test("station refills require a rancher in range", () => {
   assert.equal(s.plots[i].feed, 3);
   assert.equal(s.produce[1], 1);
 });
-test("group move checks whole group, capacity, gaps and compatibility", () => {
+test("a pen reports its space and any gap in the fence", () => {
   const state = init(),
     s = state.game,
     home = i - 101;
   assert.equal(startProject(s, { id: 4, i, yard: true }, now), "");
   updateValley(s, now + 50000);
-  for (const a of s.animals) delete a.home;
   assert.ok(penStats(s, home).space >= 2);
-  assert.ok(moveGroup(state, [0, 2], home));
-  assert.equal(s.animals[0].home, undefined);
-  assert.equal(moveGroup(state, [0, 1], home), "");
-  assert.equal(s.animals[0].home, home);
   setPlot(s, i - 2, null);
   invalidateYards(s);
   assert.ok(gaps(s, home).includes(i - 2));
   assert.ok(report(s).issues.length);
 });
-
 test("invalid saved targets and unreachable wings are rejected safely", () => {
   const { game: s } = init();
   s.valley.minimum = { 0: 10 };

@@ -1,3 +1,4 @@
+import { claimCottage } from "./residences.js";
 import { queueEffect } from "./effects.js";
 import { phoneControls, touchCamera } from "./phone.js";
 import { fileBackup } from "./filebackup.js";
@@ -19,6 +20,8 @@ import { cacheBytes } from "./sprites.js";
 import { workBox, boxLabel, submitBox } from "./workbox.js";
 import { farmManager } from "./manager.js";
 import { createZone } from "./routines.js";
+import { drawnTask } from "./crewpanel.js";
+import { nightlySale } from "./autosell.js";
 import { browserMode, protectStorage } from "./browserstore.js";
 import { farmTransfer } from "./transfer.js";
 import { openFarm, SAVE_INTERVAL } from "./storage.js";
@@ -207,6 +210,20 @@ async function bootGame() {
     gold = game.coins;
     if (recovery(game)) game.seeds[0]++;
     // Mutations stay in memory until a checkpoint.
+  }
+  function sellTonight(now) {
+    const sold = nightlySale(game, now);
+    if (!sold) return;
+    game.valley.dirty = true;
+    if (sold.count && !state.background)
+      ui.say(
+        "Sold " +
+          sold.count.toLocaleString() +
+          " goods tonight · +" +
+          sold.gold.toLocaleString() +
+          " gold",
+      );
+    void saveFarm();
   }
   async function saveFarm(manual = false, closing = false) {
     if (closed && !closing) return false;
@@ -873,11 +890,8 @@ async function bootGame() {
           }),
       );
       if (error) return ui.say(error);
+      if (state.design === 27) claimCottage(game, i, state.assignTo);
       commit();
-      if (state.design === 27 && state.assignTo !== undefined) {
-        const w = game.valley.workers[state.assignTo];
-        if (w && !w.leaving) w.pendingHome = i;
-      }
       if (!paths.includes(state.design) || !canBuild(game, state.design))
         ui.tool("");
       else ui.refresh();
@@ -1296,6 +1310,19 @@ async function bootGame() {
         sound.play("harvest");
         fly("crop", count);
         return ui.say("Harvested " + count + " tiles · Stored in barn");
+      }
+      if (state.tool === "zone" && state.taskFor) {
+        const { error, message } = drawnTask(
+          state,
+          drag.work.start,
+          pick(e.clientX, e.clientY),
+        );
+        finishDrag();
+        if (error) return ui.say(error);
+        delete state.taskPick;
+        commit();
+        ui.tool("");
+        return ui.say(message);
       }
       if (state.tool === "zone") {
         const z = createZone(
@@ -1796,6 +1823,7 @@ async function bootGame() {
       if (!state.background) ui.tickDesk(now);
     }
     const events = now >= nextWorld ? updateValley(game, now) : [];
+    if (now >= nextWorld) sellTonight(now);
     if (now >= nextWorld) nextWorld = now + (state.background ? 1000 : 350);
     const changed =
       stepWorkers(

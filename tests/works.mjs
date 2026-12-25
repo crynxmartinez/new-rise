@@ -49,7 +49,8 @@ try {
   await shot("map");
 
   // Orders
-  await p.click("#home");
+  await p.click("#settings");
+  await act("farmTools");
   await act("works");
   assert.match(await dialog.innerText(), /Beams · \d \/ 6/);
   await act("orderGood:20:5");
@@ -126,20 +127,22 @@ try {
   await p.click("#close");
   await manage(at(39, 42));
   await shot("machine");
-  await act("growSite:" + at(39, 42) + ":2");
+  await act("autoUpgrade");
   s = await checkpoint(p);
-  assert.ok(s.plots[at(39, 42)].grow === 2 || s.plots[at(39, 42)].rank === 2);
+  assert.ok(s.plots[at(39, 42)].grow > 1);
   await p.click("#close");
 
   // People and the album
   await p.click("#crew");
-  assert.match(await dialog.innerText(), /Builder/);
+  assert.match(await dialog.innerText(), /Building/);
   await act("worker:0");
   await shot("builder");
-  await act("restHand");
+  await act("stopTask");
   s = await checkpoint(p);
   assert.equal(s.valley.workers[0].haulOff, true);
-  await act("restHand");
+  await p.locator('select[data-do="pickTask"]').selectOption("build");
+  s = await checkpoint(p);
+  assert.equal(s.valley.workers[0].haulOff, undefined);
   await p.click("#close");
 
   // Leave the farm to run, then reload it.
@@ -156,7 +159,9 @@ try {
 
   // Phone layout keeps every tab reachable.
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.click("#home");
+  await p.click("#farmMenu");
+  await p.click("#settings");
+  await act("farmTools");
   await act("works");
   await p.waitForTimeout(300);
   await shot("phone");

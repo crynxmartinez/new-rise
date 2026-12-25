@@ -4,7 +4,7 @@ import { tiles } from "./world.js";
 const wide = new Set([4, 6, 19, 27, 39, 40, 41, 42, 49, 50, 51, 55, 66, 67]);
 const square = new Set([
   3, 5, 11, 12, 13, 14, 16, 17, 18, 44, 45, 47, 48, 53, 58, 64, 65, 68, 69, 70,
-  71, 72, 73, 74, 75, 76, 77, 78, 80, 81,
+  71, 72, 73, 74, 75, 76, 77, 78, 80, 81, 93,
 ]);
 const large = new Set([20, 46, 79]);
 const scalable = new Set([
@@ -12,7 +12,7 @@ const scalable = new Set([
   48, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
 ]);
 export const maxLevel = (id) =>
-  scalable.has(id) ? 30 : id === 27 ? 4 : id === 82 ? 1 : 3;
+  scalable.has(id) ? 30 : id === 27 ? 4 : id === 82 || id === 93 ? 1 : 3;
 export const stageOf = (level) => Math.floor(level / 10);
 export const nextGrowth = (p) => {
   const milestone = (stageOf(p.rank || 1) + 1) * 10;

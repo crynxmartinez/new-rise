@@ -111,7 +111,9 @@ try {
   await shot("find");
   await act("manageSite:4344");
   await shot("bakery");
-  await act("jumpUpgrade");
+  await page
+    .locator(".site-upgrades")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
   assert.ok(
     await page
       .locator(".site-upgrades")
@@ -143,7 +145,7 @@ try {
   await act("worker:0");
   await shot("tasks");
   await click("close");
-  await click("quests");
+  await click("settings");
   await act("farmTools");
   await shot("tools");
   await click("close");
@@ -175,7 +177,7 @@ try {
   await shot("tasks-mobile");
   await click("openGuide");
   await click("returnPage");
-  assert.match(await page.innerText("#title"), /Farmer/);
+  assert.match(await page.innerText("#title"), /Rowan/);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

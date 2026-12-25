@@ -86,7 +86,10 @@ try {
   assert.ok(day2.orders.every((o, i) => o.number !== s.orders[i].number));
   assert.equal(day2.coins, 4936);
   await page.reload();
-  await page.click("#plant");
+  await page.click("#farmMenu");
+  await page.click("#settings");
+  await action("farmTools");
+  await action("shopping");
   await action("minimum");
   assert.equal(await page.inputValue("#seedRounds"), "1");
   assert.equal(await page.inputValue("#orderReserve"), "100");

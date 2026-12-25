@@ -1,35 +1,26 @@
 import { needsBed } from "./residences.js";
-
+import { hirePerson } from "./tasks.js";
+import { GOLD_CHOICES, autoDefaults, switchUpgrades } from "./autopanel.js";
 import {
   workerNames,
   workerType,
   professions,
-  hireLevel,
   candidate,
-  recipes,
-  recipeFor,
-  stockCode,
-  codeStock,
-  products,
-  levelOf,
-  capacityOf,
   ready,
 } from "./catalog.js";
 import { crops, trade } from "./farm.js";
 import { calendar, seasons } from "./seasons.js";
 import {
-  loadOf,
   bounds,
   zones,
   zoneFor,
   label,
   assignZone,
   pause,
-  train,
   setHome,
 } from "./routines.js";
 import { vacant } from "./village.js";
-import { hireRole, changeRole } from "./valley.js";
+import { hireRole } from "./valley.js";
 
 const images = [
   "seeds1",
@@ -215,143 +206,6 @@ export function zonePage(state, b, row) {
   }
   return { title, html, foot, tabs: [] };
 }
-export function workControls(s, k, b, tab) {
-  const w = s.valley.workers[k],
-    z = zoneFor(s, w),
-    lv = levelOf(w);
-  const progress = lv === 5 ? "Max level" : ((w.xp || 0) % 10) + " / 10 XP";
-  const upgrade = (key, name) => {
-    const tier = w[key] || 0,
-      price = (tier + 1) * 35;
-    return b(
-      name +
-        " " +
-        tier +
-        " · " +
-        (tier >= 3
-          ? "Max"
-          : tier >= lv
-            ? "Lv. " + (tier + 1)
-            : price + " gold"),
-      "train:" + key,
-      tier >= lv || tier >= 3 || s.coins < price,
-    );
-  };
-  if (tab === "routine") {
-    return (
-      "<h2>" +
-      (z ? label(z) + (w.on ? " · Active" : " · Paused") : "No zone assigned") +
-      "</h2><p>" +
-      "Assign a zone to repeat jobs automatically. Direct orders take priority." +
-      "</p>" +
-      group(
-        b(
-          z ? "Manage zone" : "Choose a zone",
-          z ? "zone:" + z.id : "zones",
-          false,
-          true,
-        ) +
-          (z
-            ? b(w.on ? "Pause routine" : "Resume routine", "routine:" + k)
-            : ""),
-      )
-    );
-  }
-  return (
-    '<div class="season-banner"><b>Level ' +
-    lv +
-    "</b><strong>" +
-    progress +
-    "</strong></div><p>Finish jobs to earn XP. Higher levels improve walking speed. Tools reduce work time.</p>" +
-    group(
-      upgrade("tools", "Tools") +
-        (workerType(k, w) === 0 ? upgrade("pack", "Bag") : ""),
-    ) +
-    (workerType(k, w) === 0
-      ? "<p>Bag · " + loadOf(w) + " / " + capacityOf(w, s) + " items</p>"
-      : "") +
-    "<h2>Change job</h2><p>" +
-    (w.queue.length || w.cargo
-      ? "Finish queued work and deliveries first."
-      : "Keeps housing, XP and upgrades. Clears this worker’s zone assignments.") +
-    "</p>" +
-    group(
-      professions
-        .map((role, id) =>
-          b(
-            role.name,
-            "changeRole:" + id,
-            id === workerType(k, w) ||
-              s.level < hireLevel(id) ||
-              !!w.queue.length ||
-              !!w.cargo ||
-              !!w.leaving,
-            id === workerType(k, w),
-          ),
-        )
-        .join(""),
-    )
-  );
-}
-const defaults = () => ({ target: 5, reserve: 0, product: 41 });
-export function autoPanel(p, b) {
-  if (p.route) return "";
-  const stall = p.building === 19;
-  if (!recipes[p.building] && !stall) return "";
-  const a = p.auto ?? p.settings ?? defaults();
-  let html =
-    "<h2>" +
-    (stall ? "Automatic sales" : "Automatic production") +
-    "</h2>" +
-    group(b(p.auto ? "Turn off" : "Turn on", "machine", false, !p.auto));
-  if (!p.auto)
-    html +=
-      "<p>" +
-      (stall
-        ? "Sell surplus crops or crafted goods to passing customers."
-        : "Refill from barn supplies whenever stock falls below a target.") +
-      "</p>";
-  const adjust = (key, value) =>
-    group(
-      [-5, -1, 1, 5]
-        .map((n) =>
-          b(
-            (n > 0 ? "+" : "") + n,
-            "adjust:" + key + ":" + n,
-            value + n < (key === "target" ? 1 : 0) || value + n > 99,
-          ),
-        )
-        .join(""),
-    );
-  if (stall) {
-    const choice = (item, n) =>
-      b(item.name, "saleItem:" + n, n === a.product, n === a.product);
-    html +=
-      "<p>Auto-sell · " +
-      (products[codeStock(a.product)] ?? crops[a.product]).name +
-      "</p>" +
-      group(
-        products.map((item, n) => choice(item, stockCode(n))).join("") +
-          crops.map(choice).join(""),
-      );
-  } else
-    html +=
-      "<p>Target · " +
-      a.target +
-      " " +
-      products[recipeFor(p)[0]].name +
-      " in storage, including queued batches</p>" +
-      adjust("target", a.target);
-  return (
-    html +
-    "<p>Keep " +
-    a.reserve +
-    " " +
-    (stall ? "in storage before selling." : "of each ingredient in reserve.") +
-    "</p>" +
-    adjust("reserve", a.reserve)
-  );
-}
 export function manageAction(
   state,
   cmd,
@@ -384,6 +238,7 @@ export function manageAction(
       open("zones");
       break;
     case "draw":
+      delete state.taskFor;
       state.zoneKind = n;
       tool("zone");
       break;
@@ -473,23 +328,12 @@ export function manageAction(
       delete w.checkAt;
       done();
       break;
-    case "changeRole":
-      if (changeRole(s, state.worker, n)) {
-        if (state.tool === "work") state.tool = "";
-        state.workerTab = "tasks";
-        done();
-      }
-      break;
-    case "train":
-      train(s, state.worker, i);
-      done();
-      break;
     case "moveIn":
       if (needsBed(w)) setHome(s, n, state.selected);
       done();
       break;
     case "resident":
-      hireRole(s, n, state.selected);
+      hirePerson(s, n, state.selected);
       done();
       break;
     case "machine":
@@ -498,20 +342,26 @@ export function manageAction(
         p.settings = p.auto;
         delete p.auto;
       } else {
-        p.auto = p.settings ?? defaults();
+        p.auto = p.settings ?? autoDefaults();
         delete p.settings;
       }
       done();
       break;
-    case "adjust": {
-      if (!["target", "reserve"].includes(i)) return true;
-      const a = p.auto ?? (p.settings ??= defaults());
-      a[i] = Math.max(i === "target" ? 1 : 0, Math.min(99, a[i] + Number(q)));
+    case "saleItem":
+      (p.auto ?? (p.settings ??= autoDefaults())).product = n;
       done();
       break;
-    }
-    case "saleItem":
-      (p.auto ?? (p.settings ??= defaults())).product = n;
+    case "keepBack":
+      if (Number.isInteger(n) && n >= 0 && n <= 99)
+        (p.auto ?? (p.settings ??= autoDefaults())).reserve = n;
+      done();
+      break;
+    case "autoUpgrade":
+      switchUpgrades(s, state.selected);
+      done();
+      break;
+    case "keepGold":
+      if (GOLD_CHOICES.includes(n)) v.growKeep = n;
       done();
       break;
     default:

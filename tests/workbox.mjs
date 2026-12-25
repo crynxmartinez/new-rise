@@ -60,6 +60,7 @@ try {
   };
   await click("crew");
   await cmd("worker:2");
+  await page.locator("details.more summary").click();
   await cmd("order:Mine:0");
   await draw();
   await page.locator("#mode").filter({ hasText: "Mine × 2" }).waitFor();
@@ -68,6 +69,7 @@ try {
   assert.equal((await read()).valley.workers[2].queue.length, 0);
   await click("crew");
   await cmd("worker:2");
+  await page.locator("details.more summary").click();
   await cmd("order:Mine:0");
   await draw();
   await page.mouse.move(...screen(index(46, 50)));
@@ -90,11 +92,13 @@ try {
   assert.equal((await read()).valley.workers[2].queue.length, 2);
   await click("crew");
   await cmd("worker:3");
+  await page.locator("details.more summary").click();
   await cmd("order:Feed:box");
   assert.match(await page.locator("#mode").textContent(), /Feed/);
   await page.keyboard.press("Escape");
   await click("crew");
   await cmd("worker:0");
+  await page.locator("details.more summary").click();
   await cmd("order:Plow:0");
   await page.keyboard.down("Control");
   await page.mouse.move(...screen(index(46, 52)));

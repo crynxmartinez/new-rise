@@ -1,13 +1,7 @@
+import { hireable, hireCost } from "./tasks.js";
 import { maxLevel } from "./footprints.js";
 import { penStats } from "./farm.js";
-import {
-  workerNames,
-  workerType,
-  professions,
-  hireLevel,
-  candidate,
-  COTTAGE,
-} from "./catalog.js";
+import { workerNames, workerType, professions, COTTAGE } from "./catalog.js";
 import { yards, yardGates, accepts, homeCapacity } from "./pastures.js";
 import { animalName, species } from "./livestock.js";
 import { clockText } from "./merchant.js";
@@ -22,46 +16,38 @@ export function needsBed(worker) {
   );
 }
 
+// A new cottage goes to the worker it was built for, or the first one camping.
+export function claimCottage(s, i, wanted) {
+  const workers = s.valley.workers,
+    k = [wanted, ...Object.keys(workers)].find((id) => needsBed(workers[id]));
+  if (k !== undefined) workers[k].pendingHome = i;
+  return k;
+}
+
 function card(icon, name, detail, action) {
   return `<article class="resident"><canvas data-icon="${icon}"></canvas><div><b>${name}</b><small>${detail}</small></div>${action}</article>`;
 }
 
-export function hireOptions(s, home, b, cmd) {
-  const hands = Object.entries(s.valley.workers);
-  if (hands.length >= workerNames.length)
-    return (
-      "<p>All " +
-      workerNames.length +
-      " workers are hired. Change a job under Skills &amp; home.</p>"
-    );
-  if (candidate(s, 0, home) === undefined)
-    return "<p>Returning workers need a vacant cottage first.</p>";
+function people(s, home, b) {
+  const list = hireable(s, home);
+  if (!list.length)
+    return "<p>Everyone in the valley already works for you.</p>";
   return (
     '<div class="residents">' +
-    professions
-      .map(({ name, cost, tasks }, type) => {
-        const count = hands.filter(
-          ([id, w]) => workerType(id, w) === type,
-        ).length;
-        const next = candidate(s, type, home);
-        const label =
-          s.level < hireLevel(type) && hireLevel(type) > 4
-            ? "Barn Lv. " + hireLevel(type)
-            : s.valley.village?.departed[next]
-              ? "Rehire " + workerNames[next]
-              : "Hire";
-        return card(
-          "worker" + type,
-          name + " · " + count + " hired",
-          tasks.join(" · "),
+    list
+      .map(({ id, name }) =>
+        card(
+          "worker0",
+          name,
+          "Ready to work",
           b(
-            label + " · " + cost,
-            cmd + ":" + type,
-            s.level < hireLevel(type) || s.coins < cost,
+            "Hire · " + hireCost(),
+            "resident:" + id,
+            s.level < 4 || s.coins < hireCost(),
             true,
           ),
-        );
-      })
+        ),
+      )
       .join("") +
     "</div>"
   );
@@ -95,7 +81,7 @@ function cottage(s, i, page, b) {
         "worker" + workerType(resident, w),
         name + " · " + role,
         job,
-        b("Tasks", "worker:" + resident, false, true),
+        b("Task", "worker:" + resident, false, true),
       ) +
       '<div class="choices">' +
       b("Move out", "moveOut:" + resident) +
@@ -104,7 +90,7 @@ function cottage(s, i, page, b) {
     tabs.push(["hire", "Hire"]);
     const hiring = page === "hire";
     content = `<div class="residence-summary"><b>1 vacant bed</b><strong>${s.coins.toLocaleString()} gold</strong></div>`;
-    if (hiring) content += hireOptions(s, i, b, "resident");
+    if (hiring) content += people(s, i, b);
     else if (!candidates.length)
       content +=
         "<p>No workers need a bed. Hire someone to live here or leave the cottage vacant.</p>";
@@ -158,7 +144,7 @@ function shelterPanel(s, i, b) {
   const crowded = closed && count >= space;
   const pending = s.animals.filter((a) => a.home === i && a.nest).length;
   const content = `<div class="residence-summary"><div><b>${closed ? "Fenced" : gateOpen ? "Gate open" : "Open range"} · ${residents} / ${slots} assigned</b><small>${count} / ${space} walking spaces · ${pending} pending</small><small>${(p.rank || 1) < maxLevel(p.building) ? "Upgrade for " + (slots + 2) + " beds. " : "Maximum beds. "}${crowded ? "Upgrades add beds only. Each clear grass or path tile inside the fence adds one walking space. One stays free. Build the outer fence first, then remove the inner rails." : closed ? (gates.length ? "People can walk through. Animals stay inside." : "Add a people-only gate to a rail for access.") : gateOpen ? "Close the gate to call animals home." : "Close the gaps in the fence to keep animals in."}</small></div>${gate}</div>
- <div class="choices">${b("Collect all · 0", "basket", true, true) + b("Ranch care", "ranch:" + i) + b("Find room", "herdDesk")}</div>
+ <div class="choices">${b("Collect all · 0", "basket", true, true)}</div>
  <div class="residents">${s.animals
    .map((a, id) => {
      if (!accepts(p.building, a.kind)) return "";

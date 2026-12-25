@@ -45,7 +45,7 @@ try {
   await page.clock.setFixedTime(t);
   await page.goto(url);
   const action = (id) => page.locator('[data-do="' + id + '"]').first();
-  await page.click("#animals");
+  await page.click("#sell");
   await action("adopt").click();
   assert.match(await page.textContent("#herdSize"), /12 \/ 16/);
   for (let k = 0; k < 4; k++) await action("adoptPet:0").click();

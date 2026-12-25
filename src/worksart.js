@@ -14,6 +14,7 @@ import {
   STATION,
   LAB,
   TRACTOR_SHED,
+  SHED,
 } from "./sites.js";
 
 const brick = ["#e0906c", "#b9573f", "#7f3a33"],
@@ -187,6 +188,29 @@ const scenes = {
       p.cap(u, front - 0.16, 0.32, 0.075, 0.18, color, "#54616e");
       p.cylinder(u, front - 0.16, 0.44, 0.025, 0.1, steel);
     }
+  },
+  // A flower tub, a lantern and crates of decorations by the door.
+  [SHED](p, { right, front, back }) {
+    p.box(right - 0.4, back + 0.3, 0.12, 0.32, 0.32, 0.28, timber);
+    p.box(right - 0.36, back + 0.34, 0.4, 0.24, 0.24, 0.2, oak);
+    p.cylinder(right - 0.24, front - 0.36, 0.12, 0.14, 0.18, brick);
+    for (const [u, v, color] of [
+      [-0.07, 0, "#ffcf4d"],
+      [0.06, 0.03, "#e4574a"],
+      [0, -0.07, "#f29ab4"],
+    ])
+      p.dot(right - 0.24 + u, front - 0.36 + v, 0.38, 4, 4, color);
+    p.line(
+      [0.12, front - 0.14, 0.12],
+      [0.12, front - 0.14, 0.74],
+      3,
+      "#51434a",
+    );
+    p.box(0.05, front - 0.21, 0.7, 0.14, 0.14, 0.18, [
+      "#fff1a0",
+      "#ffd060",
+      "#b67028",
+    ]);
   },
   [TRACTOR_SHED](p, { right, front, back }) {
     for (let n = 0; n < 2; n++)

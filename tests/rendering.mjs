@@ -30,13 +30,13 @@ try {
   await page.goto(url);
   const click = (id) => page.locator("#" + id).click();
   const graphics = page.locator('[data-do="graphics"]');
-  await click("journal");
+  await click("settings");
   const stats = page.locator("#graphicsStats");
   await stats.filter({ hasText: "FPS" }).waitFor();
   console.log("Opening", await stats.innerText());
   const limit = page.locator('[data-do="frameLimit"]');
   await limit.click();
-  assert.match(await limit.innerText(), /Allow 120/);
+  assert.equal(await limit.getAttribute("aria-checked"), "true");
   assert.equal((await checkpoint(page)).valley.frameLimit, 60);
   await limit.click();
   assert.equal((await checkpoint(page)).valley.frameLimit, 120);
@@ -47,7 +47,7 @@ try {
   await click("map");
   await page.waitForTimeout(3000);
   await page.screenshot({ path: "tests/busy-overview.png" });
-  await click("journal");
+  await click("settings");
   console.log("Overview", await stats.innerText());
   await click("close");
   await click("focus");
@@ -65,14 +65,14 @@ try {
     ),
   );
   await page.reload();
-  await click("journal");
+  await click("settings");
   assert.match(await stats.innerText(), /^Lightweight/);
   await graphics.click();
   assert.match(await stats.innerText(), /^Auto/);
   await click("close");
   assert.equal((await checkpoint(page)).valley.lightweight, false);
   await page.goto(url + "?safe");
-  await click("journal");
+  await click("settings");
   assert.match(await stats.innerText(), /^Startup protection/);
   assert.deepEqual(errors, []);
   console.log(

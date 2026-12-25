@@ -12,7 +12,8 @@ import {
 } from "./reserves.js";
 import { GOLD_MINE, STONE_MINE, IRON_MINE } from "./sites.js";
 import { ORE } from "./costs.js";
-import { workerNames, workerType } from "./catalog.js";
+import { workerNames } from "./catalog.js";
+import { canMine } from "./tasks.js";
 import { buildings } from "./land.js";
 
 function stockRow(s, k, cap, b, row) {
@@ -138,10 +139,12 @@ export function resourceSite(s, i, b, row, clock) {
     );
   }
   const miners = Object.entries(s.valley.workers).filter(
-    ([key, w]) => workerType(key, w) === 2 && !w.leaving,
+    ([key, w]) => !w.leaving && canMine(s, key),
   );
   if (!miners.length)
-    return html + "<p>Hire a miner in Workers to start a trip.</p>";
+    return (
+      html + "<p>Everyone is busy. Hire a worker, or stop someone’s task.</p>"
+    );
   if (full)
     html += "<p>Make room for a full delivery before sending a miner.</p>";
   for (const [key, w] of miners) {

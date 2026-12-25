@@ -1,3 +1,4 @@
+import { patchPage } from "./patch.js";
 import { pay } from "./ledger.js";
 import { stockPanel } from "./resourcepanel.js";
 import { limits, room, expedition } from "./reserves.js";
@@ -37,7 +38,6 @@ import { calendar, price, seasons, unlocks } from "./seasons.js";
 import {
   buildTime,
   products,
-  recipeFor,
   rank,
   stockCode,
   workerNames,
@@ -416,16 +416,15 @@ function saleCard(icon, name, have, unit, action, space, bonus = false) {
         : ""),
   );
 }
-const groups = [
+const shelfGroups = [
   ["stock", "Fruit, crafts & special goods", products],
   ["produce", "Produce", crops],
   ["goods", "Animal goods", species.map((a) => ({ name: a.product }))],
   ["seeds", "Seeds", crops],
   ["materials", "Materials", supplies],
-  ["items", "Decorations", decor],
 ];
 function shelves(s) {
-  return groups
+  return shelfGroups
     .map(([key, label, list]) => {
       const items = list
         .map((item, i) => {
@@ -437,7 +436,6 @@ function shelves(s) {
             goods: "sell",
             materials: "materials",
             seeds: "sow:" + i,
-            items: "put:" + i,
           }[key];
           return (
             '<button class="stored" data-do="' +
@@ -576,8 +574,31 @@ import { worksDesk } from "./worksdesk.js";
 import { importOffers } from "./imports.js";
 import { finishBarnUpgrade } from "./valley.js";
 import { revealTools } from "./unlocks.js";
+import { animalTabs } from "./breeding.js";
+import { autoSellPage, barnTabs } from "./barnpanel.js";
+import { taskPrompt } from "./crewpanel.js";
+import { idleWorkers } from "./tasks.js";
+const marketTabs = [
+  ["sell", "Sell"],
+  ["seeds", "Seeds"],
+  ["saplings", "Fruit trees"],
+  ["materials", "Materials"],
+  ["adopt", "Animals"],
+  ["items", "Decor"],
+];
+function crewLabel(s) {
+  if (!Object.keys(s.valley.workers).length) return "Hire";
+  const idle = idleWorkers(s);
+  return idle ? idle + " need a task" : "All busy";
+}
 export function hud(state, commit) {
-  const extra = panels(state, { button, row, portrait, blueprint });
+  const extra = panels(state, {
+    button,
+    row,
+    portrait,
+    blueprint,
+    stored: () => storedDecor(),
+  });
   const s = state.game,
     dialog = document.querySelector("dialog");
   const social = community(state, {
@@ -780,7 +801,9 @@ export function hud(state, commit) {
             " · " +
             state.job.action +
             " · Drag tile corner to corner",
-        zone: "Draw a zone · Drag corner to corner",
+        zone: state.taskFor
+          ? taskPrompt(state.taskFor)
+          : "Draw a zone · Drag corner to corner",
         carry:
           "Carrying " +
           animalName(state.carry, s) +
@@ -859,6 +882,7 @@ export function hud(state, commit) {
       delete state.assignTo;
       delete state.planOnly;
     }
+    if (name !== "zone") delete state.taskFor;
     if (name !== "edit") state.moving = null;
     delete state.suggested;
     delete state.touchSite;
@@ -963,7 +987,10 @@ export function hud(state, commit) {
     const highlighted = !changed
       ? $("body").querySelector(".chosen-plan canvas")?.dataset.icon
       : null;
-    if (changed) receipt = "";
+    if (changed) {
+      receipt = "";
+      delete state.moreOpen;
+    }
     current = view;
     $("status").hidden = true;
     state.hover = -1;
@@ -973,7 +1000,11 @@ export function hud(state, commit) {
       foot = "",
       tabs = [];
     const n = estate(s).size;
-    const page = works.page(view) || desk.page(view) || social.page(view);
+    const page =
+      (view === "autoSell" && autoSellPage(state, { button, row })) ||
+      works.page(view) ||
+      desk.page(view) ||
+      social.page(view);
     if (view === "review") ({ html, title, foot, tabs } = review.page());
     else if (page) ({ html, title, foot, tabs } = page);
     else if (views.includes(view)) {
@@ -1028,14 +1059,8 @@ export function hud(state, commit) {
           true,
         );
     } else if (view === "animals" || view === "adopt") {
-      title = "Farm animals";
-      tabs = [
-        ["animals", "My animals"],
-        ["adopt", "Add animals"],
-        ["herdDesk", "Manage herd"],
-        ["nursery", "Breed"],
-        ["directory", "Buildings"],
-      ];
+      title = view === "animals" ? "Farm animals" : "Farm market";
+      tabs = view === "animals" ? animalTabs : marketTabs;
       if (view === "animals") {
         html =
           '<div class="animal-list">' +
@@ -1073,7 +1098,7 @@ export function hud(state, commit) {
         foot =
           '<div class="feednote"><b id="wheatCount"></b><small>One wheat halves the time left.</small></div>' +
           button("Ring bell", "bell") +
-          button("Sell goods", "sell");
+          (s.animals.length ? "" : button("Buy animals", "adopt", false, true));
       } else {
         const capacity = herdCapacity(s);
         html =
@@ -1086,10 +1111,12 @@ export function hud(state, commit) {
           "</div>" +
           "<p>" +
           baseCapacity +
-          ' base spaces + <b id="animalHomeSlots"></b> from animal homes. Each animal home adds 4 spaces, plus 2 per upgrade. Leave room for animals to walk.</p><div class="choices">' +
-          button("Build animal homes", "construct") +
-          button("Manage buildings", "directory") +
-          "</div>" +
+          ' base spaces + <b id="animalHomeSlots"></b> from animal homes.</p>' +
+          (s.animals.length >= capacity
+            ? '<div class="choices">' +
+              button("Build animal homes", "construct", false, true) +
+              "</div>"
+            : "") +
           grid(
             species
               .map((a, i) =>
@@ -1382,27 +1409,16 @@ export function hud(state, commit) {
         "</small></div>" +
         button("Find", "locate:" + state.selected) +
         "</div>";
-      if (!p.until && recipeFor(p))
-        html +=
-          '<div class="quick-jump">' +
-          button("Building & upgrades", "jumpUpgrade") +
-          "</div>";
-      if (p.building === 3 && !p.route) {
-        const left = p.finish
-          ? Math.max(0, Math.ceil((p.finish - gameNow()) / 1000))
-          : 0;
+      if (p.building === 3 && !p.route && p.finish) {
+        const left = Math.max(0, Math.ceil((p.finish - gameNow()) / 1000));
         html += row(
           "produce1",
           "Mill for a direct sale",
-          s.produce[1] + " wheat in barn · 3 wheat earns 90 gold",
+          "3 wheat earns 90 gold",
           button(
-            !p.finish
-              ? "Mill 3 wheat"
-              : left
-                ? "Milling · " + left + "s"
-                : "Sell flour · 90 gold",
+            left ? "Milling · " + left + "s" : "Sell flour · 90 gold",
             "mill",
-            p.finish ? left > 0 : s.produce[1] < 3 || !!p.queue?.length,
+            left > 0,
             true,
           ),
         );
@@ -1456,15 +1472,11 @@ export function hud(state, commit) {
       } else html += extra.management(state.selected);
       foot = overview
         ? button(
-            p.building === COTTAGE ? "Housing overview" : "Add animals",
+            p.building === COTTAGE ? "All homes" : "Buy animals",
             p.building === COTTAGE ? "housing" : "adopt",
-          ) +
-          (shelter(p.building)
-            ? button("Ranch care", "ranch:" + state.selected)
-            : "") +
-          button("Move", "shift")
+          ) + button("Move", "shift")
         : p.until
-          ? button("Farm journal", "almanac")
+          ? ""
           : button("Move", "shift", !!expedition(s, state.selected)) +
             (garden(p) ? button("Store", "storeDecor") : "") +
             '<small class="refund">' +
@@ -1477,34 +1489,12 @@ export function hud(state, commit) {
             button("Dismantle", "remove", !canDismantle(s, state.selected));
     } else if (view === "barn" || view === "upgrade") {
       title = "Barn · Level " + s.level;
-      tabs = [
-        ["barn", "Storage"],
-        ["works", "Works"],
-        ["upgrade", s.barnUntil ? "Upgrading" : "Upgrade"],
-      ];
+      tabs = barnTabs(s);
       if (view === "barn") {
         html =
           (s.barnUntil ? barnProgress(s) : "") +
-          "<p>Goods count includes produce, animal goods and workshop stock. Workers use these in recipes, deliveries and animal care.</p>" +
-          '<div class="choices">' +
-          button("Gold ledger", "accounts") +
-          button("Export backup", "exportFarm") +
-          (state.backup
-            ? button(
-                state.backup.active ? "Stop file backup" : "Back up to file",
-                "fileBackup",
-              )
-            : "") +
-          (state.importFarm ? button("Import backup", "importFarm") : "") +
-          "</div>" +
-          (state.backup
-            ? "<p>File backup updates every two minutes in this tab. Export a copy before changing devices.</p>"
-            : "") +
           stockPanel(s, button, row) +
           shelves(s);
-        foot =
-          button("Place items", "place") +
-          button("Open market", "sell", false, true);
       } else {
         const next = upgrades[s.level];
         html = row(
@@ -1531,9 +1521,7 @@ export function hud(state, commit) {
             "</div>";
           if (s.barnUntil) {
             html += barnProgress(s);
-            foot =
-              button("Quests", "quests") +
-              button("Open storage", "barn", false, true);
+            foot = button("Quests", "quests");
           } else {
             html +=
               "<h2>Upgrade materials</h2>" +
@@ -1626,11 +1614,8 @@ export function hud(state, commit) {
         "<p>Water once per cycle for 50% more fruit over time. Orchard farmers water and pick automatically.</p>";
       foot = button("Move", "shift") + button("Remove tree", "removeTree");
     } else if (view === "saplings") {
-      title = "Fruit trees";
-      tabs = [
-        ["plant", "All seeds"],
-        ["saplings", "Fruit trees"],
-      ];
+      title = "Farm market";
+      tabs = marketTabs;
       html =
         "<p>Choose once, then click each open spot. Pay per tree. Press Esc to finish.</p>" +
         grid(
@@ -1661,7 +1646,7 @@ export function hud(state, commit) {
             )
             .join(""),
         );
-      foot = button("Buy seeds", "seeds") + button("Sell", "sell");
+      foot = "<b>" + s.coins.toLocaleString() + " gold</b>";
     } else if (view === "plant") {
       tabs = [
         ["plant", "All seeds"],
@@ -1711,24 +1696,10 @@ export function hud(state, commit) {
             );
           }),
         );
-      foot = button("Seed orders", "minimum") + button("Buy seeds", "seeds");
+      foot = "";
     } else if (view === "place") {
       title = "Stored decorations";
-      html =
-        social.stored() +
-        grid(
-          decor
-            .map((d, i) =>
-              card(
-                "items" + i,
-                d.name,
-                s.items[i],
-                "Decoration",
-                button("Place", "put:" + i, !s.items[i], true),
-              ),
-            )
-            .join(""),
-        );
+      html = storedDecor();
       html += row(
         "mail",
         "Mailbox",
@@ -1738,13 +1709,7 @@ export function hud(state, commit) {
       foot = button("Put away", "put:-1") + button("Buy decorations", "items");
     } else {
       title = "Farm market";
-      tabs = [
-        ["sell", "Sell"],
-        ["seeds", "Seeds"],
-        ["saplings", "Fruit trees"],
-        ["materials", "Materials"],
-        ["items", "Decor"],
-      ];
+      tabs = marketTabs;
       const selling = view === "sell";
       const goldSpace = selling ? room(s, 2) : 0;
       const list =
@@ -1889,14 +1854,8 @@ export function hud(state, commit) {
           '<div class="courier">' +
           (goldSpace
             ? goldSpace.toLocaleString() + " gold space left"
-            : "Gold storage full · Spend gold or build a bank") +
-          button("Build bank", "guideBuild:68") +
-          "</div>" +
-          '<div class="courier">Daily prices · ' +
-          seasons[calendar(s).season] +
-          button("Add animals", "adopt") +
-          button("Ledger", "accounts") +
-          button("Demand & contracts", "dispatch") +
+            : "Gold storage full · Spend gold or build a bank" +
+              button("Build bank", "guideBuild:68")) +
           "</div>" +
           html;
       if (view === "materials")
@@ -1905,9 +1864,7 @@ export function hud(state, commit) {
           room(s, 0) +
           " timber · " +
           room(s, 1) +
-          " stone" +
-          button("Storage", "barn") +
-          "</div>" +
+          " stone</div>" +
           html;
       foot =
         '<b class="balance">' +
@@ -1915,14 +1872,7 @@ export function hud(state, commit) {
         '<span id="shopGold">' +
         s.coins.toLocaleString() +
         " gold</span></b>" +
-        button("Cart", "shopping") +
-        (view === "seeds"
-          ? button("Seed orders", "minimum")
-          : button("Sell excess", "surplus")) +
-        button(
-          view === "materials" ? "Upgrade barn" : "Storage",
-          view === "materials" ? "upgrade" : "barn",
-        );
+        (selling ? button("Auto sell", "autoSell") : "");
     }
     dialog.dataset.view = view;
     $("headingIcon").dataset.icon =
@@ -1963,7 +1913,9 @@ export function hud(state, commit) {
         villageBuild: "building49",
         automation: "worker0",
         schedule: "worker0",
-        herdDesk: "pet2",
+        autoSell: "barn",
+        hireWorker: "worker0",
+        settings: "building13",
         accounts: "coin",
         minimum: "seeds1",
         review: state.review?.plan
@@ -1990,10 +1942,15 @@ export function hud(state, commit) {
     // nothing on it changed, so buttons stay put while they are being pressed.
     const markup = JSON.stringify([s.level, title, tabs, html, foot]);
     const unchanged = !changed && markup === drawn;
+    if (automatic && (unchanged || picking())) return updateShop();
     drawn = markup;
-    if (automatic && unchanged) return updateShop();
     $("title").textContent = title;
-    $("tabs").innerHTML = tabs
+    // A refresh of the page already on screen keeps its buttons in place.
+    const fill = (id, content) =>
+      automatic && !changed
+        ? patchPage($(id), content)
+        : ($(id).innerHTML = content);
+    const tabRow = tabs
       .map(
         ([id, label, active]) =>
           '<button data-do="' +
@@ -2006,17 +1963,18 @@ export function hud(state, commit) {
           "</button>",
       )
       .join("");
+    fill("tabs", tabRow);
     dialog.classList.toggle(
       "plans",
       !!buildingGroups[view] || view === "directory",
     );
-    $("body").innerHTML = onPhone() ? touchWords(html) : html;
+    fill("body", onPhone() ? touchWords(html) : html);
     if (highlighted)
       $("body")
         .querySelector('.goods canvas[data-icon="' + highlighted + '"]')
         ?.closest(".goods")
         ?.classList.add("chosen-plan");
-    $("foot").innerHTML = foot;
+    fill("foot", foot);
     drawIcons(dialog);
     if (!dialog.open) dialog.showModal();
     if (changed) {
@@ -2034,6 +1992,48 @@ export function hud(state, commit) {
     desk.mounted(view);
     $("body").scrollTop = scrollTop;
   }
+  // An open list or a half typed number must survive the regular refresh.
+  function picking() {
+    const el = document.activeElement;
+    return $("body").contains(el) && el.matches("select, input");
+  }
+  function storedDecor() {
+    const cards = decor
+      .map((d, i) =>
+        s.items[i]
+          ? card(
+              "items" + i,
+              d.name,
+              s.items[i],
+              "Decoration",
+              button("Place", "put:" + i, false, true),
+            )
+          : "",
+      )
+      .join("");
+    const garden = social.stored();
+    return (
+      "<h2>Stored decorations</h2>" +
+      garden +
+      (cards ? grid(cards) : "") +
+      (cards || garden
+        ? ""
+        : "<p>Nothing stored. Choose a decoration on your farm and store it, or buy one at the market.</p>")
+    );
+  }
+  dialog.addEventListener("change", (e) => {
+    const pick = e.target.closest("select[data-do]");
+    if (!pick) return;
+    pick.blur();
+    run(pick.dataset.do + ":" + pick.value);
+  });
+  dialog.addEventListener(
+    "toggle",
+    (e) => {
+      if (e.target.matches?.("details.more")) state.moreOpen = e.target.open;
+    },
+    true,
+  );
   dialog.onclick = (e) => {
     if (e.target === dialog && !e.target.closest("button")) {
       const r = dialog.getBoundingClientRect();
@@ -2045,17 +2045,14 @@ export function hud(state, commit) {
       )
         dialog.close();
     }
-    const act = e.target.closest("[data-do]")?.dataset.do;
-    if (!act) return;
+    const target = e.target.closest("[data-do]");
+    if (!target || target.matches("select")) return;
+    run(target.dataset.do);
+  };
+  function run(act) {
     const [cmd, i, q] = act.split(":");
     if (cmd === "guideBuild") return trail.plan(+i);
     if (cmd === "guideItem") return trail.item(i, +q);
-    if (cmd === "jumpUpgrade") {
-      const section = $("body").querySelector(".site-upgrades");
-      section?.focus({ preventScroll: true });
-      section?.scrollIntoView({ block: "start" });
-      return;
-    }
     if (cmd === "manageSite" && current === "manage") {
       if (s.plots[+i]?.building === undefined) return open("directory");
       trail.visitSite(+i);
@@ -2114,7 +2111,7 @@ export function hud(state, commit) {
     }
     if (cmd === "fileBackup") {
       state.backup?.toggle().then(() => {
-        if (current === "barn" && dialog.open) open("barn");
+        if (current === "settings" && dialog.open) open("settings");
       });
       return;
     }
@@ -2349,7 +2346,7 @@ export function hud(state, commit) {
         open("upgrade");
       }
     } else open(cmd);
-  };
+  }
   function updateMusic(event) {
     if (event.target.id !== "musicVolume") return;
     const value = event.target.valueAsNumber;
@@ -2407,6 +2404,7 @@ export function hud(state, commit) {
   $("farmGuide").innerHTML = mark("search") + "Guide";
   $("farmGuide").onclick = () => open("finder");
   $("crew").onclick = () => open("crew");
+  $("settings").onclick = () => open("settings");
   $("animals").onclick = () => open("animals");
   $("bank").onclick = () => open("sell");
   for (const id of [
@@ -2451,13 +2449,7 @@ export function hud(state, commit) {
     $("weather").textContent = seasons[c.season] + " · " + c.weather;
     $("hour").textContent =
       (state.tour ? "Preview · " : "Day " + (c.day + 1) + " · ") + c.time;
-    $("jobs").textContent =
-      s.level < 4
-        ? "Barn Lv. 4"
-        : Object.values(s.valley.workers).reduce(
-            (n, w) => n + w.queue.length,
-            0,
-          ) + " queued";
+    $("jobs").textContent = s.level < 4 ? "Barn Lv. 4" : crewLabel(s);
     if (changed) refresh();
     else if (s.barnUntil) barnLabel(now);
     if (!dialog.open) return;
@@ -2493,6 +2485,8 @@ export function hud(state, commit) {
           "favors",
           "housing",
           "crew",
+          "hireWorker",
+          "autoSell",
           "dispatch",
           "manage",
           "barn",

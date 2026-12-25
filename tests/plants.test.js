@@ -15,7 +15,7 @@ import { needs, initVillage } from "../src/village.js";
 import { order, completeOrder } from "../src/orders.js";
 import { partsOf, unpack } from "../src/snapshots.js";
 import { hire } from "../src/valley.js";
-import { CONVEYOR } from "../src/sites.js";
+import { SHED, CONVEYOR } from "../src/sites.js";
 
 const t = 1710000000000,
   i = farm.index(46, 53);
@@ -44,6 +44,7 @@ test("plant and building numbers used by saves never move", () => {
   assert.equal(buildings[38].name, "Orange tree");
   assert.equal(buildings[39].name, "Seed Depot");
   assert.equal(buildings[CONVEYOR].name, "Conveyor");
+  assert.equal(buildings[SHED].name, "Decoration shed");
   for (const tree of plant.trees) {
     assert.equal(buildings[tree.building], tree);
     assert.equal(treeFor({ building: tree.building }), tree);

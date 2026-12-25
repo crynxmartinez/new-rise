@@ -84,7 +84,7 @@ try {
       z = limits(1280, 850).start;
     return [640 + (p.x - barn.x - 35) * z, 425 + (p.y - barn.y + 32) * z];
   };
-  await click("animals");
+  await click("farmGuide");
   await act("directory");
   await act("manageSite:" + home);
   assert.equal(await page.locator('[data-do="moveIn:0"]').count(), 0);
@@ -95,9 +95,8 @@ try {
     await page
       .locator('[data-do^="resident:"]')
       .evaluateAll((nodes) => nodes.map((n) => n.dataset.do)),
-    [0, 1, 2, 3, 4, 5, 6, 7].map((role) => "resident:" + role),
+    [3, 4, 5, 6, 7, 8, 9].map((k) => "resident:" + k),
   );
-  assert.match(await page.locator(".residents").innerText(), /Hauler/);
   await act("residence:residents");
   await act("moveIn:1");
   assert.equal((await checkpoint(page)).valley.workers[1].home, home);
@@ -119,7 +118,7 @@ try {
   );
   await page.setViewportSize({ width: 1280, height: 850 });
   await click("close");
-  await click("animals");
+  await click("farmGuide");
   await act("directory");
   await act("manageSite:" + pen + ":building");
   await capture("pen-upgrade");
@@ -141,7 +140,7 @@ try {
   await page.clock.setFixedTime(new Date(start + 90000));
   await page.waitForTimeout(1300);
   assert.equal((await checkpoint(page)).plots[pen].rank, 10);
-  await click("animals");
+  await click("farmGuide");
   await act("directory");
   await act("manageSite:" + pen + ":building");
   assert.equal(await page.locator('[data-do="previewUpgrade"]').count(), 0);
@@ -259,12 +258,13 @@ try {
   await act("confirmRemoval");
   assert.equal((await checkpoint(page)).plots[home + 102], null);
   await page.reload();
-  await click("animals");
+  await click("farmGuide");
   await act("directory");
   await act("manageSite:" + pen);
   assert.equal((await checkpoint(page)).plots[pen].wings.length, 1);
   await click("close");
-  await click("crew");
+  await click("settings");
+  await act("farmTools");
   await act("zones");
   await act("draw:3");
   await page.mouse.move(...screen(index(41, 46)));
@@ -289,7 +289,8 @@ try {
   saved = await checkpoint(page);
   assert.equal(saved.valley.workers[3].on, true);
   assert.equal(saved.valley.workers[3].zone, saved.valley.zones[0].id);
-  await click("crew");
+  await click("settings");
+  await act("farmTools");
   await act("zones");
   await expectPasture(true);
   await act("zone:1");

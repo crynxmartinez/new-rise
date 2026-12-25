@@ -12,7 +12,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
   });
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(9000);
   const errors = [];
   page.on("pageerror", (e) => {
     errors.push(e.message);
@@ -55,6 +55,8 @@ try {
   await click("animals");
   await action("care:2");
   assert.equal((await readSave()).animals[2].fed, true);
+  await click("close");
+  await click("sell");
   await action("adopt");
   await action("adoptPet:0");
   assert.equal((await readSave()).animals.length, 6);

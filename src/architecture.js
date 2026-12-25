@@ -73,6 +73,7 @@ const colors = {
   79: 1,
   80: 4,
   81: 0,
+  93: 3,
 };
 export function buildingOrigin(parts) {
   const { left, right, top, bottom } = boundsOf(parts);

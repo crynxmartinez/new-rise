@@ -35,7 +35,9 @@ export const GRANARY = 45,
   STATION = 79,
   LAB = 80,
   TRACTOR_SHED = 81,
-  CONVEYOR = 82;
+  CONVEYOR = 82,
+  // Fruit trees use 83 to 92.
+  SHED = 93;
 export const sites = [
   [
     "Granary",
@@ -221,3 +223,14 @@ export const sites = [
   description,
 }));
 export const storageSite = (id) => id >= GRANARY && id <= HAY;
+// Added after the fruit trees. New buildings go at the end of this list, since
+// saved farms refer to buildings by number.
+export const lateSites = [
+  {
+    name: "Decoration shed",
+    level: 1,
+    wood: 3,
+    stone: 1,
+    description: "Keeps your stored decorations. Open it to place them again.",
+  },
+];

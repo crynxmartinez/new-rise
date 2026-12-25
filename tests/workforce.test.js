@@ -1,3 +1,4 @@
+import { giveTask } from "../src/tasks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, construct, valid, index, setPlot, tend } from "../src/farm.js";
@@ -5,7 +6,6 @@ import {
   updateValley,
   stepWorkers,
   hireRole,
-  changeRole,
   enqueue,
   command,
   batchDuration,
@@ -174,7 +174,7 @@ test("new jobs unlock with the barn and take no direct orders", () => {
   assert.equal(hireRole(s, CRAFTER), null);
   const id = hireRole(s, BUILDER);
   assert.notEqual(id, null);
-  assert.ok(!changeRole(s, id, MECHANIC));
+  assert.notEqual(giveTask(s, id, "repair"), "");
   assert.ok(!command(s, id, "Build", at(40, 53)));
   assert.ok(valid(s));
 });

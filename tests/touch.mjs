@@ -323,6 +323,7 @@ const steps = {
   async "send a worker to a box"(p) {
     const g = await p.read();
     await p.command("worker:0");
+    await p.page.locator("dialog[open] details.more summary").tap();
     await p.page.locator('dialog[open] [data-do^="order:Plow"]').first().tap();
     const lot = await p.open(g, 2, 1);
     await p.drag(p.at(lot[0]), p.at(lot[1]));
@@ -330,6 +331,9 @@ const steps = {
       (await p.read()).valley.workers[0].queue.length > 0,
       await p.note(),
     );
+    // Later steps draw on the same grass.
+    await p.command("worker:0");
+    await p.command("emptyQueue");
   },
   async "draw a work zone and protected land"(p) {
     const g = await p.read(),

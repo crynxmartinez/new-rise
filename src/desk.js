@@ -68,7 +68,7 @@ export function farmDesk(state, dialog, actions) {
   const s = state.game,
     v = s.valley,
     market = marketPanel(state, dialog, actions),
-    animals = herdPanel(state, dialog, actions),
+    animals = herdPanel(state, actions),
     events = occasions(state, actions);
   const deskViews = [
     "quests",
@@ -81,9 +81,7 @@ export function farmDesk(state, dialog, actions) {
     "finder",
     "shopping",
     "minimum",
-    "surplus",
     "accounts",
-    "herdDesk",
   ];
   state.draft = [];
   let selectedWorker = 0,
@@ -108,19 +106,9 @@ export function farmDesk(state, dialog, actions) {
       tabs = [];
     if (view === "ranch") return ranchPage(s, state.ranchHome, b, line);
     if (view === "nursery") return nurseryPage(s, b, line);
-    if (["quests", "festival", "collection", "farmTools"].includes(view)) {
-      const alerts = report(s).issues.length;
-      tabs = [
-        ["quests", "Chapter"],
-        ["festival", "Festival"],
-        ["collection", "Collection"],
-        ["farmTools", "Farm tools" + (alerts ? " · " + alerts : "")],
-      ];
-      if (view === "quests")
-        return { ...questPage(s, updateBadge(), b, portrait), tabs };
-      const special = events.page(view);
-      if (special) return { ...special, tabs };
-    }
+    if (view === "quests") return questPage(s, updateBadge(), b, portrait);
+    const special = events.page(view);
+    if (special) return { tabs, ...special };
     if (view === "farmTools") {
       const r = report(s),
         book = today(s),
@@ -174,9 +162,11 @@ export function farmDesk(state, dialog, actions) {
           ["Works", "works", "stock19", "Orders, plans and contracts"],
           ["Layouts", "layouts", "building1", "Move or copy an area"],
           ["Automation", "automation", "worker0", "Check worker routines"],
-          ["Manage herd", "herdDesk", "pet2", "Care for groups"],
+          ["Zones", "zones", "plant", "Plan work areas"],
+          ["Explore", "atlas", "building15", "Find places in the valley"],
+          ["Prices", "dispatch", "coin", "Today’s prices and the inn"],
           ["Shopping cart", "shopping", "seeds1", "Buy in bulk"],
-          ["Sell excess", "surplus", "sell", "Keep a reserve"],
+          ["Auto sell", "autoSell", "sell", "Sell every night"],
           ["Profit report", "accounts", "coin", "Track earnings"],
         ]
           .map(([n, id, icon, detail]) =>
@@ -393,8 +383,7 @@ export function farmDesk(state, dialog, actions) {
       find();
       $("farmSearch").focus();
     }
-    if (view === "shopping" || view === "surplus" || view === "minimum")
-      market.totals();
+    if (view === "shopping" || view === "minimum") market.totals();
     if (view === "worker" || view === "crew" || view === "automation") {
       dialog.querySelectorAll('canvas[data-icon^="worker"]').forEach((el) => {
         const btn = el.parentElement.querySelector(
@@ -449,7 +438,7 @@ export function farmDesk(state, dialog, actions) {
       lastTeam !== "accounts" + s.coins
     ) {
       lastTeam = "accounts" + s.coins;
-      open("accounts");
+      open("accounts", undefined, true);
     }
     if (dialog.dataset.view === "quests" || dialog.dataset.view === "nursery") {
       const view = dialog.dataset.view;
@@ -485,7 +474,7 @@ export function farmDesk(state, dialog, actions) {
             ]);
       if (key !== lastTeam) {
         lastTeam = key;
-        open(view);
+        open(view, undefined, true);
       }
     }
     if (dialog.dataset.view === "farmTools") {
@@ -501,7 +490,7 @@ export function farmDesk(state, dialog, actions) {
       ]);
       if (key !== lastTeam) {
         lastTeam = key;
-        open("farmTools");
+        open("farmTools", undefined, true);
       }
     }
   }

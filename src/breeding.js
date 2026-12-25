@@ -362,109 +362,84 @@ function wheatInfo(s, i) {
     ". Only the higher minimum applies. Change the farm minimum in Manage → Rules.</p>"
   );
 }
+const need = (met, text) =>
+  '<span class="need ' + (met ? "met" : "missing") + '">' + text + "</span>";
+// What one pairing costs, in red where something is missing.
+function pairNeeds(s, p) {
+  const home = s.animals[p.id].home,
+    have = Math.max(0, spareWheat(s, home)),
+    cost = wheat[p.kind],
+    other = have >= cost ? p.reason : room(s, home, gameNow(), true);
+  return (
+    '<div class="need-list">' +
+    need(have >= cost, "Wheat " + have + " / " + cost) +
+    (other ? need(false, other) : need(true, "Room for a baby")) +
+    "<span>" +
+    duration(s, p.id, p.mate) +
+    " min</span></div>"
+  );
+}
 export function nurseryPage(s, b, line) {
   const now = gameNow(),
     { pending, pairs } = nursery(s, now);
   const names = (p) =>
     animalName(p.id, s) + (p.kind === 7 ? "" : " + " + animalName(p.mate, s));
-  const html =
-    '<div class="desk-note">' +
-    s.produce[1] +
-    " wheat · " +
-    pending.length +
-    " growing or ready · " +
-    s.animals.length +
-    " / " +
-    herdCapacity(s) +
-    " animals</div>" +
-    wheatInfo(s) +
-    "<h2>Automatic care</h2>" +
-    [...yards(s).homes.keys()]
-      .map((i) => homeLine(s, i, line, b, now))
-      .join("") +
-    "<p>Choose unrelated adults sharing a fenced home. Bees split a colony. Leave a free place for each baby.</p>" +
-    (pending.length
-      ? "<h2>Nursery</h2>" +
-        pending
-          .map((p) =>
-            line(
-              "pet" + (5 + p.kind),
-              names(p),
-              p.due > now
-                ? "Growing a " + babies[p.kind]
-                : p.reason || "Your " + babies[p.kind] + " is ready!",
-              p.due > now
-                ? '<b data-end="' +
-                    p.due +
-                    '">' +
-                    Math.ceil((p.due - now) / 1000) +
-                    "s</b>"
-                : b("Welcome", "welcome:" + p.id, !!p.reason, true),
-            ),
-          )
-          .join("")
-      : "") +
-    "<h2>Choose parents</h2>" +
-    (pairs
-      .map((p) =>
-        line(
-          "pet" + (5 + p.kind),
-          names(p),
-          species[p.kind].name +
-            " · " +
-            wheat[p.kind] +
-            " wheat · " +
-            duration(s, p.id, p.mate) +
-            " min · " +
-            describeGenes(s.animals[p.id]) +
-            (p.kind === 7 ? "" : " × " + describeGenes(s.animals[p.mate])) +
-            " · " +
-            pairingInfo(s, p.id, p.mate) +
-            " · " +
-            homeSpace(s, s.animals[p.id].home) +
-            " free. " +
-            p.reason,
+  const babiesList = pending
+    .map((p) =>
+      line(
+        "pet" + (5 + p.kind),
+        names(p),
+        p.due > now
+          ? "Growing a " + babies[p.kind]
+          : p.reason || "Your " + babies[p.kind] + " is ready!",
+        p.due > now
+          ? '<b data-end="' +
+              p.due +
+              '">' +
+              Math.ceil((p.due - now) / 1000) +
+              "s</b>"
+          : b("Welcome", "welcome:" + p.id, !!p.reason, true),
+      ),
+    )
+    .join("");
+  const choices = [...pairs]
+    .sort((x, y) => !!x.reason - !!y.reason)
+    .map((p) =>
+      line(
+        "pet" + (5 + p.kind),
+        names(p),
+        species[p.kind].name +
+          (p.kind === 7 ? "" : " · " + pairingInfo(s, p.id, p.mate)),
+        pairNeeds(s, p) +
           b(
             p.kind === 7 ? "Split" : "Breed",
             "breed:" + p.id + ":" + p.mate,
             !!p.reason,
             true,
           ),
-        ),
-      )
-      .join("") ||
-      "<p>No available pairs. Check for adult animals sharing a home. Parents and offspring or siblings cannot breed together.</p>") +
-    "<p>Babies grow and parents rest for 5 minutes. Two rare parents pass on their coat at barn level 8. Auto breeding is off until you set a target in Ranch care.</p>" +
-    "<h2>Recent breeding costs</h2>" +
-    ((s.valley.breedLog || [])
-      .map(
-        (e) =>
-          "<p>Day " +
-          (e.day + 1) +
-          " · " +
-          (e.auto ? "Rancher" : "Manual") +
-          " · " +
-          species[e.kind].name +
-          " at " +
-          (1 + (e.home % 100)) +
-          ", " +
-          (1 + Math.floor(e.home / 100)) +
-          " · −" +
-          wheat[e.kind] +
-          " wheat</p>",
-      )
-      .join("") || "<p>New breedings will appear here.</p>");
+      ),
+    )
+    .join("");
+  const html =
+    (babiesList ? "<h2>Babies on the way</h2>" + babiesList : "") +
+    "<h2>Choose animals</h2>" +
+    (choices ||
+      '<p class="missing">No animals can breed right now.</p><p>You need two grown animals of the same kind that live in the same fenced home and are not family. They rest for 5 minutes after a baby. One hive of bees can split on its own.</p>');
   return {
-    title: "Animal nursery",
-    tabs: [],
+    title: "Farm animals",
+    tabs: animalTabs,
     html,
     foot:
-      b("Adopt", "adopt") +
-      b("Homes", "directory") +
-      b("Build", "construct") +
-      b("Plant wheat", "plant"),
+      "<b>" +
+      s.produce[1] +
+      " wheat in the barn</b>" +
+      b("Plant wheat", "sow:1"),
   };
 }
+export const animalTabs = [
+  ["animals", "My animals"],
+  ["nursery", "Breed"],
+];
 
 function homeLine(s, i, line, b, now, editing = false) {
   const policy = s.plots[i].ranch,
@@ -558,9 +533,7 @@ export function ranchPage(s, i, b, line) {
     tabs: [],
     html,
     foot:
-      b("Nursery", "nursery") +
-      b("Zones", "zones", s.level < 4) +
-      b("Save settings", "saveRanch:" + i, false, true),
+      b("Breed", "nursery") + b("Save settings", "saveRanch:" + i, false, true),
   };
 }
 export function saveRanch(s, i, dialog) {

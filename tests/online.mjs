@@ -52,7 +52,7 @@ try {
   };
   await page.goto(url);
   const original = await coins();
-  await page.click("#journal");
+  await page.click("#settings");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     action("exportFarm").click(),
@@ -73,7 +73,7 @@ try {
   });
   await page.reload();
   assert.equal(await coins(), changed);
-  await page.click("#journal");
+  await page.click("#settings");
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     action("importFarm").click(),

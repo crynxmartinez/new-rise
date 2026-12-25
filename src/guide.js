@@ -1,5 +1,5 @@
 import { symbols, needsPipe } from "./utilityicons.js";
-import { PUMP, FILTER } from "./sites.js";
+import { PUMP, FILTER, SHED } from "./sites.js";
 import { crops } from "./farm.js";
 import { trees } from "./orchard.js";
 import { species } from "./livestock.js";
@@ -15,7 +15,7 @@ export const groups = {
   workshops: [3, 11, 12, 13, 14, 75, 76, 77, 78, 16, 19, 79],
   construct: [4, 5, 1, 0, 2, 3, 40, 41, 42, 43, 44],
   facilities: [27, SEED_DEPOT, 6, 7, 2, 8, 9, 10, 63, 15, 20, 81],
-  garden: [21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
+  garden: [SHED, 21, 22, 23, 24, 25, 26, 28, 29, 30, 31, 32],
   villageBuild: Array.from({ length: 18 }, (_, n) => n + 45),
 };
 export const constructionTabs = [
@@ -54,7 +54,7 @@ const routes = [
   [
     "crew",
     "Hire a worker",
-    "Workers · Choose a role, then assign tasks",
+    "Workers · Hire someone, then choose their task",
     "worker0",
     "farmhands farmer miner rancher lumberjack hauler task jobs",
   ],
@@ -68,7 +68,7 @@ const routes = [
   [
     "quests",
     "What should I do next?",
-    "Quests · Follow your barn chapter",
+    "Quests · Follow your goals",
     "barn",
     "goals guide missions progress level",
   ],
@@ -110,7 +110,7 @@ const routes = [
   [
     "adopt",
     "Buy animals",
-    "Animals · Check housing and available spaces",
+    "Market · Buy animals for your farm",
     "pet2",
     "adopt tame cattle sheep chicken",
   ],
@@ -124,7 +124,7 @@ const routes = [
   [
     "nursery",
     "Breed animals",
-    "Animals · Choose parents and see family traits",
+    "Animals · Choose two animals to breed",
     "pet3",
     "breeding baby offspring genetics",
   ],
@@ -133,7 +133,7 @@ const routes = [
     "House workers",
     "Workers · Match farmhands with cottages",
     "building27",
-    "resident homes shelter move in",
+    "housing cottage resident homes shelter move in camping",
   ],
   [
     "zones",
@@ -200,10 +200,38 @@ const routes = [
   ],
   [
     "almanac",
-    "Farm settings",
-    "Journal · Save, sound, weather and graphics",
+    "Season and weather",
+    "Today · Weather, festival and visitors",
     "building25",
-    "export import fps clear view performance",
+    "journal festival calendar collection",
+  ],
+  [
+    "settings",
+    "Settings",
+    "Sound, picture and farm backup",
+    "building13",
+    "export import backup fps clear view performance music graphics",
+  ],
+  [
+    "autoSell",
+    "Sell goods every night",
+    "Barn · Choose what to sell and how much to keep",
+    "sell",
+    "automatic autosell excess surplus",
+  ],
+  [
+    "farmTools",
+    "Farm tools",
+    "Works, trade, map, ledger and layouts",
+    "building3",
+    "explore contracts prices report",
+  ],
+  [
+    "place",
+    "Stored decorations",
+    "Place what you put away",
+    "place",
+    "shed decor",
   ],
 ];
 const tabs = Object.fromEntries(constructionTabs);
@@ -246,7 +274,7 @@ const goods = [
   ...species.map((a, i) => [
     "guideItem:adopt:" + (i + 5),
     a.name,
-    "Animals → Add animals",
+    "Market → Animals",
     "pet" + (i + 5),
     a.product + " buy tame",
     a.level,
@@ -370,7 +398,6 @@ export function actionMark(action) {
 const tabArt = {
   shopping: "seeds1",
   minimum: "building39",
-  surplus: "sell",
   accounts: "coin",
   housing: "building27",
   favors: "mail",
@@ -396,18 +423,15 @@ const tabArt = {
   items: "place",
   animals: "pet0",
   adopt: "pet2",
-  herdDesk: "pet3",
   nursery: "goods0",
   quests: "mail",
   farmTools: "building3",
   almanac: "building25",
   crew: "worker0",
+  hireWorker: "building27",
+  autoSell: "coin",
   atlas: "building15",
   dispatch: "coin",
-  "workerTab:tasks": "worker0",
-  "workerTab:queue": "mail",
-  "workerTab:routine": "plant",
-  "workerTab:profile": "building27",
   plant: "plant",
   "residence:residents": "barn",
   "residence:hire": "worker0",

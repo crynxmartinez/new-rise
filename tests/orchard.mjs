@@ -115,7 +115,7 @@ try {
   await page.keyboard.up("Control");
   assert.deepEqual((await read()).produce.slice(11, 23), Array(12).fill(1));
   await page.keyboard.press("Escape");
-  await click("plant");
+  await click("sell");
   await cmd("seeds");
   await cmd("trade:13:1");
   await click("close");

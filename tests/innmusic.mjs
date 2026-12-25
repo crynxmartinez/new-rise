@@ -125,7 +125,7 @@ try {
   const master = (p) => p.locator('[data-do="audio"]');
   const read = (p) => p.evaluate(() => window.audioProof);
   const { p, assets, errors } = await page(false, true);
-  await p.locator("#journal").click();
+  await p.locator("#settings").click();
   assert.equal(await slider(p).inputValue(), "18");
   assert.equal((await read(p)).created, 0);
   assert.deepEqual(assets, []);
@@ -167,15 +167,16 @@ try {
   assert.equal(saved.valley.musicVolume, 1);
   assert.equal(saved.valley.sound, false);
   await p.reload();
-  await p.locator("#journal").click();
+  await p.locator("#settings").click();
   assert.equal(await slider(p).inputValue(), "1");
-  assert.match(await master(p).innerText(), /Sound off/);
+  assert.equal(await master(p).getAttribute("aria-checked"), "false");
   assert.equal((await read(p)).created, 0);
   assert.deepEqual(errors, []);
   await p.close();
 
   const phone = await page(true);
-  await phone.p.locator("#journal").tap();
+  await phone.p.locator("#farmMenu").tap();
+  await phone.p.locator("#settings").tap();
   assert.equal(await slider(phone.p).inputValue(), "18");
   await master(phone.p).tap();
   await phone.p.waitForFunction(() => window.audioProof.starts.length === 1);

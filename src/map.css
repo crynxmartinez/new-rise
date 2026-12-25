@@ -236,7 +236,7 @@ aside button {
   height: 40px;
   font: 26px Georgia;
 }
-#zoom #saveFarm {
+#zoom :is(#saveFarm, #settings) {
   height: 52px;
   flex-direction: column;
   gap: 3px;
@@ -246,14 +246,14 @@ aside button {
   color: var(--gold);
   font: bold 12px Georgia;
 }
-#zoom #saveFarm:hover {
+#zoom :is(#saveFarm, #settings):hover {
   color: var(--ivory);
 }
 @media (max-height: 510px) {
-  #zoom #saveFarm {
+  #zoom :is(#saveFarm, #settings) {
     height: 32px;
   }
-  #saveFarm span {
+  :is(#saveFarm, #settings) span {
     display: none;
   }
 }

@@ -68,7 +68,7 @@ try {
     await page.screenshot({ path: "tests/quality-" + name + ".png" });
   };
   const farm = () => checkpoint(page);
-  await click("quests");
+  await click("settings");
   await act("farmTools");
   await snap("farmTools");
   await act("automation");
@@ -98,11 +98,6 @@ try {
   assert.equal((await farm()).valley.minimum, undefined);
   await act("saveMinimum");
   assert.equal((await farm()).valley.minimum[1], 8);
-  await act("surplus");
-  await page.fill('[data-key="produce-1"]', "10");
-  page.once("dialog", (d) => d.accept());
-  await act("sellExtra");
-  assert.equal((await farm()).produce[1], 10);
   await act("accounts");
   await snap("profit");
   await click("close");
@@ -110,14 +105,10 @@ try {
     "Schedules, priority, automation, mixed cart, reservations and sale passed",
   );
   await click("animals");
-  await act("herdDesk");
+  await act("family:0");
   page.once("dialog", (d) => d.accept("Feathers"));
   await act("renamePet:0");
-  await page.selectOption('[data-herd="species"]', "0");
-  await act("markPets");
   await snap("herd");
-  await act("moveGroup:" + (pen - 101));
-  assert.equal((await farm()).animals[0].home, pen - 101);
   await click("close");
   await page.keyboard.press("/");
   await page.fill("#farmSearch", "Feathers");
@@ -150,7 +141,7 @@ try {
   await act("cancelReview");
   await page.keyboard.press("Escape");
   assert.equal((await farm()).plots[i + 1], null);
-  await click("quests");
+  await click("settings");
   await act("farmTools");
   await act("layouts");
   await act("draftDesign:0");
@@ -161,7 +152,7 @@ try {
   await page.mouse.click(...screen(i + 1), { button: "middle" });
   assert.match(await page.locator("#mode").innerText(), /Stone road/);
   await page.keyboard.press("Escape");
-  await click("quests");
+  await click("settings");
   await act("farmTools");
   await act("layouts");
   await act("copyArea");
@@ -169,7 +160,7 @@ try {
   await page.mouse.click(...screen(i - 2));
   await act("confirmLayout");
   assert.equal((await farm()).plots[i - 1].building, 0);
-  await click("quests");
+  await click("settings");
   await act("farmTools");
   await act("layouts");
   await act("moveArea");
@@ -179,7 +170,8 @@ try {
   assert.equal((await farm()).plots[i - 101].building, 0);
   await page.keyboard.press("Control+z");
   assert.equal((await farm()).plots[i - 1].building, 0);
-  await click("crew");
+  await click("settings");
+  await act("farmTools");
   await act("zones");
   await act("zone:2");
   await act("resizeZone");
@@ -194,21 +186,16 @@ try {
   assert.match(await page.locator("#status").innerText(), /Following/);
   await page.keyboard.press("Escape");
   await page.reload();
-  await click("quests");
+  await click("settings");
   await act("farmTools");
   assert.equal((await farm()).animals[0].nickname, "Feathers");
   await page.setViewportSize({ width: 390, height: 844 });
   await snap("mobile");
-  for (const target of [
-    "farmTools",
-    "automation",
-    "layouts",
-    "herdDesk",
-    "shopping",
-  ]) {
+  for (const target of ["farmTools", "automation", "layouts", "shopping"]) {
     if (target !== "farmTools") {
       await click("close");
-      await click("quests");
+      await click("farmMenu");
+      await click("settings");
       await act("farmTools");
       await act(target);
     }

@@ -88,7 +88,8 @@ try {
   const decorated = await checkpoint(page);
   assert.equal(decorated.plots[5248].item, 0);
   assert.equal(decorated.plots[5347].color, 2);
-  await click("crew");
+  await click("farmGuide");
+  await page.fill("#farmSearch", "housing");
   await cmd("housing");
   await cmd("ackHousing");
   await page.screenshot({ path: "tests/village-housing.png" });

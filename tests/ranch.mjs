@@ -83,7 +83,12 @@ try {
   await act("family:5");
   await act("starPet:5");
   assert.equal((await checkpoint(p)).animals[5].favorite, true);
-  await act("nursery");
+  await p.click("#close");
+  await p.click("#farmGuide");
+  await act("directory");
+  await act("manageSite:5153");
+  await act("residence:building");
+  await p.locator("details.more summary").click();
   await act("ranch:5153");
   await p.fill("#targetHerd", "3");
   await p.fill("#wheatReserve", "40");
@@ -94,7 +99,7 @@ try {
   await p.locator("dialog[open]").screenshot({ path: "tests/ranch-care.png" });
   await act("saveRanch:5153");
   await p.click("#close");
-  await p.click("#animals");
+  await p.click("#sell");
   await act("adopt");
   await p.locator('[data-do="adoptPet:8"]').scrollIntoViewIfNeeded();
   await p.locator("dialog[open]").screenshot({ path: "tests/new-species.png" });
@@ -133,7 +138,7 @@ try {
     });
   assert.ok(valid(game));
   const big = await open(game);
-  await big.click("#journal");
+  await big.click("#settings");
   await big.waitForTimeout(3500);
   const fps = [];
   for (let i = 0; i < 12; i++) {

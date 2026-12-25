@@ -43,22 +43,21 @@ try {
       .first()
       .click();
   await page.click("#crew");
-  assert.equal(await page.locator('[data-do^="hire:"]').count(), 8);
-  assert.match(await page.textContent("#body"), /Builder/);
-  for (let k = 0; k < 3; k++) await action("hire:0");
-  await action("hire:2");
+  await action("hireWorker");
+  assert.equal(await page.locator('[data-do^="hirePerson:"]').count(), 10);
+  assert.doesNotMatch(await page.textContent("#body"), /Builder|Miner/);
+  for (let k = 0; k < 4; k++) {
+    await page.locator('[data-do^="hirePerson:"]').first().click();
+    await page.click("#returnPage");
+    await action("hireWorker");
+  }
   await page.screenshot({ path: "tests/role-hiring.png" });
   let save = await checkpoint(page);
-  assert.equal(save.coins, s.coins - 290);
-  const ids = Object.keys(save.valley.workers);
-  const miner = ids.find((id) => save.valley.workers[id].role === 2);
-  assert.ok(miner);
-  await action("worker:" + miner);
-  await action("workerTab:profile");
-  await action("changeRole:0");
-  await page.locator('[data-do="order:Plow:0"]').waitFor();
+  assert.equal(save.coins, s.coins - 300);
+  assert.equal(Object.keys(save.valley.workers).length, 4);
   await page.click("#close");
-  await page.click("#crew");
+  await page.click("#settings");
+  await action("farmTools");
   await action("zones");
   assert.doesNotMatch(await page.textContent("#body"), /Building site/);
   await action("zone:" + z.id);

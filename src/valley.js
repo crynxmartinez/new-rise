@@ -110,13 +110,15 @@ import {
   rank,
   ready,
   recipeFor,
+  selectRecipe,
+  alternatives,
   stockCode,
   codeStock,
   workerNames,
   paths,
   products,
 } from "./catalog.js";
-import { runOrders, finishGoods } from "./chain.js";
+import { runOrders, finishGoods, saveForOrder } from "./chain.js";
 import { workFactor, wearDown } from "./machines.js";
 import { pausedForUpgrade, runGrowth } from "./plans.js";
 import { roams, performTrade, jobEffort } from "./trades.js";
@@ -158,6 +160,20 @@ export function cancelBatch(s, i) {
   }
   p.queue.pop();
   return true;
+}
+// Batches still waiting go back to the barn, so a recipe can change any time.
+export function changeRecipe(s, i, n) {
+  const p = s.plots[i];
+  if (n === (p?.variant || 0)) return false;
+  const level = n ? alternatives[p?.building]?.[n - 1]?.[1] : 1;
+  if (!ready(p) || p.route || !(level <= s.level)) return false;
+  while (cancelBatch(s, i));
+  return selectRecipe(s, i, n);
+}
+export function fillQueue(s, i, now = gameNow()) {
+  let count = 0;
+  while (enqueue(s, i, now)) count++;
+  return count;
 }
 export function startProject(s, site, now = gameNow()) {
   const { id, i, to = i, rotated = false, yard = false } = site;
@@ -354,17 +370,11 @@ export function adopt(s, kind, rare, now = gameNow()) {
 }
 export function runMachines(s, now = gameNow(), machines) {
   let changed = runOrders(s, now, enqueue, machines);
-  const promised = Array(products.length).fill(0);
-  for (const i of machines) {
-    const p = s.plots[i],
-      r = recipeFor(p);
-    if (r && !p.route) promised[r[0]] += (p.queue?.length || 0) * r[2];
-  }
   for (const i of machines) {
     const p = s.plots[i];
     if (p?.route || !ready(p) || !p.auto || !automated(s, i)) continue;
     if (p.was !== undefined || pausedForUpgrade(s, i, now)) continue;
-    const { target, reserve, product } = p.auto;
+    const { reserve, product } = p.auto;
     if (p.building === 19) {
       if (
         stockStall(
@@ -385,18 +395,18 @@ export function runMachines(s, now = gameNow(), machines) {
         changed = true;
       continue;
     }
-    const [out, , amount, ingredients] = recipeFor(p);
+    // Keep going while the ingredients last. Goods promised to visitors stay,
+    // and so does any amount the player chose to keep.
+    const [, , , ingredients] = recipeFor(p);
     while (
-      s.valley.stock[out] + promised[out] < target &&
+      !saveForOrder(s, i) &&
       ingredients.every(
         ([key, n, q]) =>
-          bag(s, key)[n] >= Math.max(reserve, held(s, key, n)) + q,
+          bag(s, key)[n] >= Math.max(reserve || 0, held(s, key, n)) + q,
       ) &&
       enqueue(s, i, now)
-    ) {
+    )
       changed = true;
-      promised[out] += amount;
-    }
   }
   return changed;
 }
@@ -590,37 +600,6 @@ export function hire(
   else if (home === undefined) s.valley.workers[k].due = gameNow() + 2 * DAY;
   if (former) delete town.departed[k];
   pay(s, -cost, "Hiring");
-  return true;
-}
-export function changeRole(s, id, type) {
-  const w = s.valley.workers[id];
-  if (
-    !w ||
-    w.leaving ||
-    w.cargo ||
-    w.freight ||
-    w.queue.length ||
-    !Number.isInteger(type) ||
-    !professions[type] ||
-    s.level < hireLevel(type) ||
-    type === workerType(id, w)
-  )
-    return false;
-  w.role = type;
-  w.on = false;
-  w.note = "Ready";
-  for (const key of [
-    "zone",
-    "extraZones",
-    "checkAt",
-    "blocked",
-    "retry",
-    "goal",
-    "helpOff",
-    "haulOff",
-    "kit",
-  ])
-    delete w[key];
   return true;
 }
 export function command(s, k, action, i, choice = 0, batch = false) {

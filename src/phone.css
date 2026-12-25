@@ -64,6 +64,10 @@
     white-space: nowrap;
   }
 
+  /* The desktop column closes gaps for locked buttons. Phones have no column. */
+  .no-crew #phoneTop :is(#quests, #manager, #farmGuide) {
+    translate: none;
+  }
   #phoneTop #home canvas {
     width: 41px;
     height: 41px;
@@ -374,7 +378,7 @@
     background: #468c4a;
     border: 2px solid #ecf995;
   }
-  #farmLinks #saveFarm span {
+  #farmLinks :is(#saveFarm, #settings) span {
     display: block;
   }
   #farmLinks :is(#map, #social)::before {
@@ -731,6 +735,7 @@
     white-space: normal;
   }
   main dialog.plate[data-view][open] #foot {
+    flex-shrink: 0;
     flex-wrap: nowrap;
     overflow: auto;
     max-height: 70px;

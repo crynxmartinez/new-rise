@@ -24,7 +24,7 @@ export const layers = {
   animals: ["Animals", "Enclosed", "Ready to collect", "Open or full", "Home"],
   production: [
     "Production",
-    "Target met",
+    null,
     "Waiting",
     "Missing inputs",
     "Running",
@@ -47,7 +47,6 @@ function production(s, p) {
   if (!p.auto) return 4;
   const recipe = recipeFor(p);
   if (!recipe) return 1;
-  if (s.valley.stock[recipe[0]] >= p.auto.target) return 0;
   return recipe[3].some(
     ([key, n, q]) =>
       (key === "stock" ? s.valley.stock : s[key])[n] <

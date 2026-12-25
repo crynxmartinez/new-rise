@@ -70,7 +70,8 @@ try {
       );
     }
   }
-  await page.click("#crew");
+  await page.click("#settings");
+  await action("farmTools").click();
   await action("zones").click();
   await action("zone:1").click();
   await repeat("fieldSeeds:1", "zones");
@@ -108,6 +109,8 @@ try {
   await action("care:0").click();
   assert.deepEqual(await buttons(), before);
   assert.equal(await action("care:0").textContent(), "Fed");
+  await page.click("#close");
+  await page.click("#sell");
   await action("adopt").click();
   await repeat("adoptPet:0", "adopt");
   await repeat("rare:0", "adopt");
@@ -115,7 +118,8 @@ try {
   assert.ok(await action("rare:0").isDisabled());
   assert.ok(await action("adoptPet:0").isDisabled());
   assert.match(await page.locator("#herdSize").textContent(), /12 \/ 12/);
-  await action("animals").click();
+  await page.click("#close");
+  await page.click("#animals");
   for (const width of [1280, 636, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const start = await buttons();

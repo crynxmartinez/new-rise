@@ -1,9 +1,9 @@
+import { giveTask } from "../src/tasks.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, valid, migrateSave, construct } from "../src/farm.js";
 import {
   hireRole,
-  changeRole,
   command,
   startProject,
   updateValley,
@@ -47,7 +47,7 @@ test("all ten hires may be farmers, share field reservations, and persist by ID"
     assert.equal(workerType(id, back.valley.workers[id]), 0);
   assert.ok(valid(back));
 });
-test("changing jobs keeps the cottage and progression and never interrupts work", () => {
+test("changing jobs keeps the cottage and progression", () => {
   const s = setup();
   const home = 5352;
   assert.equal(construct(s, home, 27), "");
@@ -57,14 +57,12 @@ test("changing jobs keeps the cottage and progression and never interrupts work"
   w.tools = 2;
   assert.ok(assignZone(s, id, createZone(s, 2, 5451, 5455)));
   assert.ok(command(s, id, "Mine", 5453));
-  assert.ok(!changeRole(s, id, 0));
-  w.queue = [];
-  assert.ok(changeRole(s, id, 0));
+  assert.equal(giveTask(s, id, "farm", { a: 5451, b: 5455 }), "");
+  assert.equal(w.queue.length, 0);
   assert.equal(w.home, home);
   assert.equal(w.tools, 2);
   assert.equal(w.xp, 13);
-  assert.equal(w.zone, undefined);
-  assert.equal(w.on, false);
+  assert.equal(w.on, true);
   assert.ok(!command(s, id, "Mine", 5453));
   assert.ok(command(s, id, "Plow", 5453));
   assert.ok(valid(s));

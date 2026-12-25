@@ -84,7 +84,7 @@ try {
   // Compare the same season, field colors and merchant across lighting changes.
   const morning = await measure("fog-fixed");
   const toggle = async () => {
-    await page.locator("#journal").click();
+    await page.locator("#settings").click();
     await page.locator('[data-do="clearView"]').click();
     await page.locator("#close").click();
     await page.mouse.move(925, 50);

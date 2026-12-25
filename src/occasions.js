@@ -61,11 +61,13 @@ export function occasions(
       const first = announced === undefined;
       announced = key;
       if (prizeReady(s, now))
-        return say("Your " + event.name + " prize is ready · Open Quests");
+        return say(
+          "Your " + event.name + " prize is ready · Tap the weather sign",
+        );
       if (event.phase === "today" && s.valley.festival?.cycle !== event.cycle)
-        return say(event.name + " is today · Enter in Quests");
+        return say(event.name + " is today · Tap the weather sign to enter");
       if (event.phase === "announced" && !first)
-        say(event.name + " is in 2 days · See Quests to prepare");
+        say(event.name + " is in 2 days · Tap the weather sign to prepare");
     },
   };
 }

@@ -63,6 +63,7 @@ export function phoneControls(refresh) {
         "social",
         "trader",
         "saveFarm",
+        "settings",
       ]);
     } else {
       close();

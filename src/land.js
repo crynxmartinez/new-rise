@@ -1,7 +1,7 @@
 import { power, refreshGrid, piped, appliance } from "./grid.js";
 import { radius } from "./utilitytech.js";
 export { radius };
-import { sites, INDUSTRIAL } from "./sites.js";
+import { sites, lateSites, INDUSTRIAL } from "./sites.js";
 import { earlyTrees, newTrees } from "./plantlist.js";
 import { gameNow } from "./clock.js";
 import { extra, ready } from "./catalog.js";
@@ -81,7 +81,7 @@ export const buildings = [
   })),
 ];
 // Building numbers are saved with the farm. Add new ones at the end.
-buildings.push(...sites, ...newTrees);
+buildings.push(...sites, ...newTrees, ...lateSites);
 export const MILL_TIME = 30000;
 export const MILL_GOLD = 90;
 export const obstacles = [

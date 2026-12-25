@@ -77,10 +77,9 @@ try {
   await click("crew");
   await action("worker:4");
   await snap("farmer-controls");
+  await page.locator('[data-do="pickTask:farm"]').waitFor();
+  await page.locator("details.more summary").click();
   await page.locator('[data-do="order:Plow:0"]').waitFor();
-  await action("workerTab:routine");
-  await action("workerTab:queue");
-  await action("workerTab:profile");
   await click("close");
   assert.equal((await readSave()).valley.workers[4].cell, house);
   await page.mouse.move(950, 145);

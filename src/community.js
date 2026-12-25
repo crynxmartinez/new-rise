@@ -104,11 +104,6 @@ export function community(
       title = "Worker housing";
       const homes = vacant(s),
         legacy = legacyHands(s);
-      tabs = [
-        ["crew", "Workers"],
-        ["housing", "Housing"],
-        ["favors", "Visitors"],
-      ];
       html =
         '<div class="season-banner"><b>' +
         homes.length +
@@ -155,13 +150,13 @@ export function community(
                     ),
         );
       }
-      foot = b("Hire staff", "crew") + b("Buy materials", "materials");
+      foot = b("Workers", "crew") + b("Buy materials", "materials");
     } else if (view === "favors") {
       title = "Village visitors";
       tabs = [
         ["mail", "Orders"],
         ["favors", "Favors"],
-        ["housing", "Housing"],
+        ["dispatch", "Special delivery"],
       ];
       if (g)
         html += row(
